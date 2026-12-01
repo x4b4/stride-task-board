@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Private assessment write-up (not for the public repo)
+docs/SUBMISSION.md
