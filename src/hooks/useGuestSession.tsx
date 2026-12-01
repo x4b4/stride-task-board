@@ -70,12 +70,14 @@ export function GuestSessionProvider({ children }: { children: ReactNode }) {
     }
   }, [attempt])
 
-  // Keep the user in sync if the session changes in another tab.
+  // Follow a session switch made in another tab. Only once bootstrapped: during
+  // first sign-in, SIGNED_IN fires before the starter workspace is seeded, and
+  // treating it as "ready" would load an empty team/label list.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session?.user) {
-        setState((s) => (s.status === 'ready' && s.user.id === session.user.id ? s : { status: 'ready', user: session.user }))
-      }
+      if (event !== 'SIGNED_IN' || !session?.user) return
+      const user = session.user
+      setState((s) => (s.status === 'ready' && s.user.id !== user.id ? { status: 'ready', user } : s))
     })
     return () => data.subscription.unsubscribe()
   }, [])

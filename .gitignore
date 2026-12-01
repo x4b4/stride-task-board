@@ -30,3 +30,6 @@ dist-ssr
 
 # Private assessment write-up (not for the public repo)
 docs/SUBMISSION.md
+.vercel
+.env*
+!.env.example
