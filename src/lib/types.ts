@@ -1,0 +1,78 @@
+export const STATUSES = ['todo', 'in_progress', 'in_review', 'done'] as const
+export type Status = (typeof STATUSES)[number]
+
+export const PRIORITIES = ['high', 'normal', 'low'] as const
+export type Priority = (typeof PRIORITIES)[number]
+
+export interface Task {
+  id: string
+  user_id: string
+  title: string
+  description: string | null
+  status: Status
+  priority: Priority
+  due_date: string | null // YYYY-MM-DD
+  position: number
+  created_at: string
+  updated_at: string
+  assignee_ids: string[]
+  label_ids: string[]
+  comment_count: number
+}
+
+/** Editable fields of a task, including its many-to-many links. */
+export type TaskPatch = Partial<
+  Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'due_date' | 'position' | 'assignee_ids' | 'label_ids'>
+>
+
+export type NewTask = Pick<Task, 'title' | 'status'> & Omit<TaskPatch, 'title' | 'status' | 'position'>
+
+export interface TeamMember {
+  id: string
+  name: string
+  color: string
+  created_at: string
+}
+
+export interface Label {
+  id: string
+  name: string
+  color: string
+  created_at: string
+}
+
+export interface Comment {
+  id: string
+  task_id: string
+  body: string
+  created_at: string
+}
+
+export type ActivityKind =
+  | 'created'
+  | 'status_changed'
+  | 'priority_changed'
+  | 'due_date_changed'
+  | 'title_changed'
+  | 'description_changed'
+  | 'assigned'
+  | 'unassigned'
+  | 'labeled'
+  | 'unlabeled'
+
+export interface Activity {
+  id: string
+  task_id: string
+  kind: ActivityKind
+  meta: Record<string, string | null>
+  created_at: string
+}
+
+export interface Filters {
+  search: string
+  priorities: Priority[]
+  labelIds: string[]
+  memberIds: string[]
+}
+
+export const EMPTY_FILTERS: Filters = { search: '', priorities: [], labelIds: [], memberIds: [] }

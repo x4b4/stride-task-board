@@ -1,0 +1,179 @@
+import { Check, ChevronDown, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { PRIORITY_META, STATUS_META } from '../../lib/constants'
+import { cn } from '../../lib/cn'
+import { PRIORITIES, STATUSES, type Label, type Priority, type Status, type TeamMember } from '../../lib/types'
+import { Avatar } from '../ui/Avatar'
+import { PriorityIcon, StatusIcon } from '../ui/Badges'
+import { Popover } from '../ui/Popover'
+
+export function FieldRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[96px_1fr] items-start gap-3 py-1">
+      <span className="pt-[5px] text-[12.5px] text-ink-3">{label}</span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  )
+}
+
+const pillTrigger =
+  'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2'
+
+function MenuItem({ selected, onClick, children }: { selected?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-ink hover:bg-surface-2"
+    >
+      {children}
+      {selected && <Check className="ml-auto size-3.5 text-accent" />}
+    </button>
+  )
+}
+
+export function StatusPicker({ value, onChange }: { value: Status; onChange: (s: Status) => void }) {
+  return (
+    <Popover
+      trigger={({ toggle }) => (
+        <button type="button" onClick={toggle} className={pillTrigger}>
+          <StatusIcon status={value} />
+          {STATUS_META[value].label}
+          <ChevronDown className="size-3.5 text-ink-3" />
+        </button>
+      )}
+    >
+      {(close) =>
+        STATUSES.map((s) => (
+          <MenuItem key={s} selected={s === value} onClick={() => (onChange(s), close())}>
+            <StatusIcon status={s} />
+            {STATUS_META[s].label}
+          </MenuItem>
+        ))
+      }
+    </Popover>
+  )
+}
+
+export function PriorityPicker({ value, onChange }: { value: Priority; onChange: (p: Priority) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Priority" className="inline-flex rounded-lg bg-surface-2 p-0.5">
+      {PRIORITIES.map((p) => (
+        <button
+          key={p}
+          type="button"
+          role="radio"
+          aria-checked={p === value}
+          onClick={() => onChange(p)}
+          className={cn(
+            'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] font-medium transition-all',
+            p === value ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
+          )}
+        >
+          <PriorityIcon priority={p} />
+          {PRIORITY_META[p].label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function DateField({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
+  return (
+    <div className="flex items-center gap-1">
+      <input
+        type="date"
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value || null)}
+        aria-label="Due date"
+        className={cn(
+          'h-7 rounded-md bg-transparent px-2 text-[13px] font-medium outline-none hover:bg-surface-2 focus:bg-surface-2 tabular',
+          value ? 'text-ink' : 'text-ink-3',
+        )}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          aria-label="Clear due date"
+          className="inline-flex size-6 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-ink"
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+function toggle(list: string[], id: string) {
+  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
+}
+
+export function MemberPicker({
+  members,
+  value,
+  onChange,
+}: {
+  members: TeamMember[]
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
+  if (members.length === 0) return <p className="pt-[5px] text-[12.5px] text-ink-3">Add team members from the sidebar.</p>
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {members.map((m) => {
+        const on = value.includes(m.id)
+        return (
+          <button
+            key={m.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(toggle(value, m.id))}
+            className={cn(
+              'inline-flex h-7 items-center gap-1.5 rounded-full border pr-2.5 pl-1 text-[12.5px] font-medium transition-colors',
+              on ? 'border-accent/40 bg-accent-soft text-accent-ink' : 'border-line text-ink-2 hover:border-line-strong hover:text-ink',
+            )}
+          >
+            <Avatar member={m} size={20} />
+            {m.name}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function LabelPicker({
+  labels,
+  value,
+  onChange,
+}: {
+  labels: Label[]
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
+  if (labels.length === 0) return <p className="pt-[5px] text-[12.5px] text-ink-3">Create labels from the sidebar.</p>
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {labels.map((l) => {
+        const on = value.includes(l.id)
+        return (
+          <button
+            key={l.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(toggle(value, l.id))}
+            className={cn(
+              'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] font-medium transition-colors',
+              on ? 'border-transparent text-ink' : 'border-line text-ink-2 hover:border-line-strong hover:text-ink',
+            )}
+            style={on ? { backgroundColor: `${l.color}22`, boxShadow: `inset 0 0 0 1px ${l.color}66` } : undefined}
+          >
+            <span className="size-2 rounded-full" style={{ backgroundColor: l.color }} />
+            {l.name}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
