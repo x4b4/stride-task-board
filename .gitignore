@@ -33,3 +33,4 @@ docs/SUBMISSION.md
 .vercel
 .env*
 !.env.example
+docs/*.pdf
