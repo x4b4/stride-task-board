@@ -39,7 +39,7 @@ Every visitor automatically gets a private guest workspace — no sign-up — an
 
 **Prerequisites:** Node 20+ and a free Supabase project.
 
-1. **Create the database.** In the Supabase dashboard open **SQL Editor**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and run it.
+1. **Create the database.** In the Supabase dashboard open **SQL Editor**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and run it. (`schema.sql` is the complete, current schema; `supabase/migrations/` only holds incremental fixes for databases created from an earlier version.)
 2. **Enable guest sign-in.** **Authentication → Sign In / Providers → Anonymous Sign-ins → Enable.**
 3. **Configure env vars.**
    ```bash
@@ -75,6 +75,6 @@ src/
 
 - RLS is enabled on every table. Each row carries a `user_id` that defaults to `auth.uid()`; policies only allow the owner to read or write it.
 - Join tables (`task_assignees`, `task_labels`) and `comments` additionally check that the linked task, member or label belongs to the caller, so IDs from another workspace can't be attached.
-- `task_activity` is written only by triggers and has no update/delete policies, so the history can't be edited from the client.
+- `task_activity` is written only by `SECURITY DEFINER` triggers. Clients have no insert/update/delete privileges on it, so history can't be forged or edited.
 - The `anon` role has no table privileges; anonymous sign-in yields the `authenticated` role.
 - Only the public anon key is shipped to the browser. `.env` is git-ignored.

@@ -6,6 +6,7 @@
  * and RLS rejects any row whose user_id isn't the caller's.
  */
 import type { PostgrestError } from '@supabase/supabase-js'
+import { todayISO } from './dates'
 import { supabase } from './supabase'
 import type { Activity, Comment, Label, NewTask, Task, TaskPatch, TeamMember } from './types'
 
@@ -157,5 +158,6 @@ export async function fetchActivity(taskId: string): Promise<Activity[]> {
 // ---------------------------------------------------------------- workspace
 
 export async function seedWorkspace(): Promise<void> {
-  check(await supabase.rpc('seed_workspace'))
+  // Pass the local date so sample due dates are relative to the guest's timezone.
+  check(await supabase.rpc('seed_workspace', { today: todayISO() }))
 }

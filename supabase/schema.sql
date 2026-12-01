@@ -157,21 +157,19 @@ create policy "comments: owner insert on own tasks" on public.comments
     and exists (select 1 from public.tasks t where t.id = task_id and t.user_id = (select auth.uid()))
   );
 
--- Activity is read-only from the client. Inserts happen inside triggers that
--- run as the calling user, so they still pass through this insert policy;
--- there are deliberately no update/delete policies (the log is immutable).
+-- Activity is read-only from the client: there are no insert/update/delete
+-- policies and no write grants. Only the SECURITY DEFINER trigger functions
+-- below can write to it, so history can't be forged or edited.
 create policy "task_activity: owner read" on public.task_activity
   for select to authenticated using (user_id = (select auth.uid()));
-create policy "task_activity: trigger insert on own tasks" on public.task_activity
-  for insert to authenticated
-  with check (
-    user_id = (select auth.uid())
-    and exists (select 1 from public.tasks t where t.id = task_id and t.user_id = (select auth.uid()))
-  );
+revoke insert, update, delete on public.task_activity from authenticated;
 
 -- -----------------------------------------------------------------------------
 -- Triggers: updated_at + activity log
 -- Logging in the database (not the client) means history can't be skipped.
+-- The logging functions are SECURITY DEFINER (they write task_activity, which
+-- clients cannot), use an empty search_path, and only ever copy user_id from
+-- the row that the caller was already allowed to write through RLS.
 -- -----------------------------------------------------------------------------
 
 create or replace function public.touch_updated_at()
@@ -186,7 +184,7 @@ create trigger tasks_touch_updated_at
   for each row execute function public.touch_updated_at();
 
 create or replace function public.log_task_changes()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'INSERT' then
     insert into public.task_activity (task_id, user_id, kind, meta)
@@ -226,7 +224,7 @@ create trigger tasks_log_changes
   for each row execute function public.log_task_changes();
 
 create or replace function public.log_assignee_changes()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   member_name text;
 begin
@@ -250,7 +248,7 @@ create trigger task_assignees_log
   for each row execute function public.log_assignee_changes();
 
 create or replace function public.log_label_changes()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   label_name text;
 begin
@@ -276,9 +274,10 @@ create trigger task_labels_log
 -- Starter workspace for brand-new guests (called once right after sign-in).
 -- SECURITY INVOKER: it runs as the guest, so every insert is still checked by RLS.
 -- Idempotent: does nothing if the guest already has data.
+-- `today` comes from the browser so sample due dates match the guest's timezone.
 -- -----------------------------------------------------------------------------
 
-create or replace function public.seed_workspace()
+create or replace function public.seed_workspace(today date default current_date)
 returns void language plpgsql security invoker set search_path = '' as $$
 declare
   uid uuid := auth.uid();
@@ -306,42 +305,42 @@ begin
   insert into public.tasks (title, description, status, priority, due_date, position)
   values ('Design onboarding empty states',
           'Illustrations + copy for the first-run board, empty columns and search with no results.',
-          'todo', 'normal', current_date + 4, 1000) returning id into t;
+          'todo', 'normal', today + 4, 1000) returning id into t;
   insert into public.task_assignees (task_id, member_id) values (t, m_mia);
   insert into public.task_labels (task_id, label_id) values (t, l_design);
 
   insert into public.tasks (title, description, status, priority, due_date, position)
-  values ('Interview 5 users about weekly planning', null, 'todo', 'low', current_date + 9, 2000)
+  values ('Interview 5 users about weekly planning', null, 'todo', 'low', today + 9, 2000)
   returning id into t;
   insert into public.task_labels (task_id, label_id) values (t, l_research);
 
   insert into public.tasks (title, description, status, priority, due_date, position)
   values ('Fix drag ghost flicker on Safari',
           'Card briefly snaps back to its origin before landing in the new column.',
-          'in_progress', 'high', current_date - 1, 1000) returning id into t;
+          'in_progress', 'high', today - 1, 1000) returning id into t;
   insert into public.task_assignees (task_id, member_id) values (t, m_leo);
   insert into public.task_labels (task_id, label_id) values (t, l_bug);
 
   insert into public.tasks (title, description, status, priority, due_date, position)
-  values ('Keyboard shortcuts for board navigation', null, 'in_progress', 'normal', current_date + 1, 2000)
+  values ('Keyboard shortcuts for board navigation', null, 'in_progress', 'normal', today + 1, 2000)
   returning id into t;
   insert into public.task_assignees (task_id, member_id) values (t, m_ava), (t, m_leo);
   insert into public.task_labels (task_id, label_id) values (t, l_feature);
 
   insert into public.tasks (title, description, status, priority, due_date, position)
   values ('Weekly digest email', 'Summarise completed and overdue tasks every Monday morning.',
-          'in_review', 'normal', current_date + 2, 1000) returning id into t;
+          'in_review', 'normal', today + 2, 1000) returning id into t;
   insert into public.task_assignees (task_id, member_id) values (t, m_ava);
   insert into public.task_labels (task_id, label_id) values (t, l_feature);
 
   insert into public.tasks (title, description, status, priority, due_date, position)
-  values ('Set up Supabase RLS policies', null, 'done', 'high', current_date - 3, 1000)
+  values ('Set up Supabase RLS policies', null, 'done', 'high', today - 3, 1000)
   returning id into t;
   insert into public.task_assignees (task_id, member_id) values (t, m_leo);
 end $$;
 
-revoke execute on function public.seed_workspace() from anon, public;
-grant execute on function public.seed_workspace() to authenticated;
+revoke execute on function public.seed_workspace(date) from anon, public;
+grant execute on function public.seed_workspace(date) to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- Realtime: stream task changes so other open tabs update live.
