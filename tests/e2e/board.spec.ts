@@ -199,6 +199,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     await expect(page.getByText('Ctrl', { exact: true }).first()).toBeVisible()
     await audit('board')
+    await page.getByRole('button', { name: /^Filter/ }).click()
+    await audit('status filter menu')
+    await page.keyboard.press('Escape')
     await page.getByLabel('Board options').click()
     await audit('options menu')
     await page.keyboard.press('Escape')
