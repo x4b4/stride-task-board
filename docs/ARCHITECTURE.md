@@ -23,7 +23,7 @@ src/
     api.ts             The Backend interface, and which implementation to load
     demoApi.ts         localStorage implementation and the sample board
     supabaseApi.ts     Supabase implementation
-    calendar, checklist, dates, filters, linkify, position, sort    Pure helpers, covered by tests
+    calendar, checklist, dates, filters, linkify, position, quickAdd, sort    Pure helpers, covered by tests
   components/
     board/             Board (drag and drop), Column, TaskCard, ListView, CalendarView
     task/              Create form, details panel, checklist, field pickers

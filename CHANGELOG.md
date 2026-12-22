@@ -4,6 +4,7 @@
 
 ### Added
 
+- Quick add understands dates, labels, people and priority: “Fix login #bug @mia !high friday”. It shows what it picked up before you add the task.
 - Calendar view: see the month by due date, drag a task to another day, or add one to a day. On phones it lists the days that have something due.
 - Filter by task status in both board and list view, so you can focus on unfinished work or review completed tasks.
 - Rename the board, people and labels, and change people's and labels' colors.

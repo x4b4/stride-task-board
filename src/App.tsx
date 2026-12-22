@@ -16,7 +16,7 @@ import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import { prefs, VIEW_KEY } from './lib/storage'
-import { EMPTY_FILTERS, type Filters, type Status, type Task } from './lib/types'
+import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
 import { VIEW_META, VIEWS, type View } from './lib/views'
 
 export default function App() {
@@ -126,7 +126,7 @@ function Workspace({ userId }: { userId: string }) {
     (id: string, status: Status, position: number) => updateTask(id, { status, position }, { errorTitle: 'Couldn’t move the task' }),
     [updateTask],
   )
-  const onQuickAdd = useCallback((status: Status, title: string) => createTask.mutate({ title, status }), [createTask])
+  const onQuickAdd = useCallback((task: NewTask) => createTask.mutate(task), [createTask])
 
   const sidebarProps = {
     tasks: allTasks,

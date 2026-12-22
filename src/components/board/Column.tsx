@@ -1,11 +1,14 @@
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Plus } from 'lucide-react'
-import { useState, type KeyboardEvent } from 'react'
-import { STATUS_META } from '../../lib/constants'
+import { CalendarDays, Plus, X } from 'lucide-react'
+import { useMemo, useState, type KeyboardEvent } from 'react'
+import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
-import type { Status, Task } from '../../lib/types'
-import { StatusIcon } from '../ui/Badges'
+import { formatDue } from '../../lib/dates'
+import { parseQuickAdd, quickAddFields, type QuickAddMatch } from '../../lib/quickAdd'
+import type { NewTask, Status, Task } from '../../lib/types'
+import { Avatar } from '../ui/Avatar'
+import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { IconButton } from '../ui/Button'
 import { SortableTaskCard, type CardLookups } from './TaskCard'
 
@@ -16,7 +19,7 @@ interface ColumnProps extends CardLookups {
   filtered: boolean
   isDragging: boolean
   onOpen: (id: string) => void
-  onQuickAdd: (status: Status, title: string) => void
+  onQuickAdd: (task: NewTask) => void
   onOpenCreate: (status: Status) => void
   onToggleDone: (task: Task) => void
 }
@@ -51,7 +54,7 @@ export function Column({ status, tasks, totalInColumn, filtered, isDragging, onO
 
         <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2">
           {/* New tasks land at the top, so that's where they're typed. */}
-          {adding && <QuickAdd onSubmit={(title) => onQuickAdd(status, title)} onDone={() => setAdding(false)} />}
+          {adding && <QuickAdd status={status} members={members} labels={labels} onSubmit={onQuickAdd} onDone={() => setAdding(false)} />}
 
           <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
             {tasks.map((task) => (
@@ -95,40 +98,112 @@ function EmptyColumn({ status, filtered, highlight }: { status: Status; filtered
   )
 }
 
-function QuickAdd({ onSubmit, onDone }: { onSubmit: (title: string) => void; onDone: () => void }) {
+interface QuickAddProps extends CardLookups {
+  status: Status
+  onSubmit: (task: NewTask) => void
+  onDone: () => void
+}
+
+function QuickAdd({ status, members, labels, onSubmit, onDone }: QuickAddProps) {
   const [value, setValue] = useState('')
+  /** Recognized words the user asked to keep in the title. */
+  const [keep, setKeep] = useState<string[]>([])
+  const { title, matches } = useMemo(
+    () => parseQuickAdd(value, { members: [...members.values()], labels: [...labels.values()], keep }),
+    [value, members, labels, keep],
+  )
   const submit = () => {
-    const title = value.trim()
-    if (title) onSubmit(title)
+    if (title) onSubmit({ title, status, ...quickAddFields(matches) })
     setValue('')
+    setKeep([])
   }
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      submit()
-    } else if (e.key === 'Escape') {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
       e.stopPropagation()
       onDone()
+    } else if (e.key === 'Enter' && !e.shiftKey && e.target instanceof HTMLTextAreaElement) {
+      e.preventDefault()
+      submit()
     }
   }
   return (
-    <div className="shrink-0 rounded-xl bg-surface p-2.5 shadow-card ring-2 ring-accent">
+    <div
+      className="shrink-0 rounded-xl bg-surface p-2.5 shadow-card ring-2 ring-accent"
+      onKeyDown={onKeyDown}
+      onBlur={(e) => {
+        // Moving to one of the chips isn't leaving.
+        if (e.currentTarget.contains(e.relatedTarget)) return
+        submit()
+        onDone()
+      }}
+    >
       <textarea
         autoFocus
         rows={2}
         value={value}
         maxLength={200}
         onChange={(e) => setValue(e.target.value)}
-        onKeyDown={onKeyDown}
-        onBlur={() => {
-          submit()
-          onDone()
-        }}
         placeholder="What needs doing?"
         aria-label="New task title"
+        aria-describedby="quick-add-hint"
         className="w-full resize-none bg-transparent px-1 text-[14px] font-medium outline-none placeholder:text-ink-3"
       />
-      <p className="px-1 text-[12px] text-ink-3">Enter adds it and starts another. Esc cancels.</p>
+      {matches.length > 0 && (
+        <ul className="mb-1.5 flex flex-wrap gap-1" aria-label="Added to the task">
+          {matches.map((m) => (
+            <li key={m.raw} className="max-w-full">
+              <button
+                type="button"
+                // Keep the cursor in the text box, so typing carries on.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  // Before the chip goes away, or losing focus would add the task.
+                  e.currentTarget.closest('div')?.querySelector('textarea')?.focus()
+                  setKeep([...keep, m.raw])
+                }}
+                title={`Keep “${m.raw}” in the title instead`}
+                className="inline-flex h-6 max-w-full items-center gap-1.5 rounded-md bg-surface-2 px-1.5 text-[12px] font-medium text-ink-2 hover:text-ink pointer-coarse:h-8"
+              >
+                <span className="inline-flex shrink-0" aria-hidden>
+                  <MatchIcon match={m} />
+                </span>
+                <span className="truncate">{describe(m)}</span>
+                <span className="sr-only">. Keep “{m.raw}” in the title instead</span>
+                <X className="size-3 shrink-0" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p id="quick-add-hint" className="px-1 text-[12px] text-ink-3">
+        {matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try ending with “friday”, or use #label, @name or !high.'}
+      </p>
     </div>
   )
+}
+
+function describe(match: QuickAddMatch): string {
+  switch (match.kind) {
+    case 'due':
+      return `Due ${formatDue(match.date)}`
+    case 'priority':
+      return `${PRIORITY_META[match.priority].label} priority`
+    case 'label':
+      return match.label.name
+    case 'member':
+      return match.member.name
+  }
+}
+
+function MatchIcon({ match }: { match: QuickAddMatch }) {
+  switch (match.kind) {
+    case 'due':
+      return <CalendarDays className="size-3" />
+    case 'priority':
+      return <PriorityIcon priority={match.priority} />
+    case 'label':
+      return <span className="size-2.5 rounded-[3px]" style={{ backgroundColor: match.label.color }} />
+    case 'member':
+      return <Avatar member={match.member} size={16} />
+  }
 }

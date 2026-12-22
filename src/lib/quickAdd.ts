@@ -1,0 +1,120 @@
+import { addDays, format, isValid } from 'date-fns'
+import { PRIORITIES, type Label, type Priority, type TeamMember } from './types'
+
+/** Something recognized in quick add text. `raw` is what was typed, so it can be put back in the title. */
+export type QuickAddMatch = { raw: string } & (
+  | { kind: 'due'; date: string }
+  | { kind: 'priority'; priority: Priority }
+  | { kind: 'label'; label: Label }
+  | { kind: 'member'; member: TeamMember }
+)
+
+export interface QuickAddResult {
+  title: string
+  matches: QuickAddMatch[]
+}
+
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+const DAY = '\\d{1,2}(?:st|nd|rd|th)?'
+const ON_DATE = `(?:this\\s+)?(?:${WEEKDAYS.join('|')})|${MONTH}\\s+${DAY}|${DAY}\\s+${MONTH}`
+const FROM_NOW = 'today|tomorrow|next\\s+week|in\\s+(?:\\d{1,2}|an?)\\s+(?:days?|weeks?)'
+// Only at the end, so “Prepare Monday report” keeps its Monday. “On” goes with a date but not with
+// “today”, so “Carry on tomorrow” keeps it.
+const DUE = new RegExp(`(?:^|\\s)((?:(?:due|by)\\s+)*(?:on\\s+(?=${ON_DATE}))?(${ON_DATE}|${FROM_NOW}))$`, 'i')
+// “Plan for tomorrow” and “Water plants every friday” would read wrong without their last word.
+const NEEDS_NEXT_WORD = /(?:^|\s)(?:for|from|until|till|before|after|since|of|the|every|each|last|next|and|or|to|through|vs)$/i
+
+function readDate(phrase: string, now: Date): Date | null {
+  const text = phrase.toLowerCase().replace(/\s+/g, ' ')
+  if (text === 'today') return now
+  if (text === 'tomorrow') return addDays(now, 1)
+  if (text === 'next week') return addDays(now, 7)
+  const ahead = /^in (\d+|an?) (day|week)/.exec(text)
+  if (ahead) return addDays(now, (Number(ahead[1]) || (ahead[1].startsWith('a') ? 1 : 0)) * (ahead[2] === 'week' ? 7 : 1))
+  const weekday = WEEKDAYS.indexOf(text.replace('this ', ''))
+  // Always ahead: on a Friday, “friday” is next week's. Today has its own word.
+  if (weekday >= 0) return addDays(now, (weekday - now.getDay() + 6) % 7 + 1)
+
+  const month = MONTHS.indexOf(/[a-z]{3}/.exec(text.replace(/\d+(st|nd|rd|th)?/, ''))?.[0] ?? '')
+  const day = Number(/\d+/.exec(text)?.[0])
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  // The next time that date comes round. February 29 can be up to eight years away.
+  for (let year = now.getFullYear(); year <= now.getFullYear() + 8; year++) {
+    const date = new Date(year, month, day)
+    if (isValid(date) && date.getMonth() === month && date.getDate() === day && date >= today) return date
+  }
+  return null
+}
+
+const slug = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, '')
+
+/** An exact name wins, then a person's first name, then the only name that starts that way. */
+function findByName<T extends { name: string }>(items: T[], typed: string): T | undefined {
+  const want = slug(typed)
+  const only = (list: T[]) => (list.length === 1 ? list[0] : undefined)
+  return (
+    only(items.filter((i) => slug(i.name) === want)) ??
+    only(items.filter((i) => i.name.trim().split(/\s+/)[0].toLowerCase() === want)) ??
+    (want.length >= 2 ? only(items.filter((i) => slug(i.name).startsWith(want))) : undefined)
+  )
+}
+
+/**
+ * Reads “Fix login #bug @mia !high friday” into a title and the task's fields.
+ * Anything it doesn't recognize, or that's listed in `keep`, stays in the title.
+ */
+export function parseQuickAdd(
+  text: string,
+  { members, labels, keep = [], now = new Date() }: { members: TeamMember[]; labels: Label[]; keep?: string[]; now?: Date },
+): QuickAddResult {
+  const matches: QuickAddMatch[] = []
+  const words = text.trim().split(/\s+/).filter((word) => {
+    if (keep.includes(word)) return true
+    const name = word.slice(1)
+    if (word[0] === '!') {
+      const priority = PRIORITIES.find((p) => p === name.toLowerCase())
+      // One priority per task: the first counts and a second stays visible.
+      if (!priority || matches.some((m) => m.kind === 'priority')) return true
+      matches.push({ kind: 'priority', raw: word, priority })
+      return false
+    }
+    if (word[0] === '#') {
+      const label = findByName(labels, name)
+      if (!label) return true
+      if (!matches.some((m) => m.kind === 'label' && m.label.id === label.id)) matches.push({ kind: 'label', raw: word, label })
+      return false
+    }
+    if (word[0] === '@') {
+      const member = findByName(members, name)
+      if (!member) return true
+      if (!matches.some((m) => m.kind === 'member' && m.member.id === member.id)) matches.push({ kind: 'member', raw: word, member })
+      return false
+    }
+    return true
+  })
+
+  let title = words.join(' ')
+  const due = DUE.exec(title)
+  if (due && !keep.includes(due[1])) {
+    const rest = title.slice(0, due.index).trim()
+    const date = rest && !NEEDS_NEXT_WORD.test(rest) ? readDate(due[2], now) : null
+    if (date) {
+      title = rest
+      matches.unshift({ kind: 'due', raw: due[1], date: format(date, 'yyyy-MM-dd') })
+    }
+  }
+  // “#bug” alone is a title, not an empty task with a label.
+  return title ? { title, matches } : { title: text.trim(), matches: [] }
+}
+
+/** The matches as fields for a new task. */
+export function quickAddFields(matches: QuickAddMatch[]) {
+  return {
+    due_date: matches.find((m) => m.kind === 'due')?.date ?? null,
+    priority: matches.find((m) => m.kind === 'priority')?.priority ?? ('normal' as const),
+    label_ids: matches.flatMap((m) => (m.kind === 'label' ? [m.label.id] : [])),
+    assignee_ids: matches.flatMap((m) => (m.kind === 'member' ? [m.member.id] : [])),
+  }
+}
