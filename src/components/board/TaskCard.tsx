@@ -1,11 +1,12 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { AlignLeft, MessageSquare } from 'lucide-react'
-import { memo } from 'react'
+import { AlignLeft, ListChecks, MessageSquare } from 'lucide-react'
+import { memo, useMemo } from 'react'
+import { parseDescription, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import type { Label, Task, TeamMember } from '../../lib/types'
 import { AvatarStack } from '../ui/Avatar'
-import { DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
+import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
 
 export interface CardLookups {
   members: Map<string, TeamMember>
@@ -14,50 +15,77 @@ export interface CardLookups {
 
 interface CardBodyProps extends CardLookups {
   task: Task
+  onToggleDone?: (task: Task) => void
 }
 
 /** Pure presentational card — reused by the sortable item and the drag overlay. */
-export const TaskCardBody = memo(function TaskCardBody({ task, members, labels }: CardBodyProps) {
+export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, onToggleDone }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
+  const { prose, items } = useMemo(() => parseDescription(task.description), [task.description])
   const done = task.status === 'done'
 
   return (
     <>
+      <div className="flex items-start gap-2.5">
+        <span className="mt-px inline-flex">
+          <CompleteButton status={task.status} title={task.title} onToggle={() => onToggleDone?.(task)} />
+        </span>
+        <p className={cn('min-w-0 flex-1 text-[14px] leading-snug font-medium break-words', done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink')}>
+          {task.title}
+        </p>
+      </div>
       {taskLabels.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-1">
+        <div className="mt-2.5 flex flex-wrap gap-1">
           {taskLabels.map((l) => (
             <LabelPill key={l.id} label={l} />
           ))}
         </div>
       )}
-      <p className={cn('text-[13.5px] leading-snug font-medium break-words', done ? 'text-ink-2' : 'text-ink')}>
-        {task.title}
-      </p>
-      <div className="mt-2.5 flex min-h-[22px] items-center gap-2">
-        <PriorityIcon priority={task.priority} />
+      {/* Empty when a task has no details, so simple cards stay small. */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 empty:hidden">
+        {/* Normal is the default, so only the exceptions are worth showing. */}
+        {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
-        {task.description && <AlignLeft className="size-3.5 text-ink-3" aria-label="Has description" />}
+        {items.length > 0 && <ChecklistCount items={items} />}
+        {prose && items.length === 0 && <AlignLeft className="size-3.5 text-ink-3" aria-label="Has description" />}
         {task.comment_count > 0 && (
-          <span className="inline-flex items-center gap-1 text-[12px] text-ink-3 tabular" title={`${task.comment_count} comments`}>
-            <MessageSquare className="size-3.5" />
+          <span className="inline-flex items-center gap-1 text-[12px] text-ink-3 tabular" title={`${task.comment_count} ${task.comment_count === 1 ? 'comment' : 'comments'}`}>
+            <MessageSquare className="size-3.5" aria-hidden />
             {task.comment_count}
           </span>
         )}
-        <div className="ml-auto">
-          <AvatarStack members={assignees} size={20} />
-        </div>
+        {assignees.length > 0 && (
+          <div className="ml-auto">
+            <AvatarStack members={assignees} size={22} />
+          </div>
+        )}
       </div>
     </>
   )
 })
 
-const cardChrome = 'block w-full rounded-[10px] bg-surface p-3 text-left shadow-card'
+export function ChecklistCount({ items }: { items: ChecklistItem[] }) {
+  const done = items.filter((i) => i.done).length
+  return (
+    <span
+      className={cn('inline-flex items-center gap-1 text-[12px] tabular', done === items.length ? 'text-success' : 'text-ink-3')}
+      title={`${done} of ${items.length} checklist items done`}
+    >
+      <ListChecks className="size-3.5" aria-hidden />
+      {done}/{items.length}
+    </span>
+  )
+}
+
+const cardChrome = 'block w-full shrink-0 rounded-xl bg-surface p-3 text-left shadow-card'
 
 export function SortableTaskCard({ task, onOpen, ...lookups }: CardBodyProps & { onOpen: (id: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: 'task', status: task.status },
+    // Not role="button": the card contains a real button (mark as done).
+    attributes: { role: 'group', roleDescription: 'task card' },
   })
 
   return (
@@ -74,7 +102,7 @@ export function SortableTaskCard({ task, onOpen, ...lookups }: CardBodyProps & {
       aria-label={`${task.title}. Press Enter to open, Space to pick up and move.`}
       className={cn(
         cardChrome,
-        'cursor-grab touch-manipulation transition-shadow hover:shadow-card-hover active:cursor-grabbing',
+        'cursor-grab touch-manipulation transition-shadow select-none hover:shadow-card-hover active:cursor-grabbing',
         isDragging && 'opacity-40 shadow-none outline-1 outline-dashed outline-accent',
       )}
     >

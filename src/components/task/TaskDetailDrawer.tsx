@@ -1,13 +1,17 @@
 import { format } from 'date-fns'
-import { ArrowRight, Trash2, X } from 'lucide-react'
+import { ArrowRight, Copy, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTask, useLabels, useMembers, useUpdateTask } from '../../hooks/queries'
+import { toast } from 'sonner'
+import { useActivity, useAddComment, useComments, useCreateTask, useDeleteComment, useDeleteTask, useLabels, useMembers, useUpdateTask } from '../../hooks/queries'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
+import { parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
 import { formatDue, timeAgo } from '../../lib/dates'
+import { MOD } from '../../lib/platform'
 import type { Activity, Comment, Priority, Status, Task } from '../../lib/types'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { Drawer } from '../ui/Overlay'
+import { Checklist } from './Checklist'
 import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, StatusPicker } from './fields'
 
 export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -15,32 +19,34 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
   const { data: labels = [] } = useLabels()
   const update = useUpdateTask()
   const remove = useDeleteTask()
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const create = useCreateTask()
+  const { prose, items } = parseDescription(task.description)
+  const saveDescription = (nextProse: string, nextItems: ChecklistItem[]) => {
+    const description = serializeDescription(nextProse, nextItems)
+    if ((description?.length ?? 0) > 5000) return void toast.error('That’s too long', { description: 'The description and checklist share a 5,000 character limit.' })
+    update(task.id, { description })
+  }
 
-  useEffect(() => {
-    if (!confirmDelete) return
-    const t = setTimeout(() => setConfirmDelete(false), 3000)
-    return () => clearTimeout(t)
-  }, [confirmDelete])
+  const duplicate = () => {
+    const { title, description, status, priority, due_date, assignee_ids, label_ids } = task
+    create.mutate(
+      { title: `${title} (copy)`.slice(0, 200), description, status, priority, due_date, assignee_ids, label_ids },
+      { onSuccess: () => toast.success('Task duplicated', { description: title }) },
+    )
+  }
 
   return (
     <Drawer onClose={onClose} label={`Task: ${task.title}`}>
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-3">
         <StatusPicker value={task.status} onChange={(status) => update(task.id, { status })} />
-        <span className="text-[12px] text-ink-3">Created {timeAgo(task.created_at)}</span>
+        <span className="text-[12.5px] text-ink-3">Created {timeAgo(task.created_at)}</span>
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            size="sm"
-            variant={confirmDelete ? 'danger' : 'ghost'}
-            onClick={() => {
-              if (!confirmDelete) return setConfirmDelete(true)
-              remove.mutate(task.id)
-              onClose()
-            }}
-          >
-            <Trash2 className="size-3.5" />
-            {confirmDelete ? 'Click to confirm' : 'Delete'}
-          </Button>
+          <IconButton label="Duplicate task" onClick={duplicate} disabled={create.isPending}>
+            <Copy className="size-4" />
+          </IconButton>
+          <IconButton label="Delete task" className="hover:text-danger" onClick={() => (onClose(), remove(task))}>
+            <Trash2 className="size-4" />
+          </IconButton>
           <IconButton label="Close" onClick={onClose}>
             <X className="size-4" />
           </IconButton>
@@ -55,21 +61,27 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
             placeholder="Task title"
             required
             maxLength={200}
-            className="text-[20px] font-semibold tracking-[-0.015em]"
+            className="font-display text-[24px] leading-tight font-bold tracking-[-0.02em]"
             onSave={(title) => update(task.id, { title })}
           />
           <EditableText
             key={`desc-${task.id}`}
-            value={task.description ?? ''}
+            value={prose}
             placeholder="Add a description…"
             multiline
             maxLength={5000}
-            className="mt-2 min-h-[60px] text-[13.5px] leading-relaxed text-ink-2"
-            onSave={(d) => update(task.id, { description: d || null })}
+            className="mt-2 min-h-[48px] text-[14px] leading-relaxed text-ink-2"
+            onSave={(d) => {
+              // A checklist typed as Markdown joins the items below.
+              const typed = parseDescription(d)
+              saveDescription(typed.prose, [...items, ...typed.items])
+            }}
           />
         </div>
 
-        <div className="mx-5 mt-3 border-y border-line py-3">
+        <Checklist items={items} onChange={(next) => saveDescription(prose, next)} />
+
+        <div className="mx-5 mt-4 border-y border-line py-3">
           <FieldRow label="Priority">
             <PriorityPicker value={task.priority} onChange={(priority) => update(task.id, { priority })} />
           </FieldRow>
@@ -177,7 +189,7 @@ function ActivityFeed({ task }: { task: Task }) {
 
   return (
     <section className="px-5 py-5" aria-label="Activity">
-      <h3 className="mb-3 text-[13px] font-semibold">Activity</h3>
+      <h3 className="mb-3 font-display text-[16px] font-bold">Activity</h3>
       {loading ? (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
@@ -253,9 +265,9 @@ function activityIcon(a: Activity) {
 
 function ActivityRow({ activity }: { activity: Activity }) {
   return (
-    <li className="relative flex items-start gap-2.5 text-[12.5px] text-ink-2">
+    <li className="relative flex items-start gap-2.5 text-[13px] text-ink-2">
       <span className="relative z-10 flex size-[15px] shrink-0 items-center justify-center bg-surface">{activityIcon(activity)}</span>
-      <p className="leading-[15px]">
+      <p className="leading-[18px]">
         <span className="font-medium text-ink">You</span> {describeActivity(activity)}
         <span className="text-ink-3" title={format(new Date(activity.created_at), 'PPpp')}>
           {' '}
@@ -276,13 +288,13 @@ function CommentRow({ comment, onDelete }: { comment: Comment; onDelete: () => v
         </span>
         <button
           onClick={onDelete}
-          className="ml-auto text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 hover:text-danger focus:opacity-100"
+          className="ml-auto text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 hover:text-danger focus:opacity-100"
           aria-label="Delete comment"
         >
           <Trash2 className="size-3.5" />
         </button>
       </div>
-      <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-ink">{comment.body}</p>
+      <p className="text-[14px] leading-relaxed whitespace-pre-wrap text-ink">{comment.body}</p>
     </li>
   )
 }
@@ -315,7 +327,7 @@ function CommentComposer({ taskId }: { taskId: string }) {
         />
         <div className="flex items-center justify-end gap-2">
           <span className="hidden items-center gap-0.5 text-ink-3 sm:inline-flex">
-            <Kbd>⌘</Kbd>
+            <Kbd>{MOD}</Kbd>
             <Kbd>↵</Kbd>
           </span>
           <Button size="sm" variant="primary" onClick={submit} disabled={!body.trim() || add.isPending}>

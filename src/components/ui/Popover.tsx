@@ -15,6 +15,7 @@ export function Popover({
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -26,7 +27,10 @@ export function Popover({
       if (e.key !== 'Escape') return
       e.stopPropagation()
       setOpen(false)
+      ref.current?.querySelector('button')?.focus()
     }
+    // Move focus in, so keyboard users land on the options they just opened.
+    panelRef.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true })
     document.addEventListener('pointerdown', onDown)
     window.addEventListener('keydown', onKey, true)
     return () => {
@@ -41,8 +45,9 @@ export function Popover({
       {trigger({ open, toggle: () => setOpen((o) => !o) })}
       {open && (
         <div
+          ref={panelRef}
           className={cn(
-            'animate-pop-in absolute top-full z-30 mt-1.5 min-w-[200px] rounded-lg bg-surface p-1 shadow-overlay',
+            'animate-pop-in absolute top-full z-30 mt-1.5 min-w-[200px] rounded-xl bg-surface p-1.5 shadow-overlay',
             align === 'end' ? 'right-0' : 'left-0',
             className,
           )}

@@ -49,8 +49,8 @@ const dueStyles: Record<DueState, string> = {
   overdue: 'bg-danger-soft text-danger',
   today: 'bg-warning-soft text-warning',
   soon: 'bg-warning-soft text-warning',
-  later: 'text-ink-3',
-  done: 'text-ink-3 line-through decoration-ink-3/50',
+  later: 'bg-surface-2 text-ink-2',
+  done: 'text-ink-3',
 }
 
 export function DueBadge({ due, status }: { due: string; status: Status }) {
@@ -70,10 +70,38 @@ export function DueBadge({ due, status }: { due: string; status: Status }) {
 export function LabelPill({ label, className }: { label: Pick<Label, 'name' | 'color'>; className?: string }) {
   return (
     <span
-      className={cn('inline-flex h-5 items-center gap-1.5 rounded-full border border-line px-2 text-[11.5px] font-medium text-ink-2', className)}
+      className={cn('label-tint inline-flex h-5 max-w-full items-center truncate rounded-md px-1.5 text-[11.5px] font-semibold', className)}
+      style={{ ['--label' as string]: label.color }}
     >
-      <span className="size-1.5 rounded-full" style={{ backgroundColor: label.color }} />
       {label.name}
     </span>
+  )
+}
+
+/** The status ring as a button: one click completes a task or reopens it. */
+export function CompleteButton({ status, title, onToggle, size = 18 }: { status: Status; title: string; onToggle: () => void; size?: number }) {
+  const done = status === 'done'
+  // The card around this button starts a drag on press and opens on click, so keep both from hearing about it.
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
+  return (
+    <button
+      type="button"
+      aria-label={done ? `Reopen “${title}”` : `Mark “${title}” as done`}
+      title={done ? 'Reopen' : 'Mark as done'}
+      onClick={(e) => (e.stopPropagation(), onToggle())}
+      onKeyDown={stop}
+      onMouseDown={stop}
+      onTouchStart={stop}
+      className="group/check -m-1.5 inline-flex shrink-0 rounded-full p-1.5"
+    >
+      <span className="relative inline-flex">
+        <StatusIcon status={status} size={size} />
+        {!done && (
+          <span className="absolute inset-0 inline-flex scale-75 items-center justify-center rounded-full bg-[#1F9D6B] text-white opacity-0 transition duration-150 group-hover/check:scale-100 group-hover/check:opacity-100 group-focus-visible/check:scale-100 group-focus-visible/check:opacity-100">
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+        )}
+      </span>
+    </button>
   )
 }

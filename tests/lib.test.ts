@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { parseDescription, serializeDescription } from '../src/lib/checklist'
+import { formatDue, getDueState } from '../src/lib/dates'
+import { activeFilterCount, isFiltering, matchesDue, matchesFilters, toggleIn } from '../src/lib/filters'
+import { between, GAP, topOf } from '../src/lib/position'
+import { EMPTY_FILTERS, UNASSIGNED, type Task } from '../src/lib/types'
+
+const task = (over: Partial<Task> = {}): Task => ({
+  id: 't', user_id: 'u', title: 'Write docs', description: null, status: 'todo', priority: 'normal', due_date: null,
+  position: 1024, created_at: '', updated_at: '', assignee_ids: [], label_ids: [], comment_count: 0, ...over,
+})
+
+describe('checklist', () => {
+  it('splits prose from items and puts them back together', () => {
+    const text = 'Some context.\n\n- [x] First\n- [ ] Second'
+    const parsed = parseDescription(text)
+    expect(parsed).toEqual({ prose: 'Some context.', items: [{ text: 'First', done: true }, { text: 'Second', done: false }] })
+    expect(serializeDescription(parsed.prose, parsed.items)).toBe(text)
+  })
+  it('leaves ordinary bullets and links in the prose', () => {
+    const text = '- a bullet\n[ ] not an item\n- [link](https://example.com)'
+    expect(parseDescription(text)).toEqual({ prose: text, items: [] })
+  })
+  it('treats an empty description as null', () => {
+    expect(parseDescription(null)).toEqual({ prose: '', items: [] })
+    expect(serializeDescription('  ', [])).toBeNull()
+  })
+})
+
+describe('due dates', () => {
+  const now = new Date(2026, 5, 15, 23, 30)
+  it.each([
+    ['2026-06-14', 'overdue'], ['2026-06-15', 'today'], ['2026-06-17', 'soon'], ['2026-06-18', 'later'],
+  ])('%s is %s', (due, state) => expect(getDueState(due, 'todo', now)).toBe(state))
+  it('is never overdue once done', () => expect(getDueState('2026-06-01', 'done', now)).toBe('done'))
+  it('uses words for nearby days', () => {
+    expect(formatDue('2026-06-16', now)).toBe('Tomorrow')
+    expect(formatDue('2026-06-14', now)).toBe('Yesterday')
+  })
+})
+
+describe('filters', () => {
+  it('searches titles and descriptions, ignoring case', () => {
+    expect(matchesFilters(task(), { ...EMPTY_FILTERS, search: ' DOCS ' })).toBe(true)
+    expect(matchesFilters(task({ description: 'About onboarding' }), { ...EMPTY_FILTERS, search: 'onboard' })).toBe(true)
+    expect(matchesFilters(task(), { ...EMPTY_FILTERS, search: 'nope' })).toBe(false)
+  })
+  it('matches any value in a group but needs every group', () => {
+    const t = task({ priority: 'high', label_ids: ['bug'] })
+    expect(matchesFilters(t, { ...EMPTY_FILTERS, priorities: ['high', 'low'], labelIds: ['bug'] })).toBe(true)
+    expect(matchesFilters(t, { ...EMPTY_FILTERS, priorities: ['high'], labelIds: ['design'] })).toBe(false)
+  })
+  it('finds tasks nobody is assigned to', () => {
+    const f = { ...EMPTY_FILTERS, memberIds: [UNASSIGNED] }
+    expect(matchesFilters(task(), f)).toBe(true)
+    expect(matchesFilters(task({ assignee_ids: ['ava'] }), f)).toBe(false)
+  })
+  it('ignores finished tasks when looking for overdue ones', () => {
+    expect(matchesDue({ due_date: '2020-01-01', status: 'todo' }, 'overdue')).toBe(true)
+    expect(matchesDue({ due_date: '2020-01-01', status: 'done' }, 'overdue')).toBe(false)
+    expect(matchesDue({ due_date: null, status: 'todo' }, 'none')).toBe(true)
+  })
+  it('counts and toggles', () => {
+    expect(isFiltering(EMPTY_FILTERS)).toBe(false)
+    expect(activeFilterCount({ ...EMPTY_FILTERS, due: ['overdue'], labelIds: ['a', 'b'] })).toBe(3)
+    expect(toggleIn(['a'], 'a')).toEqual([])
+    expect(toggleIn(['a'], 'b')).toEqual(['a', 'b'])
+  })
+})
+
+describe('positions', () => {
+  it('lands between neighbours, or past the end', () => {
+    expect(between(10, 20)).toBe(15)
+    expect(between(10, undefined)).toBe(10 + GAP)
+    expect(between(undefined, 10)).toBe(10 - GAP)
+    expect(between(undefined, undefined)).toBe(GAP)
+  })
+  it('finds the top of one column only', () => {
+    const tasks = [task({ position: 500 }), task({ position: 100, status: 'done' })]
+    expect(topOf(tasks, 'todo')).toBe(500 - GAP)
+    expect(topOf(tasks, 'in_review')).toBe(GAP)
+  })
+})

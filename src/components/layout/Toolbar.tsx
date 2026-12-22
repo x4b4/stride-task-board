@@ -1,41 +1,46 @@
-import { ListFilter, Menu, Plus, Search, X } from 'lucide-react'
+import { LayoutGrid, List, ListFilter, Menu, Plus, Search, X } from 'lucide-react'
 import { forwardRef, type ReactNode } from 'react'
-import { PRIORITY_META } from '../../lib/constants'
+import { DUE_META, PRIORITY_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
-import { activeFilterCount } from '../../lib/filters'
-import { EMPTY_FILTERS, PRIORITIES, type Filters, type Label, type TeamMember } from '../../lib/types'
+import { activeFilterCount, toggleIn } from '../../lib/filters'
+import { DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, UNASSIGNED, type Filters, type Label, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { Popover } from '../ui/Popover'
+
+export type View = 'board' | 'list'
 
 interface ToolbarProps {
   filters: Filters
   onFiltersChange: (f: Filters) => void
   members: TeamMember[]
   labels: Label[]
+  view: View
+  onViewChange: (v: View) => void
+  /** One line under the title saying where things stand. */
+  summary: string
   onCreate: () => void
   onOpenMenu: () => void
 }
 
 export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolbar(
-  { filters, onFiltersChange, members, labels, onCreate, onOpenMenu },
+  { filters, onFiltersChange, members, labels, view, onViewChange, summary, onCreate, onOpenMenu },
   searchRef,
 ) {
   const count = activeFilterCount(filters)
-  const toggle = <K extends 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) => {
-    const list = filters[key] as string[]
-    onFiltersChange({ ...filters, [key]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] })
-  }
+  const toggle = <K extends 'due' | 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) =>
+    onFiltersChange({ ...filters, [key]: toggleIn(filters[key] as string[], id) })
 
   return (
-    <div className="shrink-0 px-4 pt-3 pb-3 sm:px-6 sm:pt-4">
+    <div className="shrink-0 px-4 pt-3 pb-3 sm:px-6 sm:pt-5 sm:pb-4">
       <div className="flex items-center gap-2">
         <IconButton label="Open menu" className="lg:hidden" onClick={onOpenMenu}>
           <Menu className="size-4" />
         </IconButton>
         <div className="min-w-0">
-          <h1 className="truncate text-[17px] font-semibold tracking-[-0.015em]">Product Board</h1>
+          <h1 className="truncate font-display text-[22px] leading-tight font-extrabold tracking-[-0.025em] sm:text-[26px]">Product Board</h1>
+          <p className="truncate text-[13px] text-ink-3" aria-live="polite">{summary}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <label className="relative hidden sm:block">
@@ -47,20 +52,24 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
               onKeyDown={(e) => e.key === 'Escape' && (onFiltersChange({ ...filters, search: '' }), e.currentTarget.blur())}
               placeholder="Search tasks"
               aria-label="Search tasks"
-              className="h-8 w-56 rounded-lg bg-surface pr-8 pl-8 text-[13px] shadow-card outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent/40"
+              className="h-9 w-44 rounded-[10px] bg-surface xl:w-60 pr-8 pl-8 text-[13px] shadow-card outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
             />
             {!filters.search && (
-              <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-ink-3">
+              <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-ink-3" aria-hidden>
                 <Kbd>/</Kbd>
               </span>
             )}
           </label>
 
+          <div className="hidden sm:block">
+            <ViewSwitch view={view} onChange={onViewChange} />
+          </div>
+
           <Popover
             align="end"
-            className="w-64"
+            className="scrollbar-thin max-h-[70vh] w-64 overflow-y-auto"
             trigger={({ toggle: open }) => (
-              <Button onClick={open} className={cn(count > 0 && 'text-accent-ink ring-1 ring-accent/40')}>
+              <Button onClick={open} aria-label={count ? `Filter, ${count} active` : 'Filter'} className={cn(count > 0 && 'text-accent-ink ring-1 ring-accent/40')}>
                 <ListFilter className="size-3.5" />
                 <span className="hidden sm:inline">Filter</span>
                 {count > 0 && (
@@ -71,6 +80,13 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
               </Button>
             )}
           >
+            <FilterGroup title="Due">
+              {DUE_FILTERS.map((d) => (
+                <CheckRow key={d} checked={filters.due.includes(d)} onChange={() => toggle('due', d)}>
+                  <Dot color={DUE_META[d].color} /> {DUE_META[d].label}
+                </CheckRow>
+              ))}
+            </FilterGroup>
             <FilterGroup title="Priority">
               {PRIORITIES.map((p) => (
                 <CheckRow key={p} checked={filters.priorities.includes(p)} onChange={() => toggle('priorities', p)}>
@@ -82,13 +98,16 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
               <FilterGroup title="Label">
                 {labels.map((l) => (
                   <CheckRow key={l.id} checked={filters.labelIds.includes(l.id)} onChange={() => toggle('labelIds', l.id)}>
-                    <span className="mx-[3px] size-2 rounded-full" style={{ backgroundColor: l.color }} /> {l.name}
+                    <Dot color={l.color} /> {l.name}
                   </CheckRow>
                 ))}
               </FilterGroup>
             )}
             {members.length > 0 && (
               <FilterGroup title="Assignee">
+                <CheckRow checked={filters.memberIds.includes(UNASSIGNED)} onChange={() => toggle('memberIds', UNASSIGNED)}>
+                  <span className="size-4 rounded-full border border-dashed border-ink-3" aria-hidden /> Nobody
+                </CheckRow>
                 {members.map((m) => (
                   <CheckRow key={m.id} checked={filters.memberIds.includes(m.id)} onChange={() => toggle('memberIds', m.id)}>
                     <Avatar member={m} size={16} /> {m.name}
@@ -107,7 +126,7 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
             )}
           </Popover>
 
-          <Button variant="primary" onClick={onCreate}>
+          <Button variant="primary" onClick={onCreate} aria-label="New task">
             <Plus className="size-4" />
             <span className="hidden sm:inline">New task</span>
             <span className="hidden md:inline-flex">
@@ -117,27 +136,61 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
         </div>
       </div>
 
-      {/* Mobile search */}
-      <label className="relative mt-3 block sm:hidden">
+      {/* Search and view switch get their own row on phones */}
+      <div className="mt-3 flex gap-2 sm:hidden">
+      <label className="relative block flex-1">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-3" />
         <input
           value={filters.search}
           onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
           placeholder="Search tasks"
           aria-label="Search tasks"
-          className="h-9 w-full rounded-lg bg-surface pl-8 text-[14px] shadow-card outline-none placeholder:text-ink-3"
+          className="h-10 w-full rounded-[10px] bg-surface pl-8 text-[14px] shadow-card outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
         />
       </label>
+      <ViewSwitch view={view} onChange={onViewChange} />
+      </div>
 
       <ActiveFilterChips filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
     </div>
   )
 })
 
+function Dot({ color }: { color: string }) {
+  return <span className="mx-[3px] size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: color }} aria-hidden />
+}
+
+function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+  const options = [
+    { id: 'board' as const, label: 'Board view', icon: LayoutGrid },
+    { id: 'list' as const, label: 'List view', icon: List },
+  ]
+  return (
+    <div role="group" aria-label="View" className="inline-flex shrink-0 rounded-[10px] bg-column p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-label={o.label}
+          title={o.label}
+          aria-pressed={view === o.id}
+          onClick={() => onChange(o.id)}
+          className={cn(
+            'inline-flex h-9 w-10 items-center justify-center rounded-lg transition-colors sm:h-8 sm:w-9',
+            view === o.id ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink',
+          )}
+        >
+          <o.icon className="size-4" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="py-1">
-      <p className="px-2 pt-1 pb-1 text-[11px] font-semibold tracking-[0.04em] text-ink-3 uppercase">{title}</p>
+      <p className="px-2 pt-1 pb-1 text-[12.5px] font-semibold text-ink-3">{title}</p>
       {children}
     </div>
   )
@@ -145,17 +198,36 @@ function FilterGroup({ title, children }: { title: string; children: ReactNode }
 
 function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: ReactNode }) {
   return (
-    <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-surface-2">
-      <input type="checkbox" checked={checked} onChange={onChange} className="size-3.5 accent-[var(--accent)]" />
+    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13.5px] hover:bg-surface-2">
+      <input type="checkbox" checked={checked} onChange={onChange} className="size-4 accent-[var(--accent)]" />
       {children}
     </label>
   )
 }
 
-function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Omit<ToolbarProps, 'onCreate' | 'onOpenMenu'>) {
-  const chips: { key: string; label: ReactNode; remove: () => void }[] = [
+function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Pick<ToolbarProps, 'filters' | 'onFiltersChange' | 'members' | 'labels'>) {
+  const chips: { key: string; name: string; label: ReactNode; remove: () => void }[] = [
+    ...filters.due.map((d) => ({
+      key: `d-${d}`,
+      name: DUE_META[d].label,
+      label: (
+        <>
+          <Dot color={DUE_META[d].color} /> {DUE_META[d].label}
+        </>
+      ),
+      remove: () => onFiltersChange({ ...filters, due: filters.due.filter((x) => x !== d) }),
+    })),
+    ...(filters.memberIds.includes(UNASSIGNED)
+      ? [{
+          key: 'unassigned',
+          name: 'Nobody assigned',
+          label: 'Nobody assigned' as ReactNode,
+          remove: () => onFiltersChange({ ...filters, memberIds: filters.memberIds.filter((x) => x !== UNASSIGNED) }),
+        }]
+      : []),
     ...filters.priorities.map((p) => ({
       key: `p-${p}`,
+      name: PRIORITY_META[p].label,
       label: (
         <>
           <PriorityIcon priority={p} /> {PRIORITY_META[p].label}
@@ -168,9 +240,10 @@ function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Omit<T
       return l
         ? [{
             key: `l-${id}`,
+            name: l.name,
             label: (
               <>
-                <span className="size-2 rounded-full" style={{ backgroundColor: l.color }} /> {l.name}
+                <Dot color={l.color} /> {l.name}
               </>
             ),
             remove: () => onFiltersChange({ ...filters, labelIds: filters.labelIds.filter((x) => x !== id) }),
@@ -182,6 +255,7 @@ function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Omit<T
       return m
         ? [{
             key: `m-${id}`,
+            name: m.name,
             label: (
               <>
                 <Avatar member={m} size={14} /> {m.name}
@@ -196,9 +270,9 @@ function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Omit<T
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5">
       {chips.map((c) => (
-        <span key={c.key} className="inline-flex h-6 items-center gap-1.5 rounded-full bg-surface pr-1 pl-2 text-[12px] font-medium shadow-card">
+        <span key={c.key} className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface pr-1 pl-2.5 text-[12.5px] font-medium shadow-card">
           {c.label}
-          <button type="button" onClick={c.remove} aria-label="Remove filter" className="inline-flex size-4 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink">
+          <button type="button" onClick={c.remove} aria-label={`Remove filter: ${c.name}`} className="inline-flex size-5 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink">
             <X className="size-3" />
           </button>
         </span>
@@ -206,7 +280,7 @@ function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Omit<T
       <button
         type="button"
         onClick={() => onFiltersChange({ ...EMPTY_FILTERS, search: filters.search })}
-        className="h-6 px-1.5 text-[12px] font-medium text-ink-3 hover:text-ink"
+        className="h-7 px-1.5 text-[12.5px] font-medium text-ink-3 hover:text-ink"
       >
         Clear all
       </button>
