@@ -166,12 +166,18 @@ test('another tab stays in step', async ({ board, context }) => {
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`no accessibility violations (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    // Show "Ctrl" rather than "⌘" everywhere: the contrast check skips single symbols.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', { get: () => 'Win32' })
+      Object.defineProperty(navigator, 'userAgentData', { get: () => undefined })
+    })
     await page.goto('/')
     await expect(page.getByText('Weekly digest email')).toBeVisible()
     const audit = async (screen: string) => {
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
       expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`), screen).toEqual([])
     }
+    await expect(page.getByText('Ctrl', { exact: true }).first()).toBeVisible()
     await audit('board')
     await page.getByLabel('Board options').click()
     await audit('options menu')

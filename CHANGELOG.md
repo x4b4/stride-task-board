@@ -18,6 +18,7 @@
 ### Fixed
 
 - The New task and Filter buttons' accessible names now match their visible text, for people using voice control.
+- The `Ctrl` key hints shown on Windows and Linux were too faint.
 
 ## 2.0.0 (December 2026)
 
