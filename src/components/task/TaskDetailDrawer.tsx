@@ -6,6 +6,7 @@ import { useActivity, useAddComment, useComments, useCreateTask, useDeleteCommen
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
 import { formatDue, timeAgo } from '../../lib/dates'
+import { linkify } from '../../lib/linkify'
 import { MOD } from '../../lib/platform'
 import type { Activity, Comment, Priority, Status, Task } from '../../lib/types'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
@@ -294,13 +295,30 @@ function CommentRow({ comment, onDelete }: { comment: Comment; onDelete: () => v
           <Trash2 className="size-3.5" />
         </button>
       </div>
-      <p className="text-[14px] leading-relaxed whitespace-pre-wrap text-ink">{comment.body}</p>
+      <p className="text-[14px] leading-relaxed whitespace-pre-wrap break-words text-ink">
+        {linkify(comment.body).map((part, i) =>
+          part.href ? (
+            <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-accent-ink underline underline-offset-2">
+              {part.text}
+            </a>
+          ) : (
+            part.text
+          ),
+        )}
+      </p>
     </li>
   )
 }
 
+/** Unposted comments by task, so closing the panel doesn't lose them. */
+const commentDrafts = new Map<string, string>()
+
 function CommentComposer({ taskId }: { taskId: string }) {
-  const [body, setBody] = useState('')
+  const [body, setBodyState] = useState(() => commentDrafts.get(taskId) ?? '')
+  const setBody = (text: string) => {
+    setBodyState(text)
+    commentDrafts.set(taskId, text)
+  }
   const add = useAddComment(taskId)
   const submit = () => {
     const text = body.trim()

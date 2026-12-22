@@ -65,13 +65,14 @@ Add `?demo` to the address of any deployment to open demo mode. If the database 
 | --- | --- |
 | `npm run dev` | Start the dev server |
 | `npm test` | Run the unit tests |
+| `npm run test:e2e` | Run the browser tests (needs Chrome) |
 | `npm run lint` | Check the code with oxlint |
 | `npm run build` | Type-check and build into `dist/` |
-| `npm run check` | Lint, test and build. This is what CI runs |
+| `npm run check` | Lint, unit test and build. CI runs this and the browser tests |
 
 ## Built with
 
-React 19, TypeScript, Tailwind CSS 4, [dnd-kit](https://dndkit.com), TanStack Query, Supabase, Vite and Vitest.
+React 19, TypeScript, Tailwind CSS 4, [dnd-kit](https://dndkit.com), TanStack Query, Supabase, Vite, Vitest and Playwright.
 
 ## Documentation
 

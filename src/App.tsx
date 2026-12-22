@@ -14,6 +14,7 @@ import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useTasks, useTo
 import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
+import { prefs, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type Status, type Task } from './lib/types'
 
 export default function App() {
@@ -23,14 +24,7 @@ export default function App() {
   return <Workspace key={state.user.id} userId={state.user.id} />
 }
 
-const VIEW_KEY = 'stride-view'
-function savedView(): View {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'board'
-  } catch {
-    return 'board'
-  }
-}
+const savedView = (): View => (prefs.get(VIEW_KEY) === 'list' ? 'list' : 'board')
 
 /** The line under the title. Leads with whatever needs attention first. */
 function summarize(tasks: Task[]): string {
@@ -78,11 +72,7 @@ function Workspace({ userId }: { userId: string }) {
 
   const changeView = useCallback((next: View) => {
     setView(next)
-    try {
-      localStorage.setItem(VIEW_KEY, next)
-    } catch {
-      /* private mode: the choice just won't persist */
-    }
+    prefs.set(VIEW_KEY, next)
   }, [])
 
   // Global shortcuts. Listed for people in ShortcutsDialog; keep the two in step.

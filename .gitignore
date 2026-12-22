@@ -34,3 +34,7 @@ docs/SUBMISSION.md
 .env*
 !.env.example
 docs/*.pdf
+
+# Browser test output
+test-results
+playwright-report

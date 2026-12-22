@@ -61,7 +61,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
 
 export function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="pointer-coarse:hidden inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-current/20 px-1 font-sans text-[11px] font-medium opacity-80">
+    <kbd className="pointer-coarse:hidden inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-current/20 px-1 font-sans text-[11px] font-medium">
       {children}
     </kbd>
   )

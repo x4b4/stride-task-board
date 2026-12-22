@@ -5,7 +5,7 @@
  */
 import { addDays, format } from 'date-fns'
 import type { Backend } from './api'
-import type { Activity, ActivityKind, Comment, Label, Priority, Status, Task, TeamMember } from './types'
+import { PRIORITIES, STATUSES, type Activity, type ActivityKind, type Comment, type Label, type Priority, type Status, type Task, type TeamMember } from './types'
 
 export const DEMO_KEY = 'stride-demo'
 const USER = { id: 'demo-guest' }
@@ -159,6 +159,13 @@ export const demoApi: Backend = {
       return member
     })
   },
+  async updateMember(id, input) {
+    return mutate((s) => {
+      const member = s.members.find((m) => m.id === id)
+      if (!member) throw new Error('That person is no longer on the team.')
+      return Object.assign(member, input)
+    })
+  },
   async deleteMember(id) {
     mutate((s) => {
       s.members = s.members.filter((m) => m.id !== id)
@@ -177,6 +184,14 @@ export const demoApi: Backend = {
       const label = { ...input, id: uid(), created_at: now() }
       s.labels.push(label)
       return label
+    })
+  },
+  async updateLabel(id, input) {
+    return mutate((s) => {
+      if (s.labels.some((l) => l.id !== id && l.name === input.name)) throw new Error('That name is already taken.')
+      const label = s.labels.find((l) => l.id === id)
+      if (!label) throw new Error('That label no longer exists.')
+      return Object.assign(label, input)
     })
   },
   async deleteLabel(id) {
@@ -205,6 +220,56 @@ export const demoApi: Backend = {
     })
   },
   fetchActivity: async (taskId) => current().activity.filter((a) => a.task_id === taskId),
+}
+
+// ---------------------------------------------------------------- backup
+
+/** The whole demo board as text, for saving to a file. */
+export const exportDemo = () => JSON.stringify({ app: 'stride', ...current() }, null, 2)
+
+/** Replace the demo board with a saved one. Throws, changing nothing, if the file isn't a valid backup. */
+export function importDemo(text: string): void {
+  let data: Record<string, unknown>
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new Error('That file isn’t a Stride backup.')
+  }
+  if (data?.app !== 'stride' || data.version !== 1) throw new Error('That file isn’t a Stride backup.')
+
+  type Row = Record<string, unknown>
+  const text_ = (v: unknown, max: number, min = 1) => typeof v === 'string' && v.length >= min && v.length <= max
+  const ids = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string')
+  const time = (v: unknown) => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+  const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
+  const rows = <T>(key: string, valid: (r: Row) => boolean): T[] => {
+    const list = data[key]
+    const ok = Array.isArray(list) && list.every((r) => r && typeof r === 'object' && text_(r.id, 100) && time(r.created_at) && valid(r))
+    if (!ok || new Set((list as Row[]).map((r) => r.id)).size !== (list as Row[]).length) {
+      throw new Error(`That backup is damaged (${key}), so nothing was changed.`)
+    }
+    return list as T[]
+  }
+
+  const members = rows<TeamMember>('members', (r) => text_(r.name, 60) && color(r.color))
+  const labels = rows<Label>('labels', (r) => text_(r.name, 30) && color(r.color))
+  const tasks = rows<StoredTask>(
+    'tasks',
+    (r) =>
+      text_(r.title, 200) &&
+      (r.description === null || text_(r.description, 5000, 0)) &&
+      (STATUSES as readonly unknown[]).includes(r.status) &&
+      (PRIORITIES as readonly unknown[]).includes(r.priority) &&
+      (r.due_date === null || (/^\d{4}-\d{2}-\d{2}$/.test(String(r.due_date)) && time(r.due_date))) &&
+      Number.isFinite(r.position) &&
+      ids(r.assignee_ids) &&
+      ids(r.label_ids),
+  )
+  const known = new Set(tasks.map((t) => t.id))
+  const belongs = (r: Row) => known.has(String(r.task_id))
+  const comments = rows<Comment>('comments', (r) => belongs(r) && text_(r.body, 2000))
+  const activity = rows<Activity>('activity', (r) => belongs(r) && text_(r.kind, 50) && !!r.meta && typeof r.meta === 'object')
+  write({ version: 1, tasks, members, labels, comments, activity })
 }
 
 // ---------------------------------------------------------------- sample board

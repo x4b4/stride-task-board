@@ -4,12 +4,14 @@
 
 Stride opens with a sample board, so there's something to try straight away. Change it, delete it or build on it. Nothing needs an account.
 
-In demo mode (the sidebar footer says **Demo board**) your tasks are saved in this browser only. Clearing your browsing data removes them.
+In demo mode (the sidebar footer says **Demo board**) your tasks are saved in this browser only. Clearing your browsing data removes them, so [save a backup](#backing-up) of anything you'd miss.
+
+Click the board's name to change it. The name is remembered in this browser only.
 
 ## Adding tasks
 
 - **Quick add** at the bottom of a column: type a title and press `Enter`. The box stays open for the next one. `Esc` closes it.
-- **New task**, or the **+** on a column: opens the full form with description, due date, priority, people and labels.
+- **New task**, or the **+** on a column: opens the full form with description, due date, priority, people and labels. If you close it by accident, what you typed is there when you open it again. **Cancel** clears it.
 
 New tasks appear at the top of their column.
 
@@ -29,7 +31,7 @@ Click a card to open it. Changes save as you go; there's no save button.
 - **Title and description:** click the text to edit. `Esc` cancels.
 - **Checklist:** type an item and press `Enter`. The card shows how many are done. Pasting lines like `- [ ] Call Sam` into the description turns them into items.
 - **Due date:** pick a date, or use Today, Tomorrow or In a week.
-- **Activity:** comments and every change, oldest first.
+- **Activity:** comments and every change, oldest first. Web addresses in comments become links.
 - **Duplicate** and **Delete** are at the top right. You have about six seconds to undo a delete.
 
 ## Finding tasks
@@ -39,11 +41,13 @@ Click a card to open it. Changes save as you go; there's no save button.
 - **Sidebar shortcuts:** click Overdue, Due soon, a teammate or a label to filter by it.
 - **Jump to** (`⌘K` / `Ctrl+K`) opens any task, even one hidden by a filter.
 
+In list view, **Sort by** orders each group by due date, priority or newest. The board itself keeps the order you drag cards into.
+
 "Due soon" means today or in the next two days. Finished tasks are never overdue.
 
 ## People and labels
 
-Add them with the **+** next to Team or Labels in the sidebar. Hover over one to remove it. Removing a person or label takes it off every task but doesn't delete any tasks.
+Add them with the **+** next to Team or Labels in the sidebar. Hover over one to edit its name and color, or remove it. On a touch screen the buttons are always visible. Removing a person or label takes it off every task but doesn't delete any tasks.
 
 People are names for organizing your own board. Adding one doesn't invite anybody.
 
@@ -64,6 +68,15 @@ Press `?` in Stride to see these.
 | Arrow keys while holding a card | Left and right change column, up and down change place |
 | `⌘Enter` / `Ctrl+Enter` | Save a new task or comment |
 
+## Backing up
+
+On a demo board, open **Board options** (the three dots at the bottom of the sidebar):
+
+- **Save a backup** downloads the whole board as a file.
+- **Restore a backup** replaces the current board with a saved one, in this browser or another. It asks first. A damaged file is refused and nothing changes.
+
+The board's name isn't part of the backup.
+
 ## Starting over
 
-The circular arrow at the bottom of the sidebar replaces your board with a fresh sample. This can't be undone.
+**Start over** in Board options replaces your board with a fresh sample. This can't be undone.

@@ -1,18 +1,23 @@
-import { Keyboard, Moon, Plus, RotateCcw, Search, Sun, X } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers } from '../../hooks/queries'
+import { useQueryClient } from '@tanstack/react-query'
+import { Download, Ellipsis, Keyboard, Moon, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
 import { useGuestSession } from '../../hooks/useGuestSession'
 import { useTheme } from '../../hooks/useTheme'
 import { DUE_META, STATUS_META, SWATCHES } from '../../lib/constants'
 import { cn } from '../../lib/cn'
+import { todayISO } from '../../lib/dates'
 import { matchesDue, toggleIn } from '../../lib/filters'
 import { isDemo } from '../../lib/mode'
 import { MOD } from '../../lib/platform'
+import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
 import type { DueFilter, Filters, Status, Task } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { IconButton, Kbd } from '../ui/Button'
 import { Logo } from '../ui/Logo'
 import { ConfirmDialog } from '../ui/Overlay'
+import { MenuButton, Popover } from '../ui/Popover'
 
 interface SidebarProps {
   tasks: Task[]
@@ -142,8 +147,10 @@ function Progress({ tasks, filters, onFiltersChange }: Pick<SidebarProps, 'tasks
 function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' | 'onFiltersChange'>) {
   const { data: members = [], isPending } = useMembers()
   const create = useCreateMember()
+  const save = useUpdateMember()
   const remove = useDeleteMember()
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null)
 
   return (
@@ -163,11 +170,28 @@ function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' 
         <ul className="space-y-px">
           {members.map((m) => {
             const active = filters.memberIds.includes(m.id)
+            if (editing === m.id) {
+              return (
+                <li key={m.id}>
+                  <InlineForm
+                    placeholder="Name"
+                    maxLength={60}
+                    initialName={m.name}
+                    initialColor={m.color}
+                    submitLabel="Save"
+                    onSubmit={(name, color) => save.mutate({ id: m.id, name, color })}
+                    onDone={() => setEditing(null)}
+                  />
+                </li>
+              )
+            }
             return (
               <SidebarRow
                 key={m.id}
                 active={active}
                 onClick={() => onFiltersChange({ ...filters, memberIds: toggleIn(filters.memberIds, m.id) })}
+                onEdit={() => setEditing(m.id)}
+                editLabel={`Edit ${m.name}`}
                 onRemove={() => setRemoving(m)}
                 removeLabel={`Remove ${m.name}`}
                 title={active ? `Showing ${m.name}'s tasks — click to clear` : `Show only ${m.name}'s tasks`}
@@ -181,10 +205,10 @@ function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' 
         </ul>
       )}
       {adding && (
-        <InlineCreate
+        <InlineForm
           placeholder="Name"
           maxLength={60}
-          defaultColor={SWATCHES[members.length % SWATCHES.length].value}
+          initialColor={SWATCHES[members.length % SWATCHES.length].value}
           onSubmit={(name, color) => create.mutate({ name, color })}
           onDone={() => setAdding(false)}
         />
@@ -209,8 +233,10 @@ function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' 
 function LabelSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' | 'onFiltersChange'>) {
   const { data: labels = [], isPending } = useLabels()
   const create = useCreateLabel()
+  const save = useUpdateLabel()
   const remove = useDeleteLabel()
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null)
 
   return (
@@ -230,11 +256,28 @@ function LabelSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters'
         <ul className="space-y-px">
           {labels.map((l) => {
             const active = filters.labelIds.includes(l.id)
+            if (editing === l.id) {
+              return (
+                <li key={l.id}>
+                  <InlineForm
+                    placeholder="Label name"
+                    maxLength={30}
+                    initialName={l.name}
+                    initialColor={l.color}
+                    submitLabel="Save"
+                    onSubmit={(name, color) => save.mutate({ id: l.id, name, color })}
+                    onDone={() => setEditing(null)}
+                  />
+                </li>
+              )
+            }
             return (
               <SidebarRow
                 key={l.id}
                 active={active}
                 onClick={() => onFiltersChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) })}
+                onEdit={() => setEditing(l.id)}
+                editLabel={`Edit ${l.name}`}
                 onRemove={() => setRemoving(l)}
                 removeLabel={`Delete label ${l.name}`}
                 title={active ? `Filtering by ${l.name} — click to clear` : `Filter by ${l.name}`}
@@ -248,10 +291,10 @@ function LabelSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters'
         </ul>
       )}
       {adding && (
-        <InlineCreate
+        <InlineForm
           placeholder="Label name"
           maxLength={30}
-          defaultColor={SWATCHES[(labels.length + 4) % SWATCHES.length].value}
+          initialColor={SWATCHES[(labels.length + 4) % SWATCHES.length].value}
           onSubmit={(name, color) => create.mutate({ name, color })}
           onDone={() => setAdding(false)}
         />
@@ -273,9 +316,13 @@ function LabelSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters'
   )
 }
 
+const rowAction = 'inline-flex size-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2'
+
 function SidebarRow({
   active,
   onClick,
+  onEdit,
+  editLabel,
   onRemove,
   removeLabel,
   title,
@@ -283,6 +330,8 @@ function SidebarRow({
 }: {
   active: boolean
   onClick: () => void
+  onEdit: () => void
+  editLabel: string
   onRemove: () => void
   removeLabel: string
   title: string
@@ -296,21 +345,20 @@ function SidebarRow({
         aria-pressed={active}
         title={title}
         className={cn(
-          'flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2 pr-9 text-left text-[13px] transition-colors',
+          'flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2 pr-16 text-left text-[13px] transition-colors',
           active ? 'bg-accent-soft font-medium text-accent-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
         )}
       >
         {children}
       </button>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={removeLabel}
-        title={removeLabel}
-        className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 hover:bg-surface-2 hover:text-danger focus:opacity-100"
-      >
-        <X className="size-3.5" />
-      </button>
+      <span className="absolute inset-y-0 right-1 flex items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+        <button type="button" onClick={onEdit} aria-label={editLabel} title={editLabel} className={cn(rowAction, 'hover:text-ink')}>
+          <Pencil className="size-3.5" />
+        </button>
+        <button type="button" onClick={onRemove} aria-label={removeLabel} title={removeLabel} className={cn(rowAction, 'hover:text-danger')}>
+          <X className="size-3.5" />
+        </button>
+      </span>
     </li>
   )
 }
@@ -342,21 +390,25 @@ function ListSkeleton() {
   )
 }
 
-function InlineCreate({
+function InlineForm({
   placeholder,
   maxLength,
-  defaultColor,
+  initialName = '',
+  initialColor,
+  submitLabel = 'Add',
   onSubmit,
   onDone,
 }: {
   placeholder: string
   maxLength: number
-  defaultColor: string
+  initialName?: string
+  initialColor: string
+  submitLabel?: string
   onSubmit: (name: string, color: string) => void
   onDone: () => void
 }) {
-  const [name, setName] = useState('')
-  const [color, setColor] = useState(defaultColor)
+  const [name, setName] = useState(initialName)
+  const [color, setColor] = useState(initialColor)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const value = name.trim()
@@ -400,7 +452,7 @@ function InlineCreate({
           Cancel
         </button>
         <button type="submit" disabled={!name.trim()} className="h-7 rounded-md bg-accent px-2.5 text-[12.5px] font-medium text-white disabled:opacity-50">
-          Add
+          {submitLabel}
         </button>
       </div>
     </form>
@@ -409,10 +461,36 @@ function InlineCreate({
 
 // ---------------------------------------------------------------- footer
 
+async function downloadBackup() {
+  const { exportDemo } = await import('../../lib/demoApi')
+  const url = URL.createObjectURL(new Blob([exportDemo()], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `stride-backup-${todayISO()}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  toast.success('Backup saved', { description: 'It’s in your downloads.' })
+}
+
 function GuestFooter({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
   const { startNewGuest } = useGuestSession()
   const { theme, toggle } = useTheme()
+  const qc = useQueryClient()
   const [resetting, setResetting] = useState(false)
+  const [restoring, setRestoring] = useState<File | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const restore = async (file: File) => {
+    try {
+      const { importDemo } = await import('../../lib/demoApi')
+      importDemo(await file.text())
+      await qc.invalidateQueries()
+      toast.success('Backup restored')
+    } catch (e) {
+      toast.error('Couldn’t restore that file', { description: e instanceof Error ? e.message : undefined })
+    }
+  }
+
   return (
     <div className="flex shrink-0 items-center gap-1 border-t border-line py-2.5 pr-2 pl-4">
       <div className="min-w-0 leading-tight">
@@ -420,22 +498,65 @@ function GuestFooter({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
         <p className="text-[12px] text-ink-3">{isDemo ? 'Saved in this browser' : 'Private to you'}</p>
       </div>
       <div className="ml-auto flex">
-        <IconButton label="Keyboard shortcuts" onClick={onOpenShortcuts}>
-          <Keyboard className="size-4" />
-        </IconButton>
         <IconButton label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggle}>
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
         </IconButton>
-        <IconButton label="Start over with a fresh board" onClick={() => setResetting(true)}>
-          <RotateCcw className="size-4" />
-        </IconButton>
+        <Popover
+          side="top"
+          align="end"
+          trigger={({ open, toggle: toggleMenu }) => (
+            <IconButton label="Board options" aria-expanded={open} onClick={toggleMenu}>
+              <Ellipsis className="size-4" />
+            </IconButton>
+          )}
+        >
+          {(close) => (
+            <>
+              <MenuButton icon={<Keyboard className="size-4" />} onClick={() => (close(), onOpenShortcuts())}>
+                Keyboard shortcuts
+              </MenuButton>
+              {isDemo && (
+                <>
+                  <MenuButton icon={<Download className="size-4" />} onClick={() => (close(), void downloadBackup())}>
+                    Save a backup
+                  </MenuButton>
+                  <MenuButton icon={<Upload className="size-4" />} onClick={() => (close(), fileRef.current?.click())}>
+                    Restore a backup
+                  </MenuButton>
+                </>
+              )}
+              <MenuButton icon={<RotateCcw className="size-4" />} onClick={() => (close(), setResetting(true))}>
+                Start over
+              </MenuButton>
+            </>
+          )}
+        </Popover>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          aria-label="Backup file"
+          onChange={(e) => {
+            setRestoring(e.target.files?.[0] ?? null)
+            e.target.value = '' // so choosing the same file again still fires
+          }}
+        />
       </div>
+      {restoring && (
+        <ConfirmDialog title="Replace this board?" confirmLabel="Replace" onClose={() => setRestoring(null)} onConfirm={() => void restore(restoring)}>
+          Everything on this board will be replaced by the backup in “{restoring.name}”.
+        </ConfirmDialog>
+      )}
       {resetting && (
         <ConfirmDialog
           title="Start over?"
           confirmLabel="Start over"
           onClose={() => setResetting(false)}
-          onConfirm={() => void startNewGuest()}
+          onConfirm={() => {
+            prefs.set(BOARD_NAME_KEY, null)
+            void startNewGuest()
+          }}
         >
           You’ll get a fresh sample board. Everything on this one will be gone for good.
         </ConfirmDialog>

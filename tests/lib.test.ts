@@ -3,6 +3,8 @@ import { parseDescription, serializeDescription } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters, toggleIn } from '../src/lib/filters'
 import { between, GAP, topOf } from '../src/lib/position'
+import { linkify } from '../src/lib/linkify'
+import { sortTasks } from '../src/lib/sort'
 import { EMPTY_FILTERS, UNASSIGNED, type Task } from '../src/lib/types'
 
 const task = (over: Partial<Task> = {}): Task => ({
@@ -79,5 +81,28 @@ describe('positions', () => {
     const tasks = [task({ position: 500 }), task({ position: 100, status: 'done' })]
     expect(topOf(tasks, 'todo')).toBe(500 - GAP)
     expect(topOf(tasks, 'in_review')).toBe(GAP)
+  })
+})
+
+describe('sorting', () => {
+  const tasks = [
+    task({ id: 'a', position: 1, priority: 'low', created_at: '2026-01-01' }),
+    task({ id: 'b', position: 2, due_date: '2026-02-01', created_at: '2026-01-03' }),
+    task({ id: 'c', position: 3, due_date: '2026-01-15', priority: 'high', created_at: '2026-01-02' }),
+  ]
+  it.each([['board', 'abc'], ['due', 'cba'], ['priority', 'cba'], ['newest', 'bca']] as const)('by %s', (sort, order) =>
+    expect(sortTasks(tasks, sort).map((t) => t.id).join('')).toBe(order))
+})
+
+describe('links in comments', () => {
+  const links = (s: string) => linkify(s).filter((p) => p.href).map((p) => p.href)
+  it('finds links and leaves sentence punctuation out', () => {
+    expect(links('See https://a.com/x?y=1. Or (https://b.com), thanks')).toEqual(['https://a.com/x?y=1', 'https://b.com'])
+    expect(links('https://en.wikipedia.org/wiki/Stride_(music)')).toEqual(['https://en.wikipedia.org/wiki/Stride_(music)'])
+  })
+  it('never loses text or links anything but http', () => {
+    const s = 'a javascript:alert(1) https://a.com b https://'
+    expect(linkify(s).map((p) => p.text).join('')).toBe(s)
+    expect(links(s)).toEqual(['https://a.com'])
   })
 })
