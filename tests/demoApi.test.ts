@@ -1,0 +1,69 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEMO_KEY, demoApi } from '../src/lib/demoApi'
+
+const store = new Map<string, string>()
+vi.stubGlobal('localStorage', {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => void store.set(k, v),
+  removeItem: (k: string) => void store.delete(k),
+})
+
+beforeEach(async () => {
+  store.clear()
+  await demoApi.resetGuest()
+})
+
+const kinds = async (id: string) => (await demoApi.fetchActivity(id)).map((a) => a.kind)
+
+describe('demo backend', () => {
+  it('starts with a sample board and saves it', async () => {
+    await demoApi.ensureGuest()
+    expect((await demoApi.fetchTasks()).length).toBeGreaterThan(5)
+    expect(store.has(DEMO_KEY)).toBe(true)
+  })
+
+  it('creates a task with defaults and logs it', async () => {
+    const [ava] = await demoApi.fetchMembers()
+    const t = await demoApi.createTask({ title: 'New', status: 'todo', position: 1, assignee_ids: [ava.id] })
+    expect(t).toMatchObject({ priority: 'normal', due_date: null, comment_count: 0 })
+    expect(await kinds(t.id)).toEqual(['created', 'assigned'])
+  })
+
+  it('logs what changed, and nothing for a plain reorder', async () => {
+    const t = await demoApi.createTask({ title: 'New', status: 'todo', position: 1 })
+    await demoApi.updateTask(t.id, { position: 5 }, t)
+    expect(await kinds(t.id)).toEqual(['created'])
+    await demoApi.updateTask(t.id, { status: 'done', priority: 'high' }, t)
+    expect(await kinds(t.id)).toEqual(['created', 'status_changed', 'priority_changed'])
+  })
+
+  it('deletes a task with its comments and history', async () => {
+    const t = await demoApi.createTask({ title: 'New', status: 'todo', position: 1 })
+    await demoApi.addComment(t.id, 'Hi')
+    expect((await demoApi.fetchTasks()).find((x) => x.id === t.id)?.comment_count).toBe(1)
+    await demoApi.deleteTask(t.id)
+    expect(await demoApi.fetchComments(t.id)).toEqual([])
+    expect(await demoApi.fetchActivity(t.id)).toEqual([])
+    await expect(demoApi.addComment(t.id, 'Late')).rejects.toThrow('no longer exists')
+  })
+
+  it('takes a removed member and label off every task', async () => {
+    const [member] = await demoApi.fetchMembers()
+    const [label] = await demoApi.fetchLabels()
+    await demoApi.deleteMember(member.id)
+    await demoApi.deleteLabel(label.id)
+    for (const t of await demoApi.fetchTasks()) {
+      expect(t.assignee_ids).not.toContain(member.id)
+      expect(t.label_ids).not.toContain(label.id)
+    }
+  })
+
+  it('rejects a duplicate label name', async () => {
+    await expect(demoApi.createLabel({ name: 'Bug', color: '#000000' })).rejects.toThrow('already taken')
+  })
+
+  it('recovers from corrupt saved data', async () => {
+    store.set(DEMO_KEY, '{nope')
+    expect((await demoApi.fetchTasks()).length).toBeGreaterThan(0)
+  })
+})

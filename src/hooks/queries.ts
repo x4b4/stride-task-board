@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
 import * as api from '../lib/api'
-import { supabase } from '../lib/supabase'
+import { topOf } from '../lib/position'
 import type { Label, NewTask, Task, TaskPatch, TeamMember } from '../lib/types'
 
 export const keys = {
@@ -18,9 +18,18 @@ const errorText = (e: unknown) => {
   return /[.!?]$/.test(msg) ? msg : `${msg}.`
 }
 
+/** Tasks the user deleted but can still undo. Hidden from refetches until the delete is final. */
+const pendingDeletes = new Map<string, () => void>()
+const fetchVisibleTasks = async () => (await api.fetchTasks()).filter((t) => !pendingDeletes.has(t.id))
+
+if (typeof window !== 'undefined') {
+  // Leaving the page counts as "didn't undo".
+  window.addEventListener('pagehide', () => [...pendingDeletes.values()].forEach((commit) => commit()))
+}
+
 // ---------------------------------------------------------------- reads
 
-export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: api.fetchTasks })
+export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: fetchVisibleTasks })
 export const useMembers = () => useQuery({ queryKey: keys.members, queryFn: api.fetchMembers })
 export const useLabels = () => useQuery({ queryKey: keys.labels, queryFn: api.fetchLabels })
 export const useComments = (taskId: string) =>
@@ -37,18 +46,15 @@ export function useRealtimeTasks(userId: string) {
   const qc = useQueryClient()
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const channel = supabase
-      .channel(`tasks:${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `user_id=eq.${userId}` }, () => {
-        clearTimeout(timer)
-        timer = setTimeout(() => {
-          if (qc.isMutating() === 0) void qc.invalidateQueries({ queryKey: keys.tasks })
-        }, 400)
-      })
-      .subscribe()
+    const unsubscribe = api.onTasksChange(userId, () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (qc.isMutating() === 0) void qc.invalidateQueries({ queryKey: keys.tasks })
+      }, 400)
+    })
     return () => {
       clearTimeout(timer)
-      void supabase.removeChannel(channel)
+      unsubscribe()
     }
   }, [qc, userId])
 }
@@ -62,10 +68,21 @@ export function useRealtimeTasks(userId: string) {
  */
 export function useUpdateTask() {
   const qc = useQueryClient()
+  // Handlers live on the mutation, not on mutate(): those only run for the latest
+  // call and are dropped when the component unmounts, which would lose the
+  // rollback for a quick second drag or a save made while closing the drawer.
   const { mutate } = useMutation({
-    mutationFn: (v: { id: string; patch: TaskPatch; previous: Task }) => api.updateTask(v.id, v.patch, v.previous),
+    mutationFn: (v: { id: string; patch: TaskPatch; previous: Task; errorTitle?: string }) =>
+      api.updateTask(v.id, v.patch, v.previous),
+    onError: (e, { id, patch, previous, errorTitle }) => {
+      // Undo only the fields this change touched, so a newer edit survives.
+      const undo = Object.fromEntries(Object.keys(patch).map((k) => [k, previous[k as keyof Task]])) as TaskPatch
+      qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.map((t) => (t.id === id ? { ...t, ...undo } : t)))
+      toast.error(errorTitle ?? 'Couldn’t save your change', { description: `${errorText(e)} Change reverted.` })
+    },
     onSettled: (_d, _e, v) => {
-      void qc.invalidateQueries({ queryKey: keys.tasks })
+      // The last change in flight refreshes the board; earlier ones would undo newer optimistic edits.
+      if (qc.isMutating() === 1) void qc.invalidateQueries({ queryKey: keys.tasks })
       void qc.invalidateQueries({ queryKey: keys.activity(v.id) })
     },
   })
@@ -77,30 +94,35 @@ export function useUpdateTask() {
       if (!list || !previous) return
       void qc.cancelQueries({ queryKey: keys.tasks })
       qc.setQueryData<Task[]>(keys.tasks, list.map((t) => (t.id === id ? { ...t, ...patch } : t)))
-      mutate(
-        { id, patch, previous },
-        {
-          onError: (e) => {
-            qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.map((t) => (t.id === id ? previous : t)))
-            toast.error(opts?.errorTitle ?? 'Couldn’t save your change', { description: `${errorText(e)} Change reverted.` })
-          },
-        },
-      )
+      mutate({ id, patch, previous, errorTitle: opts?.errorTitle })
     },
     [qc, mutate],
+  )
+}
+
+/** Mark a task done (or reopen it) in one click, with an undo that restores its exact place. */
+export function useToggleDone() {
+  const qc = useQueryClient()
+  const update = useUpdateTask()
+  return useCallback(
+    (task: Task) => {
+      const status = task.status === 'done' ? 'todo' : 'done'
+      update(task.id, { status, position: topOf(qc.getQueryData<Task[]>(keys.tasks) ?? [], status) })
+      toast.success(status === 'done' ? 'Task completed' : 'Moved back to To Do', {
+        description: task.title,
+        action: { label: 'Undo', onClick: () => update(task.id, { status: task.status, position: task.position }) },
+      })
+    },
+    [qc, update],
   )
 }
 
 export function useCreateTask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: NewTask) => {
-      // New tasks go to the top of their column.
-      const tasks = qc.getQueryData<Task[]>(keys.tasks) ?? []
-      const inColumn = tasks.filter((t) => t.status === input.status)
-      const position = inColumn.length ? Math.min(...inColumn.map((t) => t.position)) - 1024 : 1024
-      return api.createTask({ ...input, position })
-    },
+    // New tasks go to the top of their column.
+    mutationFn: (input: NewTask) =>
+      api.createTask({ ...input, position: topOf(qc.getQueryData<Task[]>(keys.tasks) ?? [], input.status) }),
     onSuccess: (task) => {
       qc.setQueryData<Task[]>(keys.tasks, (cur) => [...(cur ?? []), task])
       void qc.invalidateQueries({ queryKey: keys.tasks })
@@ -109,23 +131,50 @@ export function useCreateTask() {
   })
 }
 
+const UNDO_MS = 6000
+
+/**
+ * Delete with undo. The task disappears at once, but the real delete (which also
+ * removes its comments and history) only runs when the undo window closes.
+ */
 export function useDeleteTask() {
   const qc = useQueryClient()
-  return useMutation({
-    mutationFn: api.deleteTask,
-    onMutate: async (id) => {
-      await qc.cancelQueries({ queryKey: keys.tasks })
-      const previous = qc.getQueryData<Task[]>(keys.tasks)
-      qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.filter((t) => t.id !== id))
-      return { previous }
+  return useCallback(
+    (task: Task) => {
+      const restore = () => {
+        pendingDeletes.delete(task.id)
+        qc.setQueryData<Task[]>(keys.tasks, (cur) => (cur && !cur.some((t) => t.id === task.id) ? [...cur, task] : cur))
+        void qc.invalidateQueries({ queryKey: keys.tasks })
+      }
+      const commit = () => {
+        clearTimeout(timer)
+        toast.dismiss(toastId) // hovering pauses the toast; don't offer an undo that's too late
+        api.deleteTask(task.id).then(
+          () => pendingDeletes.delete(task.id),
+          (e) => {
+            restore()
+            toast.error('Couldn’t delete the task', { description: errorText(e) })
+          },
+        )
+      }
+      const timer = setTimeout(commit, UNDO_MS)
+      pendingDeletes.set(task.id, commit)
+      void qc.cancelQueries({ queryKey: keys.tasks })
+      qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.filter((t) => t.id !== task.id))
+      const toastId = toast('Task deleted', {
+        description: task.title,
+        duration: UNDO_MS - 500,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            clearTimeout(timer)
+            restore()
+          },
+        },
+      })
     },
-    onError: (e, _id, ctx) => {
-      qc.setQueryData(keys.tasks, ctx?.previous)
-      toast.error('Couldn’t delete the task', { description: errorText(e) })
-    },
-    onSuccess: () => toast.success('Task deleted'),
-    onSettled: () => qc.invalidateQueries({ queryKey: keys.tasks }),
-  })
+    [qc],
+  )
 }
 
 // ---------------------------------------------------------------- members & labels

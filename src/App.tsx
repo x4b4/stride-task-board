@@ -1,22 +1,46 @@
+import { Keyboard, LayoutGrid, List, ListX, Moon, Plus, Sun } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './components/board/Board'
-import { BoardSkeleton, ErrorState, SetupRequired, SplashScreen } from './components/layout/States'
+import { ListView } from './components/board/ListView'
+import { CommandMenu, type Command } from './components/layout/CommandMenu'
+import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
+import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
 import { Sidebar } from './components/layout/Sidebar'
-import { Toolbar } from './components/layout/Toolbar'
+import { Toolbar, type View } from './components/layout/Toolbar'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
-import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useTasks, useUpdateTask } from './hooks/queries'
+import { Button } from './components/ui/Button'
+import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useGuestSession } from './hooks/useGuestSession'
-import { isFiltering, matchesFilters } from './lib/filters'
-import { isSupabaseConfigured } from './lib/supabase'
-import { EMPTY_FILTERS, type Filters, type Status } from './lib/types'
+import { useTheme } from './hooks/useTheme'
+import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
+import { EMPTY_FILTERS, type Filters, type Status, type Task } from './lib/types'
 
 export default function App() {
   const { state, retry } = useGuestSession()
-  if (!isSupabaseConfigured) return <SetupRequired />
   if (state.status === 'loading') return <SplashScreen />
   if (state.status === 'error') return <ErrorState message={state.message} onRetry={retry} />
   return <Workspace key={state.user.id} userId={state.user.id} />
+}
+
+const VIEW_KEY = 'stride-view'
+function savedView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'board'
+  } catch {
+    return 'board'
+  }
+}
+
+/** The line under the title. Leads with whatever needs attention first. */
+function summarize(tasks: Task[]): string {
+  if (tasks.length === 0) return 'Nothing here yet. Add your first task.'
+  const open = tasks.filter((t) => t.status !== 'done').length
+  if (open === 0) return 'Everything is done.'
+  const overdue = tasks.filter((t) => matchesDue(t, 'overdue')).length
+  const soon = tasks.filter((t) => matchesDue(t, 'soon')).length
+  const attention = overdue ? `${overdue} overdue` : soon ? `${soon} due soon` : 'nothing urgent'
+  return `${open} open, ${attention}`
 }
 
 const isTyping = (el: EventTarget | null) =>
@@ -33,6 +57,11 @@ function Workspace({ userId }: { userId: string }) {
 
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [view, setView] = useState<View>(savedView)
+  const [commandOpen, setCommandOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const { theme, toggle: toggleTheme } = useTheme()
+  const toggleDone = useToggleDone()
   const [createStatus, setCreateStatus] = useState<Status | null>(null)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -47,21 +76,55 @@ function Workspace({ userId }: { userId: string }) {
     [members, labels],
   )
 
-  // Global shortcuts: C = new task, / = search.
+  const changeView = useCallback((next: View) => {
+    setView(next)
+    try {
+      localStorage.setItem(VIEW_KEY, next)
+    } catch {
+      /* private mode: the choice just won't persist */
+    }
+  }, [])
+
+  // Global shortcuts. Listed for people in ShortcutsDialog; keep the two in step.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return
-      if (e.key === 'c' || e.key === 'C') {
+      if (document.querySelector('[role="dialog"]')) return
+      if (e.key === 'Escape') setMenuOpen(false)
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setCreateStatus('todo')
-      } else if (e.key === '/') {
-        e.preventDefault()
-        searchRef.current?.focus()
+        setMenuOpen(false)
+        return setCommandOpen(true)
       }
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
+      const actions: Record<string, () => void> = {
+        c: () => setCreateStatus('todo'),
+        '/': () => searchRef.current?.focus(),
+        v: () => changeView(view === 'board' ? 'list' : 'board'),
+        '?': () => setShortcutsOpen(true),
+      }
+      const action = actions[e.key.toLowerCase()]
+      if (!action) return
+      e.preventDefault()
+      action()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [view, changeView])
+
+  const commands: Command[] = [
+    { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
+    view === 'board'
+      ? { id: 'view', label: 'Switch to list view', icon: <List className="size-4" />, hint: 'V', run: () => changeView('list') }
+      : { id: 'view', label: 'Switch to board view', icon: <LayoutGrid className="size-4" />, hint: 'V', run: () => changeView('board') },
+    {
+      id: 'theme',
+      label: theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+      icon: theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />,
+      run: toggleTheme,
+    },
+    ...(isFiltered ? [{ id: 'clear', label: 'Clear search and filters', icon: <ListX className="size-4" />, run: () => setFilters(EMPTY_FILTERS) }] : []),
+    { id: 'keys', label: 'Keyboard shortcuts', icon: <Keyboard className="size-4" />, hint: '?', run: () => setShortcutsOpen(true) },
+  ]
 
   const onMove = useCallback(
     (id: string, status: Status, position: number) => updateTask(id, { status, position }, { errorTitle: 'Couldn’t move the task' }),
@@ -69,17 +132,25 @@ function Workspace({ userId }: { userId: string }) {
   )
   const onQuickAdd = useCallback((status: Status, title: string) => createTask.mutate({ title, status }), [createTask])
 
+  const sidebarProps = {
+    tasks: allTasks,
+    filters,
+    onFiltersChange: setFilters,
+    onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
+    onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
+  }
+
   return (
     <div className="flex h-full">
       {/* Sidebar: static on desktop, slide-over on mobile */}
-      <aside className="hidden w-[264px] shrink-0 border-r border-line lg:block">
-        <Sidebar tasks={allTasks} filters={filters} onFiltersChange={setFilters} />
+      <aside className="hidden w-[272px] shrink-0 border-r border-line lg:block">
+        <Sidebar {...sidebarProps} />
       </aside>
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="animate-fade-in absolute inset-0 bg-black/30" onClick={() => setMenuOpen(false)} />
-          <aside className="animate-slide-in-left absolute inset-y-0 left-0 w-[280px] shadow-overlay">
-            <Sidebar tasks={allTasks} filters={filters} onFiltersChange={setFilters} onClose={() => setMenuOpen(false)} />
+          <div className="animate-fade-in absolute inset-0 bg-[#0a1230]/45" onClick={() => setMenuOpen(false)} />
+          <aside className="animate-slide-in-left absolute inset-y-0 left-0 w-[288px] shadow-overlay">
+            <Sidebar {...sidebarProps} onClose={() => setMenuOpen(false)} />
           </aside>
         </div>
       )}
@@ -91,14 +162,27 @@ function Workspace({ userId }: { userId: string }) {
           onFiltersChange={setFilters}
           members={members}
           labels={labels}
+          view={view}
+          onViewChange={changeView}
+          summary={tasksQuery.isSuccess ? summarize(allTasks) : 'Loading…'}
           onCreate={() => setCreateStatus('todo')}
           onOpenMenu={() => setMenuOpen(true)}
         />
+        {isFiltered && visibleTasks.length === 0 && allTasks.length > 0 && (
+          <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-xl bg-accent-soft py-2 pr-2 pl-4 text-[13.5px] text-accent-ink sm:mx-6" role="status">
+            No tasks match your search and filters.
+            <Button size="sm" onClick={() => setFilters(EMPTY_FILTERS)}>
+              Show everything
+            </Button>
+          </div>
+        )}
         <div className="min-h-0 flex-1">
           {tasksQuery.isPending ? (
             <BoardSkeleton />
           ) : tasksQuery.isError ? (
             <ErrorState message={tasksQuery.error.message} onRetry={() => void tasksQuery.refetch()} />
+          ) : view === 'list' ? (
+            <ListView tasks={visibleTasks} onOpen={setOpenTaskId} onToggleDone={toggleDone} {...lookups} />
           ) : (
             <Board
               tasks={visibleTasks}
@@ -108,12 +192,17 @@ function Workspace({ userId }: { userId: string }) {
               onMove={onMove}
               onQuickAdd={onQuickAdd}
               onOpenCreate={setCreateStatus}
+              onToggleDone={toggleDone}
               {...lookups}
             />
           )}
         </div>
       </main>
 
+      {commandOpen && (
+        <CommandMenu tasks={allTasks} commands={commands} onOpenTask={setOpenTaskId} onClose={() => setCommandOpen(false)} />
+      )}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {createStatus && <CreateTaskModal initialStatus={createStatus} onClose={() => setCreateStatus(null)} />}
       {openTask && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={() => setOpenTaskId(null)} />}
     </div>

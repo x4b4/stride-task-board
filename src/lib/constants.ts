@@ -1,10 +1,10 @@
-import type { Priority, Status } from './types'
+import type { DueFilter, Priority, Status } from './types'
 
 export const STATUS_META: Record<Status, { label: string; color: string; hint: string }> = {
-  todo: { label: 'To Do', color: '#8B8D98', hint: 'Ideas and work that is ready to pick up.' },
-  in_progress: { label: 'In Progress', color: '#E8A10C', hint: 'Work someone is actively on.' },
-  in_review: { label: 'In Review', color: '#6E56CF', hint: 'Waiting for feedback or sign-off.' },
-  done: { label: 'Done', color: '#30A46C', hint: 'Shipped. Nice work.' },
+  todo: { label: 'To Do', color: '#77829B', hint: 'Ideas and work that is ready to pick up.' },
+  in_progress: { label: 'In Progress', color: '#DB8400', hint: 'Work someone is actively on.' },
+  in_review: { label: 'In Review', color: '#A24BD8', hint: 'Waiting for feedback or sign-off.' },
+  done: { label: 'Done', color: '#1F9D6B', hint: 'Finished work lands here.' },
 }
 
 export const PRIORITY_META: Record<Priority, { label: string; bars: number; color: string }> = {
@@ -13,7 +13,21 @@ export const PRIORITY_META: Record<Priority, { label: string; bars: number; colo
   low: { label: 'Low', bars: 1, color: 'var(--ink-3)' },
 }
 
-/** Palette offered for team members and labels. Chosen to read on light and dark. */
+export const DUE_META: Record<DueFilter, { label: string; color: string }> = {
+  overdue: { label: 'Overdue', color: 'var(--danger)' },
+  soon: { label: 'Due soon', color: 'var(--warning)' },
+  none: { label: 'No due date', color: 'var(--line-strong)' },
+}
+
+/** Palette for team members and labels. Each is dark enough for white initials (4.5:1 or better). */
 export const SWATCHES = [
-  '#6E56CF', '#3E63DD', '#0D9488', '#30A46C', '#E8A10C', '#F76B15', '#E5484D', '#D6409F', '#8B8D98',
-]
+  { value: '#2B6BE4', name: 'Blue' },
+  { value: '#7048C6', name: 'Purple' },
+  { value: '#C43A92', name: 'Pink' },
+  { value: '#C2374A', name: 'Red' },
+  { value: '#B4530F', name: 'Orange' },
+  { value: '#8A6500', name: 'Gold' },
+  { value: '#23794C', name: 'Green' },
+  { value: '#0B7A70', name: 'Teal' },
+  { value: '#5D6880', name: 'Slate' },
+] as const

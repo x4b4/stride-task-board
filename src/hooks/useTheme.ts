@@ -16,7 +16,7 @@ export function useTheme() {
   const toggle = useCallback(() => {
     const next: Theme = getTheme() === 'dark' ? 'light' : 'dark'
     document.documentElement.classList.toggle('dark', next === 'dark')
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#111113' : '#F7F7F8')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#0c101c' : '#f3f5fa')
     try {
       localStorage.setItem(KEY, next)
     } catch {

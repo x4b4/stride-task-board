@@ -4,7 +4,7 @@ import {
   DragOverlay,
   KeyboardSensor,
   MeasuringStrategy,
-  PointerSensor,
+  MouseSensor,
   pointerWithin,
   rectIntersection,
   TouchSensor,
@@ -14,11 +14,13 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from '@dnd-kit/core'
-import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { arrayMove } from '@dnd-kit/sortable'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
+import { between } from '../../lib/position'
 import { STATUSES, type Status, type Task } from '../../lib/types'
 import { Column } from './Column'
 import { DragPreviewCard, type CardLookups } from './TaskCard'
@@ -26,9 +28,6 @@ import { DragPreviewCard, type CardLookups } from './TaskCard'
 type ColumnMap = Record<Status, string[]>
 
 const isStatus = (id: UniqueIdentifier): id is Status => (STATUSES as readonly string[]).includes(String(id))
-
-/** Spacing between neighbours. Halving gives ~50 consecutive inserts in the same gap before precision matters. */
-const GAP = 1024
 
 function groupByStatus(tasks: Task[]): ColumnMap {
   const map: ColumnMap = { todo: [], in_progress: [], in_review: [], done: [] }
@@ -51,9 +50,10 @@ interface BoardProps extends CardLookups {
   onMove: (id: string, status: Status, position: number) => void
   onQuickAdd: (status: Status, title: string) => void
   onOpenCreate: (status: Status) => void
+  onToggleDone: (task: Task) => void
 }
 
-export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, members, labels }: BoardProps) {
+export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, onToggleDone, members, labels }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -74,13 +74,41 @@ export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, o
     return counts
   }, [allTasks])
 
+  /**
+   * Arrow keys while a card is picked up: left/right goes to the next column,
+   * up/down to the next place in this one. dnd-kit's own helper picks whatever is
+   * geometrically nearest, which made "down" jump to another column.
+   */
+  const keyboardCoordinates: KeyboardCoordinateGetter = useCallback((event, { context }) => {
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.code]
+    const { active, over, droppableRects } = context
+    if (!step || !active) return
+    event.preventDefault()
+    const cols = columnsRef.current
+    const here = over?.id ?? active.id
+    const column = findColumn(cols, here) ?? findColumn(cols, active.id)
+    if (!column) return
+    const index = Math.max(0, cols[column].indexOf(String(here)))
+
+    let target: UniqueIdentifier | undefined
+    if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+      const next = STATUSES[STATUSES.indexOf(column) + step]
+      if (next) target = cols[next][Math.min(index, cols[next].length - 1)] ?? next
+    } else {
+      target = cols[column][index + step]
+    }
+    const rect = target !== undefined ? droppableRects.get(target) : undefined
+    return rect && { x: rect.left, y: rect.top }
+  }, [])
+
   const sensors = useSensors(
     // A few px of movement before a drag starts, so plain clicks still open the card.
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // MouseSensor, not PointerSensor: that one also reacts to touch and would fight scrolling.
     // On touch, press-and-hold so the board can still be scrolled with a swipe.
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
+      coordinateGetter: keyboardCoordinates,
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
     }),
   )
@@ -155,12 +183,7 @@ export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, o
 
     const before = ids[index - 1] ? taskById.get(ids[index - 1])?.position : undefined
     const after = ids[index + 1] ? taskById.get(ids[index + 1])?.position : undefined
-    // Fractional indexing: only the moved row is written.
-    let position: number
-    if (before !== undefined && after !== undefined) position = (before + after) / 2
-    else if (before !== undefined) position = before + GAP
-    else if (after !== undefined) position = after - GAP
-    else position = task.position
+    const position = between(before, after)
 
     const original = baseColumns[task.status]
     const unchanged = task.status === to && original.indexOf(id) === index
@@ -171,6 +194,15 @@ export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, o
   const onDragCancel = () => {
     setActiveId(null)
     setDragColumns(null)
+  }
+
+  /** For screen readers: "To Do, position 2 of 3". */
+  const place = (id: UniqueIdentifier) => {
+    const column = findColumn(columnsRef.current, id)
+    if (!column) return 'the board'
+    const ids = columnsRef.current[column]
+    const index = ids.indexOf(String(id))
+    return index < 0 ? STATUS_META[column].label : `${STATUS_META[column].label}, position ${index + 1} of ${ids.length}`
   }
 
   const activeTask = activeId ? taskById.get(activeId) : undefined
@@ -187,13 +219,13 @@ export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, o
       accessibility={{
         announcements: {
           onDragStart: ({ active }) => `Picked up ${taskById.get(String(active.id))?.title ?? 'task'}.`,
-          onDragOver: ({ over }) => (over ? `Over ${STATUS_META[findColumn(columnsRef.current, over.id) ?? 'todo'].label}.` : ''),
-          onDragEnd: ({ over }) => (over ? `Dropped in ${STATUS_META[findColumn(columnsRef.current, over.id) ?? 'todo'].label}.` : 'Dropped.'),
+          onDragOver: ({ over }) => (over ? `${place(over.id)}.` : ''),
+          onDragEnd: ({ over }) => (over ? `Dropped in ${place(over.id)}.` : 'Dropped.'),
           onDragCancel: () => 'Move cancelled.',
         },
       }}
     >
-      <div className="scrollbar-thin flex h-full snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:px-6">
+      <div className="scrollbar-thin flex h-full snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:gap-4 sm:px-6 sm:pb-6">
         {STATUSES.map((status) => (
           <Column
             key={status}
@@ -205,6 +237,7 @@ export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, o
             onOpen={onOpen}
             onQuickAdd={onQuickAdd}
             onOpenCreate={onOpenCreate}
+            onToggleDone={onToggleDone}
             members={members}
             labels={labels}
           />

@@ -23,7 +23,7 @@ export function AvatarStack({ members, max = 3, size = 22 }: { members: TeamMemb
   const shown = members.slice(0, max)
   const extra = members.length - shown.length
   return (
-    <div className="flex items-center -space-x-1.5" aria-label={`Assigned to ${members.map((m) => m.name).join(', ')}`}>
+    <div role="img" className="flex items-center -space-x-1.5" aria-label={`Assigned to ${members.map((m) => m.name).join(', ')}`}>
       {shown.map((m) => (
         <Avatar key={m.id} member={m} size={size} className="ring-2 ring-surface" />
       ))}

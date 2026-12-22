@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useCreateTask, useLabels, useMembers } from '../../hooks/queries'
+import { MOD } from '../../lib/platform'
 import type { Priority, Status } from '../../lib/types'
 import { Button, Kbd } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
@@ -46,15 +47,15 @@ export function CreateTaskModal({ initialStatus, onClose }: { initialStatus: Sta
         }}
       >
         <div className="px-5 pt-4">
-          <p className="text-[12px] font-medium text-ink-3">New task</p>
+          <h2 className="text-[13px] font-medium text-ink-3">New task</h2>
           <input
             autoFocus
             value={title}
             maxLength={200}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Task title"
+            placeholder="What needs doing?"
             aria-label="Task title"
-            className="mt-1 w-full bg-transparent text-[18px] font-semibold tracking-[-0.01em] outline-none placeholder:text-ink-3"
+            className="mt-1 w-full bg-transparent font-display text-[22px] font-bold tracking-[-0.02em] outline-none placeholder:text-ink-3"
           />
           <textarea
             value={description}
@@ -63,7 +64,7 @@ export function CreateTaskModal({ initialStatus, onClose }: { initialStatus: Sta
             placeholder="Add a description…"
             aria-label="Description"
             rows={3}
-            className="mt-2 w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-ink-2 outline-none placeholder:text-ink-3"
+            className="mt-2 w-full resize-none bg-transparent text-[14px] leading-relaxed text-ink-2 outline-none placeholder:text-ink-3"
           />
         </div>
 
@@ -85,14 +86,14 @@ export function CreateTaskModal({ initialStatus, onClose }: { initialStatus: Sta
           </FieldRow>
         </div>
 
-        <footer className="flex items-center justify-end gap-2 rounded-b-xl border-t border-line bg-surface-2/50 px-5 py-3">
+        <footer className="flex items-center justify-end gap-2 rounded-b-2xl border-t border-line px-5 py-3">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!canSubmit}>
             {create.isPending ? 'Creating…' : 'Create task'}
             <span className="hidden items-center gap-0.5 sm:inline-flex">
-              <Kbd>⌘</Kbd>
+              <Kbd>{MOD}</Kbd>
               <Kbd>↵</Kbd>
             </span>
           </Button>

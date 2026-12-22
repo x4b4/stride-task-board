@@ -5,14 +5,14 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-white hover:bg-accent-hover shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]',
+  primary: 'bg-accent text-white hover:bg-accent-hover',
   secondary: 'bg-surface text-ink shadow-card hover:bg-surface-2',
   ghost: 'text-ink-2 hover:bg-surface-2 hover:text-ink',
-  danger: 'bg-danger text-white hover:opacity-90',
+  danger: 'bg-[#c22536] text-white hover:bg-[#a81d2d]',
 }
 const sizes: Record<Size, string> = {
-  sm: 'h-7 px-2.5 text-[13px] gap-1.5 rounded-md',
-  md: 'h-8 px-3 text-[13px] gap-2 rounded-lg',
+  sm: 'h-8 px-3 text-[13px] gap-1.5 rounded-lg',
+  md: 'h-9 px-3.5 text-[13.5px] gap-2 rounded-[10px]',
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -49,7 +49,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
         aria-label={label}
         title={label}
         className={cn(
-          'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-3 transition-colors',
+          'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors',
           'hover:bg-surface-2 hover:text-ink disabled:opacity-50',
           className,
         )}
@@ -61,7 +61,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
 
 export function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-current/20 px-1 font-sans text-[11px] font-medium opacity-70">
+    <kbd className="pointer-coarse:hidden inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-current/20 px-1 font-sans text-[11px] font-medium opacity-80">
       {children}
     </kbd>
   )

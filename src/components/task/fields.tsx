@@ -1,7 +1,9 @@
+import { addDays, format } from 'date-fns'
 import { Check, ChevronDown, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
+import { toggleIn } from '../../lib/filters'
 import { PRIORITIES, STATUSES, type Label, type Priority, type Status, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
@@ -10,21 +12,21 @@ import { Popover } from '../ui/Popover'
 export function FieldRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[96px_1fr] items-start gap-3 py-1">
-      <span className="pt-[5px] text-[12.5px] text-ink-3">{label}</span>
+      <span className="pt-[6px] text-[13px] text-ink-3">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   )
 }
 
 const pillTrigger =
-  'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2'
+  'inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-medium text-ink transition-colors hover:bg-surface-2'
 
 function MenuItem({ selected, onClick, children }: { selected?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-ink hover:bg-surface-2"
+      className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] text-ink hover:bg-surface-2"
     >
       {children}
       {selected && <Check className="ml-auto size-3.5 text-accent" />}
@@ -66,7 +68,7 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
           aria-checked={p === value}
           onClick={() => onChange(p)}
           className={cn(
-            'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] font-medium transition-all',
+            'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-all',
             p === value ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
           )}
         >
@@ -78,35 +80,55 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
   )
 }
 
+const inDays = (n: number) => format(addDays(new Date(), n), 'yyyy-MM-dd')
+
 export function DateField({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  // The button just pressed is about to disappear; keep focus in the form so shortcuts still work.
+  const pick = (d: string | null) => {
+    onChange(d)
+    inputRef.current?.focus()
+  }
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1">
       <input
+        ref={inputRef}
         type="date"
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value || null)}
         aria-label="Due date"
         className={cn(
-          'h-7 rounded-md bg-transparent px-2 text-[13px] font-medium outline-none hover:bg-surface-2 focus:bg-surface-2 tabular',
+          'h-8 rounded-lg bg-transparent px-2 text-[13.5px] font-medium outline-none hover:bg-surface-2 focus:bg-surface-2 tabular',
           value ? 'text-ink' : 'text-ink-3',
         )}
       />
-      {value && (
+      {value ? (
         <button
           type="button"
-          onClick={() => onChange(null)}
+          onClick={() => pick(null)}
           aria-label="Clear due date"
-          className="inline-flex size-6 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-ink"
+          className="inline-flex size-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"
         >
           <X className="size-3.5" />
         </button>
+      ) : (
+        [
+          { label: 'Today', days: 0 },
+          { label: 'Tomorrow', days: 1 },
+          { label: 'In a week', days: 7 },
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            onClick={() => pick(inDays(o.days))}
+            className="h-7 rounded-lg bg-surface-2 px-2.5 text-[12.5px] font-medium text-ink-2 transition-colors hover:text-ink"
+          >
+            {o.label}
+          </button>
+        ))
       )}
     </div>
   )
-}
-
-function toggle(list: string[], id: string) {
-  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
 }
 
 export function MemberPicker({
@@ -118,7 +140,7 @@ export function MemberPicker({
   value: string[]
   onChange: (ids: string[]) => void
 }) {
-  if (members.length === 0) return <p className="pt-[5px] text-[12.5px] text-ink-3">Add team members from the sidebar.</p>
+  if (members.length === 0) return <p className="pt-[6px] text-[13px] text-ink-3">Add team members from the sidebar.</p>
   return (
     <div className="flex flex-wrap gap-1.5">
       {members.map((m) => {
@@ -128,13 +150,13 @@ export function MemberPicker({
             key={m.id}
             type="button"
             aria-pressed={on}
-            onClick={() => onChange(toggle(value, m.id))}
+            onClick={() => onChange(toggleIn(value, m.id))}
             className={cn(
-              'inline-flex h-7 items-center gap-1.5 rounded-full border pr-2.5 pl-1 text-[12.5px] font-medium transition-colors',
+              'inline-flex h-8 items-center gap-1.5 rounded-full border pr-2.5 pl-1 text-[13px] font-medium transition-colors',
               on ? 'border-accent/40 bg-accent-soft text-accent-ink' : 'border-line text-ink-2 hover:border-line-strong hover:text-ink',
             )}
           >
-            <Avatar member={m} size={20} />
+            <Avatar member={m} size={24} />
             {m.name}
           </button>
         )
@@ -152,7 +174,7 @@ export function LabelPicker({
   value: string[]
   onChange: (ids: string[]) => void
 }) {
-  if (labels.length === 0) return <p className="pt-[5px] text-[12.5px] text-ink-3">Create labels from the sidebar.</p>
+  if (labels.length === 0) return <p className="pt-[6px] text-[13px] text-ink-3">Create labels from the sidebar.</p>
   return (
     <div className="flex flex-wrap gap-1.5">
       {labels.map((l) => {
@@ -162,9 +184,9 @@ export function LabelPicker({
             key={l.id}
             type="button"
             aria-pressed={on}
-            onClick={() => onChange(toggle(value, l.id))}
+            onClick={() => onChange(toggleIn(value, l.id))}
             className={cn(
-              'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] font-medium transition-colors',
+              'inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-medium transition-colors',
               on ? 'border-transparent text-ink' : 'border-line text-ink-2 hover:border-line-strong hover:text-ink',
             )}
             style={on ? { backgroundColor: `${l.color}22`, boxShadow: `inset 0 0 0 1px ${l.color}66` } : undefined}

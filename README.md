@@ -1,80 +1,88 @@
-# Stride — Kanban Task Board
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/stride-logo-dark.svg">
+    <img src="docs/brand/stride-logo.svg" alt="Stride" width="260">
+  </picture>
+</p>
 
-A polished, Linear-inspired Kanban board built with **React + TypeScript + Vite**, backed by **Supabase** (Postgres, anonymous auth, Row Level Security, Realtime).
+<p align="center">A task board that's quick to use with a mouse, a finger or just the keyboard.<br>No account needed.</p>
 
-Every visitor automatically gets a private guest workspace — no sign-up — and can only ever see their own data.
+<p align="center">
+  <a href="https://x4b4.github.io/stride/"><b>Try the live demo</b></a> ·
+  <a href="docs/USER_GUIDE.md">User guide</a> ·
+  <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="CHANGELOG.md">What's new</a>
+</p>
 
-## Features
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.png">
+  <img src="docs/images/board.png" alt="The Stride board: four columns of tasks, with progress, team and labels in the sidebar">
+</picture>
 
-**Core**
-- Four columns — To Do, In Progress, In Review, Done — with smooth drag-and-drop between and within columns (mouse, touch and keyboard)
-- Create tasks with title, description, priority, due date, assignees and labels (modal, or inline "Add task" per column)
-- Optimistic updates: drops land instantly, failures roll back with a toast
-- Skeleton loading, error screens with retry, and empty states for every column
-- Anonymous guest sessions created on first launch, isolated by RLS
-- Responsive: snap-scrolling columns and a slide-over sidebar on mobile; light and dark themes
+## What it does
 
-**Advanced**
-- **Team members & assignees** — create teammates (name + colour), assign several per task, avatars on cards
-- **Comments** — threaded into the task detail drawer, stored in a `comments` table
-- **Activity log** — database triggers record status, priority, due date, title, description, assignment and label changes ("moved from To Do → In Progress · 2 hours ago")
-- **Labels** — custom coloured labels, multiple per task, filter by clicking a label in the sidebar
-- **Due date indicators** — overdue (red), due today / within 2 days (amber), completed (struck through)
-- **Search & filters** — search titles and descriptions; filter by priority, label and assignee
-- **Board summary** — total, completed (with progress bar), due soon, overdue
-- **Realtime** — changes from another tab sync live via Supabase Realtime
-- **Keyboard shortcuts** — `C` new task, `/` search, `Enter` open card, `Space` pick up/drop a card, arrow keys to move, `Esc` close, `⌘/Ctrl+Enter` submit
+- **Move work along.** Drag tasks between To Do, In Progress, In Review and Done, or click a task's circle to finish it.
+- **Add things fast.** Quick-add several tasks in a row, or press `C` for the full form.
+- **Break work down.** Every task can have a checklist, a due date, a priority, labels, people and comments.
+- **Find anything.** Press `⌘K` / `Ctrl+K` to jump to a task or run an action. Filter by due date, priority, label or person.
+- **See it your way.** Switch between board and list, light and dark.
+- **Undo mistakes.** Deleting or completing a task can be undone.
+- **See what happened.** Each task keeps a history of its changes.
 
-## Tech stack
+| Task details | List view | On a phone |
+| --- | --- | --- |
+| <img src="docs/images/task.png" alt="A task open in the side panel, with its checklist and details" width="380"> | <img src="docs/images/list.png" alt="The same tasks as a list grouped by status" width="380"> | <img src="docs/images/phone.png" alt="Stride on a phone" width="130"> |
 
-| Concern | Choice |
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 20.19 or newer.
+
+```bash
+git clone https://github.com/x4b4/stride-task-board.git
+cd stride-task-board
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. That's it: without any configuration Stride runs in **demo mode** and saves to your browser.
+
+To store boards in a real database, with a private workspace for each visitor, follow [Deployment](docs/DEPLOYMENT.md). It takes about ten minutes.
+
+### Two modes
+
+| | Demo mode | Supabase mode |
+| --- | --- | --- |
+| Setup | None | Two environment variables |
+| Data lives in | This browser's `localStorage` | Postgres |
+| Visitors | One board per browser | A private guest workspace each |
+| Live sync | Between tabs | Between tabs, through Supabase Realtime |
+
+Add `?demo` to the address of any deployment to open demo mode. If the database can't be reached, the error screen offers it too.
+
+## Commands
+
+| Command | What it does |
 | --- | --- |
-| UI | React 19, TypeScript, Tailwind CSS v4 |
-| Drag & drop | @dnd-kit (core + sortable) |
-| Server state | TanStack Query (caching, optimistic updates, retries) |
-| Backend | Supabase: Postgres, Auth (anonymous), RLS, Realtime |
-| Hosting | Vercel |
+| `npm run dev` | Start the dev server |
+| `npm test` | Run the unit tests |
+| `npm run lint` | Check the code with oxlint |
+| `npm run build` | Type-check and build into `dist/` |
+| `npm run check` | Lint, test and build. This is what CI runs |
 
-## Running locally
+## Built with
 
-**Prerequisites:** Node 20+ and a free Supabase project.
+React 19, TypeScript, Tailwind CSS 4, [dnd-kit](https://dndkit.com), TanStack Query, Supabase, Vite and Vitest.
 
-1. **Create the database.** In the Supabase dashboard open **SQL Editor**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and run it. (`schema.sql` is the complete, current schema; `supabase/migrations/` only holds incremental fixes for databases created from an earlier version.)
-2. **Enable guest sign-in.** **Authentication → Sign In / Providers → Anonymous Sign-ins → Enable.**
-3. **Configure env vars.**
-   ```bash
-   cp .env.example .env
-   ```
-   Fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from **Project Settings → API**. Use the public **anon / publishable** key — never the `service_role` key.
-4. **Install and run.**
-   ```bash
-   npm install
-   npm run dev
-   ```
-   Open http://localhost:5173. To see data isolation, open a second browser (or a private window) — it becomes a different guest with its own board.
+## Documentation
 
-### Deploying to Vercel
-
-Import the GitHub repo in Vercel (framework preset: **Vite**), add the two `VITE_SUPABASE_*` environment variables, and deploy. No other configuration is needed.
-
-## Project structure
-
-```
-supabase/schema.sql          Tables, RLS policies, activity triggers, starter-data RPC
-src/
-  lib/                       Supabase client, typed API layer, types, constants, date + filter helpers
-  hooks/                     Guest session bootstrap, React Query hooks (optimistic mutations, realtime), theme
-  components/
-    board/                   Board (DnD context + collision logic), Column, TaskCard
-    task/                    Create modal, detail drawer (fields, activity, comments)
-    layout/                  Sidebar (stats, team, labels), Toolbar (search, filters), loading/error states
-    ui/                      Button, Avatar, Badges, Modal/Drawer, Popover
-```
-
-## Security notes
-
-- RLS is enabled on every table. Each row carries a `user_id` that defaults to `auth.uid()`; policies only allow the owner to read or write it.
-- Join tables (`task_assignees`, `task_labels`) and `comments` additionally check that the linked task, member or label belongs to the caller, so IDs from another workspace can't be attached.
-- `task_activity` is written only by `SECURITY DEFINER` triggers. Clients have no insert/update/delete privileges on it, so history can't be forged or edited.
-- The `anon` role has no table privileges; anonymous sign-in yields the `authenticated` role.
-- Only the public anon key is shipped to the browser. `.env` is git-ignored.
+| Read this | To |
+| --- | --- |
+| [User guide](docs/USER_GUIDE.md) | Learn every feature and shortcut |
+| [Architecture](docs/ARCHITECTURE.md) | Understand how the code fits together |
+| [Database](docs/DATABASE.md) | See the tables, security rules and triggers |
+| [Deployment](docs/DEPLOYMENT.md) | Connect Supabase and put it online |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Fix common problems |
+| [Accessibility](docs/ACCESSIBILITY.md) | See what's supported and how it's checked |
+| [Brand](docs/BRAND.md) | Use the logo, colors and type |
+| [Contributing](CONTRIBUTING.md) | Make a change |
+| [Security](SECURITY.md) | Report a vulnerability |

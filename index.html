@@ -4,17 +4,22 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F7F7F8" />
-    <title>Stride — Task Board</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <meta name="theme-color" content="#f3f5fa" />
+    <meta name="description" content="Stride is a fast, friendly Kanban board. Drag, type or use the keyboard to plan your work. No account needed." />
+    <meta property="og:title" content="Stride: a task board that keeps you moving" />
+    <meta property="og:description" content="A fast, friendly Kanban board built with React and TypeScript. No account needed." />
+    <meta property="og:image" content="https://x4b4.github.io/stride/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <title>Stride: Task Board</title>
     <script>
       // Apply theme before first paint to avoid a light→dark flash.
       try {
         const t = localStorage.getItem('stride-theme');
         if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) {
           document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="theme-color"]').content = '#0c101c';
         }
       } catch {}
     </script>
