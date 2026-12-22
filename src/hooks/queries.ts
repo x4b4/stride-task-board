@@ -188,6 +188,15 @@ export function useCreateMember() {
   })
 }
 
+export function useUpdateMember() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...input }: Pick<TeamMember, 'id' | 'name' | 'color'>) => api.updateMember(id, input),
+    onSuccess: (m) => qc.setQueryData<TeamMember[]>(keys.members, (cur) => cur?.map((x) => (x.id === m.id ? m : x))),
+    onError: (e) => toast.error('Couldn’t save that person', { description: errorText(e) }),
+  })
+}
+
 export function useDeleteMember() {
   const qc = useQueryClient()
   return useMutation({
@@ -206,6 +215,15 @@ export function useCreateLabel() {
     mutationFn: api.createLabel,
     onSuccess: (l) => qc.setQueryData<Label[]>(keys.labels, (cur) => [...(cur ?? []), l]),
     onError: (e) => toast.error('Couldn’t create label', { description: errorText(e) }),
+  })
+}
+
+export function useUpdateLabel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...input }: Pick<Label, 'id' | 'name' | 'color'>) => api.updateLabel(id, input),
+    onSuccess: (l) => qc.setQueryData<Label[]>(keys.labels, (cur) => cur?.map((x) => (x.id === l.id ? l : x))),
+    onError: (e) => toast.error('Couldn’t save the label', { description: errorText(e) }),
   })
 }
 

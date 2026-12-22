@@ -6,11 +6,13 @@ export function Popover({
   trigger,
   children,
   align = 'start',
+  side = 'bottom',
   className,
 }: {
   trigger: (props: { open: boolean; toggle: () => void }) => ReactNode
   children: ReactNode | ((close: () => void) => ReactNode)
   align?: 'start' | 'end'
+  side?: 'top' | 'bottom'
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -47,7 +49,8 @@ export function Popover({
         <div
           ref={panelRef}
           className={cn(
-            'animate-pop-in absolute top-full z-30 mt-1.5 min-w-[200px] rounded-xl bg-surface p-1.5 shadow-overlay',
+            'animate-pop-in absolute z-30 min-w-[200px] rounded-xl bg-surface p-1.5 shadow-overlay',
+            side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
             align === 'end' ? 'right-0' : 'left-0',
             className,
           )}
@@ -56,5 +59,18 @@ export function Popover({
         </div>
       )}
     </div>
+  )
+}
+
+export function MenuButton({ icon, onClick, children }: { icon: ReactNode; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] whitespace-nowrap text-ink hover:bg-surface-2"
+    >
+      <span className="text-ink-3">{icon}</span>
+      {children}
+    </button>
   )
 }

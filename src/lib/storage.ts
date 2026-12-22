@@ -1,0 +1,23 @@
+/** localStorage that never throws: some private modes block it, and preferences aren't worth crashing for. */
+export const prefs = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  },
+  set(key: string, value: string | null) {
+    try {
+      if (value === null) localStorage.removeItem(key)
+      else localStorage.setItem(key, value)
+    } catch {
+      /* the choice just won't persist */
+    }
+  },
+}
+
+export const VIEW_KEY = 'stride-view'
+export const SORT_KEY = 'stride-sort'
+export const BOARD_NAME_KEY = 'stride-board-name'
+export const DEFAULT_BOARD_NAME = 'Product Board'

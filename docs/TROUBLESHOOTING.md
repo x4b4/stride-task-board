@@ -22,7 +22,7 @@ Supabase limits anonymous sign-ins per hour. Wait, or raise the limit under **Au
 Check that `tasks` is in the `supabase_realtime` publication. The last line of `schema.sql` adds it. Only task changes sync live; people, labels and comments update on the next refresh.
 
 **My demo board disappeared**
-It lives in one browser's storage. Clearing site data, a private window or a different address all start a new one.
+It lives in one browser's storage. Clearing site data, a private window or a different address all start a new one. If you saved a backup, use **Board options → Restore a backup**.
 
 **A blank page after deploying to a subfolder**
 Build with the folder's path: `npm run build -- --base=/your-folder/`.

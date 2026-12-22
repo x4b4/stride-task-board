@@ -1,0 +1,194 @@
+import AxeBuilder from '@axe-core/playwright'
+import { card, column, expect, test, undo } from './helpers'
+
+test('quick add puts tasks on top; Escape discards', async ({ board }) => {
+  await column(board, 'To Do').getByText('Quick add').click()
+  await board.keyboard.type('Alpha')
+  await board.keyboard.press('Enter')
+  await expect(column(board, 'To Do').getByRole('group').first()).toContainText('Alpha')
+  await board.keyboard.type('Never mind')
+  await board.keyboard.press('Escape')
+  await expect(card(board, 'Never mind')).toHaveCount(0)
+})
+
+test('drag with the mouse', async ({ board }) => {
+  const from = (await card(board, 'Let people reorder labels').boundingBox())!
+  const to = (await card(board, 'Weekly digest email').boundingBox())!
+  await board.mouse.move(from.x + 120, from.y + 20)
+  await board.mouse.down()
+  await board.mouse.move(from.x + 140, from.y + 30, { steps: 4 })
+  await board.mouse.move(to.x + 120, to.y + 90, { steps: 12 })
+  await board.mouse.up()
+  await expect(column(board, 'In Review').getByText('Let people reorder labels')).toBeVisible()
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+})
+
+test('arrow keys move one column or one place at a time', async ({ board }) => {
+  const live = board.locator('[id^=DndLiveRegion]')
+  await card(board, 'Design onboarding empty states').focus()
+  await board.keyboard.press('Space')
+  await expect(live).toContainText('To Do, position 1 of 3')
+  await board.keyboard.press('ArrowDown')
+  await expect(live).toContainText('To Do, position 2 of 3')
+  await board.keyboard.press('ArrowRight')
+  await expect(live).toContainText('In Progress, position 2 of 3')
+  await board.keyboard.press('Space')
+  await expect(column(board, 'In Progress').getByText('Design onboarding empty states')).toBeVisible()
+})
+
+test('complete, then undo', async ({ board }) => {
+  await board.getByLabel('Mark “Weekly digest email” as done').click()
+  await expect(column(board, 'Done').getByText('Weekly digest email')).toBeVisible()
+  await undo(board)
+  await expect(column(board, 'In Review').getByText('Weekly digest email')).toBeVisible()
+})
+
+test('delete can be undone, and is permanent otherwise', async ({ board }) => {
+  await card(board, 'Weekly digest email').click()
+  await board.getByLabel('Delete task').click()
+  await expect(card(board, 'Weekly digest email')).toHaveCount(0)
+  await undo(board)
+  await expect(card(board, 'Weekly digest email')).toBeVisible()
+  await card(board, 'Weekly digest email').click()
+  await board.getByLabel('Delete task').click()
+  await board.reload()
+  await expect(card(board, 'Design onboarding empty states')).toBeVisible()
+  await expect(card(board, 'Weekly digest email')).toHaveCount(0)
+})
+
+test('edit a task: checklist, title, comment with a link', async ({ board }) => {
+  await card(board, 'Design onboarding empty states').click()
+  const panel = board.getByRole('dialog')
+  await panel.getByText('Empty columns').click()
+  await expect(panel.getByText('2 of 3')).toBeVisible()
+  await panel.getByLabel('Task title').fill('Renamed')
+  await panel.getByLabel('Task title').press('Enter')
+  await expect(panel.getByText('renamed this to')).toBeVisible()
+  await panel.getByLabel('Comment', { exact: true }).fill('See https://example.com/a.')
+  await board.keyboard.press('ControlOrMeta+Enter')
+  await expect(panel.getByRole('link', { name: 'https://example.com/a' })).toHaveAttribute('href', 'https://example.com/a')
+})
+
+test('unfinished writing survives closing', async ({ board }) => {
+  await board.keyboard.press('c')
+  await board.getByLabel('Task title').fill('Half an idea')
+  await board.keyboard.press('Escape')
+  await board.keyboard.press('c')
+  await expect(board.getByLabel('Task title')).toHaveValue('Half an idea')
+  await board.getByRole('button', { name: 'Cancel' }).click()
+  await board.keyboard.press('c')
+  await expect(board.getByLabel('Task title')).toHaveValue('')
+  await board.keyboard.press('Escape')
+
+  await card(board, 'Weekly digest email').click()
+  await board.getByLabel('Comment', { exact: true }).fill('Half a thought')
+  await board.getByLabel('Close', { exact: true }).click()
+  await card(board, 'Weekly digest email').click()
+  await expect(board.getByLabel('Comment', { exact: true })).toHaveValue('Half a thought')
+})
+
+test('rename the board, a person and a label', async ({ board }) => {
+  const title = board.getByTitle('Rename board')
+  expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth), 'name is not cut off').toBe(true)
+  await title.click()
+  await board.getByLabel('Board name').fill('Launch plan')
+  await board.keyboard.press('Enter')
+  await board.getByLabel('Edit Ava Chen').click()
+  await board.getByLabel('Name', { exact: true }).fill('Ava Cole')
+  await board.keyboard.press('Enter')
+  await expect(board.getByTitle('Show only Ava Cole')).toBeVisible()
+  await board.getByLabel('Edit Bug').click()
+  await board.getByLabel('Label name').fill('Feature')
+  await board.keyboard.press('Enter')
+  await expect(board.getByText('already taken')).toBeVisible()
+  await board.reload()
+  await expect(board.getByRole('heading', { level: 1 })).toHaveText('Launch plan')
+  await expect(board.getByTitle('Show only Ava Cole')).toBeVisible()
+  await expect(board.getByTitle('Filter by Bug')).toBeVisible()
+})
+
+test('back up, start over and restore', async ({ board }) => {
+  const option = async (name: string) => {
+    await board.getByLabel('Board options').click()
+    await board.getByRole('button', { name }).click()
+  }
+  await board.getByLabel('Mark “Weekly digest email” as done').click()
+  const download = board.waitForEvent('download')
+  await option('Save a backup')
+  const path = await (await download).path()
+  await option('Start over')
+  await board.getByRole('dialog').getByRole('button', { name: 'Start over' }).click()
+  await expect(column(board, 'In Review').getByText('Weekly digest email')).toBeVisible()
+
+  await board.getByLabel('Backup file').setInputFiles({ name: 'wrong.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await board.getByRole('button', { name: 'Replace', exact: true }).click()
+  await expect(board.getByText('isn’t a Stride backup')).toBeVisible()
+  await expect(column(board, 'In Review').getByText('Weekly digest email')).toBeVisible()
+
+  await board.getByLabel('Backup file').setInputFiles(path)
+  await board.getByRole('button', { name: 'Replace', exact: true }).click()
+  await expect(column(board, 'Done').getByText('Weekly digest email')).toBeVisible()
+})
+
+test('search, filter and clear', async ({ board }) => {
+  await board.getByTitle('Show only tasks that are overdue').click()
+  await expect(board.getByRole('group', { name: 'Press Enter' })).toHaveCount(1)
+  await board.keyboard.press('/')
+  await board.keyboard.type('zzz')
+  await board.getByRole('button', { name: 'Show everything' }).click()
+  await expect(board.getByRole('group', { name: 'Press Enter' })).toHaveCount(8)
+})
+
+test('list view sorts, and both choices are remembered', async ({ board }) => {
+  await board.keyboard.press('v')
+  await board.getByLabel('Sort by').selectOption('priority')
+  await board.reload()
+  await expect(board.getByLabel('Sort by')).toHaveValue('priority')
+  await expect(board.getByRole('region', { name: 'To Do' }).getByRole('listitem').last()).toContainText('Interview five people')
+})
+
+test('command menu opens a task, and focus stays inside the dialog', async ({ board }) => {
+  await board.keyboard.press('ControlOrMeta+k')
+  await board.keyboard.type('safari')
+  await board.keyboard.press('Enter')
+  await expect(board.getByRole('dialog', { name: 'Safari' })).toBeVisible()
+  for (let i = 0; i < 35; i++) await board.keyboard.press('Tab')
+  expect(await board.evaluate(() => !!document.activeElement?.closest('[role=dialog]'))).toBe(true)
+})
+
+test('another tab stays in step', async ({ board, context }) => {
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.getByLabel('Mark “Weekly digest email” as done').click()
+  await expect(column(board, 'Done').getByText('Weekly digest email')).toBeVisible()
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`no accessibility violations (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await page.goto('/')
+    await expect(page.getByText('Weekly digest email')).toBeVisible()
+    const audit = async (screen: string) => {
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`), screen).toEqual([])
+    }
+    await audit('board')
+    await page.getByLabel('Board options').click()
+    await audit('options menu')
+    await page.keyboard.press('Escape')
+    await page.getByLabel('Edit Bug').click()
+    await audit('editing a label')
+    await page.keyboard.press('Escape')
+    await card(page, 'Weekly digest email').click()
+    await audit('task')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('c')
+    await audit('new task')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+k')
+    await audit('command menu')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('v')
+    await audit('list')
+  })
+}

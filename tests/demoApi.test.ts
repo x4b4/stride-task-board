@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEMO_KEY, demoApi } from '../src/lib/demoApi'
+import { DEMO_KEY, demoApi, exportDemo, importDemo } from '../src/lib/demoApi'
 
 const store = new Map<string, string>()
 vi.stubGlobal('localStorage', {
@@ -65,5 +65,36 @@ describe('demo backend', () => {
   it('recovers from corrupt saved data', async () => {
     store.set(DEMO_KEY, '{nope')
     expect((await demoApi.fetchTasks()).length).toBeGreaterThan(0)
+  })
+
+  it('renames people and labels, but not to a label name in use', async () => {
+    const [bug, feature] = await demoApi.fetchLabels()
+    await demoApi.updateLabel(bug.id, { name: 'Defect', color: '#112233' })
+    expect((await demoApi.fetchLabels())[0]).toMatchObject({ id: bug.id, name: 'Defect', color: '#112233' })
+    await expect(demoApi.updateLabel(bug.id, { name: feature.name, color: '#112233' })).rejects.toThrow('already taken')
+  })
+
+  it('restores exactly what it backed up', async () => {
+    const [t] = await demoApi.fetchTasks()
+    await demoApi.addComment(t.id, 'Keep me')
+    const saved = exportDemo()
+    const before = store.get(DEMO_KEY)
+    await demoApi.resetGuest()
+    importDemo(saved)
+    expect(store.get(DEMO_KEY)).toBe(before)
+  })
+
+  it.each([
+    ['not JSON', () => 'hello'],
+    ['another app', () => '{"tasks":[]}'],
+    ['null', () => 'null'],
+    ['bad status', (s: string) => s.replace('"in_review"', '"nope"')],
+    ['bad color', (s: string) => s.replace(/"#[0-9A-F]{6}"/i, '"red;x"')],
+    ['orphan comment', (s: string) => s.replace(/("task_id": ")[^"]+/, '$1gone')],
+  ])('refuses a bad backup and changes nothing: %s', async (_name, spoil) => {
+    await demoApi.ensureGuest()
+    const before = store.get(DEMO_KEY)
+    expect(() => importDemo(spoil(exportDemo()))).toThrow()
+    expect(store.get(DEMO_KEY)).toBe(before)
   })
 })

@@ -109,6 +109,10 @@ async function createMember(input: Pick<TeamMember, 'name' | 'color'>): Promise<
   return check(await supabase.from('team_members').insert(input).select('id, name, color, created_at').single())
 }
 
+async function updateMember(id: string, input: Pick<TeamMember, 'name' | 'color'>): Promise<TeamMember> {
+  return check(await supabase.from('team_members').update(input).eq('id', id).select('id, name, color, created_at').single())
+}
+
 async function deleteMember(id: string): Promise<void> {
   check(await supabase.from('team_members').delete().eq('id', id))
 }
@@ -121,6 +125,10 @@ async function fetchLabels(): Promise<Label[]> {
 
 async function createLabel(input: Pick<Label, 'name' | 'color'>): Promise<Label> {
   return check(await supabase.from('labels').insert(input).select('id, name, color, created_at').single())
+}
+
+async function updateLabel(id: string, input: Pick<Label, 'name' | 'color'>): Promise<Label> {
+  return check(await supabase.from('labels').update(input).eq('id', id).select('id, name, color, created_at').single())
 }
 
 async function deleteLabel(id: string): Promise<void> {
@@ -200,7 +208,7 @@ function onTasksChange(userId: string, cb: () => void) {
 export const supabaseApi: Backend = {
   ensureGuest, resetGuest, onGuestChange, onTasksChange,
   fetchTasks, createTask, updateTask, deleteTask,
-  fetchMembers, createMember, deleteMember,
-  fetchLabels, createLabel, deleteLabel,
+  fetchMembers, createMember, updateMember, deleteMember,
+  fetchLabels, createLabel, updateLabel, deleteLabel,
   fetchComments, addComment, deleteComment, fetchActivity,
 }

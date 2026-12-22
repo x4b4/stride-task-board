@@ -15,6 +15,7 @@ Demo mode needs no configuration and is enough for most changes. [Architecture](
 
 ```bash
 npm run check
+npm run test:e2e
 ```
 
 CI runs the same command. Then check that:

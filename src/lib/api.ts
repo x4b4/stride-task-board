@@ -26,10 +26,12 @@ export interface Backend {
 
   fetchMembers(): Promise<TeamMember[]>
   createMember(input: Pick<TeamMember, 'name' | 'color'>): Promise<TeamMember>
+  updateMember(id: string, input: Pick<TeamMember, 'name' | 'color'>): Promise<TeamMember>
   deleteMember(id: string): Promise<void>
 
   fetchLabels(): Promise<Label[]>
   createLabel(input: Pick<Label, 'name' | 'color'>): Promise<Label>
+  updateLabel(id: string, input: Pick<Label, 'name' | 'color'>): Promise<Label>
   deleteLabel(id: string): Promise<void>
 
   fetchComments(taskId: string): Promise<Comment[]>
@@ -82,9 +84,11 @@ export const updateTask = forward('updateTask')
 export const deleteTask = forward('deleteTask')
 export const fetchMembers = forward('fetchMembers')
 export const createMember = forward('createMember')
+export const updateMember = forward('updateMember')
 export const deleteMember = forward('deleteMember')
 export const fetchLabels = forward('fetchLabels')
 export const createLabel = forward('createLabel')
+export const updateLabel = forward('updateLabel')
 export const deleteLabel = forward('deleteLabel')
 export const fetchComments = forward('fetchComments')
 export const addComment = forward('addComment')

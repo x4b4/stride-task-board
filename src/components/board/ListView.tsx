@@ -1,7 +1,10 @@
 import { MessageSquare } from 'lucide-react'
+import { useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { parseDescription } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
+import { sortTasks, SORTS, type Sort } from '../../lib/sort'
+import { prefs, SORT_KEY } from '../../lib/storage'
 import { STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
 import { AvatarStack } from '../ui/Avatar'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
@@ -15,9 +18,13 @@ interface ListViewProps extends CardLookups {
 
 /** The same tasks as compact rows, grouped by status, for scanning a long board. */
 export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListViewProps) {
+  const [sort, setSort] = useState<Sort>(() => {
+    const saved = prefs.get(SORT_KEY)
+    return saved && saved in SORTS ? (saved as Sort) : 'board'
+  })
   const groups = STATUSES.map((status) => ({
     status,
-    tasks: tasks.filter((t) => t.status === status).sort((a, b) => a.position - b.position),
+    tasks: sortTasks(tasks.filter((t) => t.status === status), sort),
   })).filter((g) => g.tasks.length > 0)
 
   if (groups.length === 0) {
@@ -26,6 +33,23 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
 
   return (
     <div className="scrollbar-thin h-full overflow-y-auto px-4 pb-6 sm:px-6">
+      <label className="float-right flex h-9 items-center gap-2 text-[13px] text-ink-3">
+        Sort by
+        <select
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value as Sort)
+            prefs.set(SORT_KEY, e.target.value)
+          }}
+          className="h-8 rounded-lg bg-surface px-2 text-[13px] font-medium text-ink shadow-card"
+        >
+          {Object.entries(SORTS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       {groups.map((g) => (
         <section key={g.status} aria-label={STATUS_META[g.status].label} className="mb-5">
           <h2 className="flex h-9 items-center gap-2 font-display text-[15px] font-bold">

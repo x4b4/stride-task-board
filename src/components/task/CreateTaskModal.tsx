@@ -6,18 +6,37 @@ import { Button, Kbd } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
 import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, StatusPicker } from './fields'
 
+let draft: {
+  title: string
+  description: string
+  priority: Priority
+  dueDate: string | null
+  assigneeIds: string[]
+  labelIds: string[]
+} | null = null
+
 export function CreateTaskModal({ initialStatus, onClose }: { initialStatus: Status; onClose: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const create = useCreateTask()
 
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
+  const [title, setTitle] = useState(draft?.title ?? '')
+  const [description, setDescription] = useState(draft?.description ?? '')
   const [status, setStatus] = useState<Status>(initialStatus)
-  const [priority, setPriority] = useState<Priority>('normal')
-  const [dueDate, setDueDate] = useState<string | null>(null)
-  const [assigneeIds, setAssigneeIds] = useState<string[]>([])
-  const [labelIds, setLabelIds] = useState<string[]>([])
+  const [priority, setPriority] = useState<Priority>(draft?.priority ?? 'normal')
+  const [dueDate, setDueDate] = useState<string | null>(draft?.dueDate ?? null)
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(draft?.assigneeIds ?? [])
+  const [labelIds, setLabelIds] = useState<string[]>(draft?.labelIds ?? [])
+
+  // Closing by accident keeps what was typed for next time; creating or cancelling clears it.
+  const finish = () => {
+    draft = null
+    onClose()
+  }
+  const dismiss = () => {
+    draft = title.trim() || description.trim() ? { title, description, priority, dueDate, assigneeIds, labelIds } : null
+    onClose()
+  }
 
   const canSubmit = title.trim().length > 0 && !create.isPending
 
@@ -31,15 +50,16 @@ export function CreateTaskModal({ initialStatus, onClose }: { initialStatus: Sta
         status,
         priority,
         due_date: dueDate,
-        assignee_ids: assigneeIds,
-        label_ids: labelIds,
+        // A draft can outlive a person or label it mentions.
+        assignee_ids: assigneeIds.filter((id) => members.some((m) => m.id === id)),
+        label_ids: labelIds.filter((id) => labels.some((l) => l.id === id)),
       },
-      { onSuccess: onClose },
+      { onSuccess: finish },
     )
   }
 
   return (
-    <Modal onClose={onClose} label="Create task">
+    <Modal onClose={dismiss} label="Create task">
       <form
         onSubmit={submit}
         onKeyDown={(e) => {
@@ -87,7 +107,7 @@ export function CreateTaskModal({ initialStatus, onClose }: { initialStatus: Sta
         </div>
 
         <footer className="flex items-center justify-end gap-2 rounded-b-2xl border-t border-line px-5 py-3">
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={finish}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!canSubmit}>

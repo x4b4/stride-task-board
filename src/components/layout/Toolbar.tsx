@@ -1,8 +1,9 @@
 import { LayoutGrid, List, ListFilter, Menu, Plus, Search, X } from 'lucide-react'
-import { forwardRef, type ReactNode } from 'react'
+import { forwardRef, useState, type ReactNode } from 'react'
 import { DUE_META, PRIORITY_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
+import { BOARD_NAME_KEY, DEFAULT_BOARD_NAME, prefs } from '../../lib/storage'
 import { DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, UNASSIGNED, type Filters, type Label, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
@@ -39,7 +40,7 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
           <Menu className="size-4" />
         </IconButton>
         <div className="min-w-0">
-          <h1 className="truncate font-display text-[22px] leading-tight font-extrabold tracking-[-0.025em] sm:text-[26px]">Product Board</h1>
+          <BoardName />
           <p className="truncate text-[13px] text-ink-3" aria-live="polite">{summary}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -69,12 +70,13 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
             align="end"
             className="scrollbar-thin max-h-[70vh] w-64 overflow-y-auto"
             trigger={({ toggle: open }) => (
-              <Button onClick={open} aria-label={count ? `Filter, ${count} active` : 'Filter'} className={cn(count > 0 && 'text-accent-ink ring-1 ring-accent/40')}>
+              <Button onClick={open} className={cn(count > 0 && 'text-accent-ink ring-1 ring-accent/40')}>
                 <ListFilter className="size-3.5" />
-                <span className="hidden sm:inline">Filter</span>
+                <span className="sr-only sm:not-sr-only">Filter</span>
                 {count > 0 && (
                   <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10.5px] font-semibold text-white tabular">
                     {count}
+                    <span className="sr-only"> active</span>
                   </span>
                 )}
               </Button>
@@ -126,10 +128,10 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
             )}
           </Popover>
 
-          <Button variant="primary" onClick={onCreate} aria-label="New task">
+          <Button variant="primary" onClick={onCreate}>
             <Plus className="size-4" />
-            <span className="hidden sm:inline">New task</span>
-            <span className="hidden md:inline-flex">
+            <span className="sr-only sm:not-sr-only">New task</span>
+            <span className="hidden md:inline-flex" aria-hidden>
               <Kbd>C</Kbd>
             </span>
           </Button>
@@ -155,6 +157,44 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
     </div>
   )
 })
+
+const nameStyle = 'font-display text-[22px] leading-tight font-extrabold tracking-[-0.025em] sm:text-[26px]'
+
+/** The title; click to rename. Kept in this browser, like the view and theme. */
+function BoardName() {
+  const [name, setName] = useState(() => prefs.get(BOARD_NAME_KEY) ?? DEFAULT_BOARD_NAME)
+  const [editing, setEditing] = useState(false)
+  const save = (value: string) => {
+    const next = value.trim() || DEFAULT_BOARD_NAME
+    setName(next)
+    prefs.set(BOARD_NAME_KEY, next)
+    setEditing(false)
+  }
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        defaultValue={name}
+        maxLength={60}
+        aria-label="Board name"
+        onFocus={(e) => e.target.select()}
+        onBlur={(e) => save(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') setEditing(false)
+        }}
+        className={cn(nameStyle, '-mx-1.5 w-full max-w-72 rounded-lg bg-surface px-1.5 outline-2 outline-accent')}
+      />
+    )
+  }
+  return (
+    <h1 className={nameStyle}>
+      <button type="button" title="Rename board" onClick={() => setEditing(true)} className="-mx-1.5 block max-w-[calc(100%+0.75rem)] truncate rounded-lg px-1.5 text-left hover:bg-column">
+        {name}
+      </button>
+    </h1>
+  )
+}
 
 function Dot({ color }: { color: string }) {
   return <span className="mx-[3px] size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: color }} aria-hidden />
