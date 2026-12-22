@@ -1,0 +1,241 @@
+import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
+import { format, startOfMonth } from 'date-fns'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { STATUS_META } from '../../lib/constants'
+import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, type CalendarDay } from '../../lib/calendar'
+import { cn } from '../../lib/cn'
+import { getDueState, todayISO } from '../../lib/dates'
+import type { Task } from '../../lib/types'
+import { StatusIcon } from '../ui/Badges'
+import { Button, IconButton } from '../ui/Button'
+
+/** Tasks shown in a day before the rest fold into "more". */
+const PER_DAY = 3
+
+interface CalendarViewProps {
+  tasks: Task[]
+  onOpen: (id: string) => void
+  onReschedule: (task: Task, due: string) => void
+  onAdd: (due: string) => void
+  onShowUndated: () => void
+}
+
+/** Tasks by due date: a month grid on wide screens, and a list of the month's busy days on phones. */
+export function CalendarView({ tasks, onOpen, onReschedule, onAdd, onShowUndated }: CalendarViewProps) {
+  const [month, setMonth] = useState(() => startOfMonth(new Date()))
+  const [dragged, setDragged] = useState<Task | null>(null)
+  const weeks = useMemo(() => monthWeeks(month, localWeekStart(navigator.language)), [month])
+  const byDay = useMemo(() => tasksByDay(tasks), [tasks])
+  const undated = tasks.filter((t) => !t.due_date).length
+  const today = todayISO()
+  const listed = weeks.flat().filter((d) => d.inMonth && (byDay.has(d.iso) || d.iso === today))
+
+  // The same feel as the board: a few px before a mouse drag, press-and-hold on touch.
+  // There's no keyboard drag here; the date can be changed in the task itself.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+  )
+
+  return (
+    <div className="flex h-full flex-col px-4 pb-4 sm:px-6">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 pb-3">
+        <h2 className="mr-2 font-display text-[18px] font-bold" aria-live="polite">
+          {format(month, 'MMMM yyyy')}
+        </h2>
+        <IconButton label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
+          <ChevronLeft className="size-4" />
+        </IconButton>
+        <IconButton label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>
+          <ChevronRight className="size-4" />
+        </IconButton>
+        <Button size="sm" disabled={format(month, 'yyyy-MM') === today.slice(0, 7)} onClick={() => setMonth(startOfMonth(new Date()))}>
+          This month
+        </Button>
+        {undated > 0 && (
+          <button type="button" onClick={onShowUndated} className="ml-auto h-8 rounded-lg px-2 text-[13px] font-medium text-accent-ink hover:bg-accent-soft">
+            {undated} without a due date
+          </button>
+        )}
+      </div>
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={pointerWithin}
+        onDragStart={({ active }) => setDragged(tasks.find((t) => t.id === active.id) ?? null)}
+        onDragCancel={() => setDragged(null)}
+        onDragEnd={({ over }) => {
+          setDragged(null)
+          if (dragged && over && over.id !== dragged.due_date) onReschedule(dragged, String(over.id))
+        }}
+      >
+        <div className="scrollbar-thin hidden min-h-0 flex-1 overflow-auto rounded-2xl bg-surface shadow-card sm:block">
+          <table className="h-full w-full table-fixed border-collapse" aria-label={`Tasks due in ${format(month, 'MMMM yyyy')}`}>
+            <thead>
+              <tr>
+                {weeks[0].map((d) => (
+                  <th key={d.iso} scope="col" className="h-8 px-2 text-left text-[12.5px] font-semibold text-ink-3">
+                    <span aria-hidden>{format(d.date, 'EEE')}</span>
+                    <span className="sr-only">{format(d.date, 'EEEE')}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((week) => (
+                <tr key={week[0].iso}>
+                  {week.map((d) => (
+                    <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} onOpen={onOpen} onAdd={onAdd} />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <DragOverlay dropAnimation={null}>{dragged && <TaskChip task={dragged} className="shadow-lift" />}</DragOverlay>
+      </DndContext>
+
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto sm:hidden">
+        {listed.map((d) => {
+          const due = byDay.get(d.iso) ?? []
+          return (
+            <section key={d.iso} aria-label={format(d.date, 'EEEE, MMMM d')} className="mb-4">
+              <div className="flex h-9 items-center justify-between">
+                <h3 className={cn('text-[14px] font-semibold', d.iso === today && 'text-accent-ink')}>
+                  {format(d.date, 'EEE, MMM d')}
+                  {d.iso === today && ' · Today'}
+                </h3>
+                <AddButton day={d} onAdd={onAdd} />
+              </div>
+              {due.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {due.map((t) => (
+                    <li key={t.id}>
+                      <TaskButton task={t} onOpen={onOpen} roomy />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-ink-3">Nothing due today.</p>
+              )}
+            </section>
+          )
+        })}
+        {listed.length === 0 && <p className="px-6 py-16 text-center text-[14px] text-ink-3">Nothing is due in {format(month, 'MMMM')}.</p>}
+      </div>
+    </div>
+  )
+}
+
+interface DayCellProps {
+  day: CalendarDay
+  today: string
+  tasks: Task[]
+  onOpen: (id: string) => void
+  onAdd: (due: string) => void
+}
+
+function DayCell({ day, today, tasks, onOpen, onAdd }: DayCellProps) {
+  const { setNodeRef, isOver } = useDroppable({ id: day.iso })
+  const [expanded, setExpanded] = useState(false)
+  // Folding away a single task would take as much room as showing it.
+  const shown = expanded || tasks.length <= PER_DAY + 1 ? tasks : tasks.slice(0, PER_DAY)
+  const isToday = day.iso === today
+  return (
+    <td
+      ref={setNodeRef}
+      data-day={day.iso}
+      aria-current={isToday ? 'date' : undefined}
+      className={cn(
+        'group/day h-24 border-t border-l border-line p-1 align-top first:border-l-0',
+        !day.inMonth && 'bg-column/60',
+        isOver && 'bg-accent-soft',
+      )}
+    >
+      <div className="flex h-7 items-center justify-between">
+        <span
+          aria-hidden
+          className={cn(
+            'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12.5px] font-medium tabular',
+            isToday ? 'bg-accent text-white' : day.inMonth ? 'text-ink-2' : 'text-ink-3',
+          )}
+        >
+          {format(day.date, day.date.getDate() === 1 ? 'MMM d' : 'd')}
+        </span>
+        <span className="sr-only">{format(day.date, 'MMMM d')}</span>
+        <AddButton day={day} onAdd={onAdd} className="opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" />
+      </div>
+      {tasks.length > 0 && (
+        <ul className="space-y-1">
+          {shown.map((t) => (
+            <li key={t.id}>
+              <DraggableTask task={t} onOpen={onOpen} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {(expanded || shown.length < tasks.length) && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={expanded ? `Show fewer tasks on ${format(day.date, 'MMMM d')}` : `Show ${tasks.length - shown.length} more on ${format(day.date, 'MMMM d')}`}
+          onClick={() => setExpanded(!expanded)}
+          className="mt-1 h-6 w-full rounded-md px-1.5 text-left text-[12px] font-medium text-ink-3 hover:bg-surface-2 hover:text-ink"
+        >
+          {expanded ? 'Show fewer' : `${tasks.length - shown.length} more`}
+        </button>
+      )}
+    </td>
+  )
+}
+
+function AddButton({ day, onAdd, className }: { day: CalendarDay; onAdd: (due: string) => void; className?: string }) {
+  return (
+    <IconButton label={`New task due ${format(day.date, 'MMMM d')}`} onClick={() => onAdd(day.iso)} className={cn('size-7', className)}>
+      <Plus className="size-3.5" />
+    </IconButton>
+  )
+}
+
+function DraggableTask({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
+  // Only the listeners: dnd-kit's attributes would announce a keyboard drag that isn't here.
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: task.id })
+  return (
+    <div ref={setNodeRef} {...listeners} className={cn(isDragging && 'opacity-40')}>
+      <TaskButton task={task} onOpen={onOpen} />
+    </div>
+  )
+}
+
+function TaskButton({ task, onOpen, roomy }: { task: Task; onOpen: (id: string) => void; roomy?: boolean }) {
+  return (
+    <button type="button" title={task.title} onClick={() => onOpen(task.id)} className="block w-full rounded-md text-left">
+      <TaskChip task={task} roomy={roomy} />
+    </button>
+  )
+}
+
+function TaskChip({ task, roomy, className }: { task: Task; roomy?: boolean; className?: string }) {
+  const done = task.status === 'done'
+  const overdue = !!task.due_date && getDueState(task.due_date, task.status) === 'overdue'
+  return (
+    <span
+      className={cn(
+        'flex items-center gap-1.5 rounded-md font-medium',
+        roomy ? 'min-h-11 px-3 py-2 text-[14px] shadow-card' : 'h-6 px-1.5 text-[12px]',
+        overdue ? 'bg-danger-soft text-danger' : roomy ? 'bg-surface text-ink' : 'bg-surface-2 text-ink',
+        done && 'text-ink-3',
+        className,
+      )}
+    >
+      <StatusIcon status={task.status} size={roomy ? 16 : 12} />
+      <span className={cn('min-w-0', roomy ? 'break-words' : 'truncate', done && 'line-through decoration-ink-3/40')}>{task.title}</span>
+      <span className="sr-only">
+        , {STATUS_META[task.status].label}
+        {overdue && ', overdue'}
+      </span>
+      {roomy && overdue && <span className="ml-auto shrink-0 text-[12px]" aria-hidden>Overdue</span>}
+    </span>
+  )
+}

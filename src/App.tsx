@@ -1,21 +1,23 @@
-import { Keyboard, LayoutGrid, List, ListX, Moon, Plus, Sun } from 'lucide-react'
+import { Keyboard, ListX, Moon, Plus, Sun } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './components/board/Board'
+import { CalendarView } from './components/board/CalendarView'
 import { ListView } from './components/board/ListView'
 import { CommandMenu, type Command } from './components/layout/CommandMenu'
 import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
 import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
 import { Sidebar } from './components/layout/Sidebar'
-import { Toolbar, type View } from './components/layout/Toolbar'
+import { Toolbar } from './components/layout/Toolbar'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { Button } from './components/ui/Button'
-import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
+import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import { prefs, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type Status, type Task } from './lib/types'
+import { VIEW_META, VIEWS, type View } from './lib/views'
 
 export default function App() {
   const { state, retry } = useGuestSession()
@@ -24,7 +26,7 @@ export default function App() {
   return <Workspace key={state.user.id} userId={state.user.id} />
 }
 
-const savedView = (): View => (prefs.get(VIEW_KEY) === 'list' ? 'list' : 'board')
+const savedView = (): View => VIEWS.find((v) => v === prefs.get(VIEW_KEY)) ?? 'board'
 
 /** The line under the title. Leads with whatever needs attention first. */
 function summarize(tasks: Task[]): string {
@@ -56,7 +58,9 @@ function Workspace({ userId }: { userId: string }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const { theme, toggle: toggleTheme } = useTheme()
   const toggleDone = useToggleDone()
-  const [createStatus, setCreateStatus] = useState<Status | null>(null)
+  const reschedule = useReschedule()
+  const [creating, setCreating] = useState<{ status: Status; due?: string } | null>(null)
+  const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -89,7 +93,7 @@ function Workspace({ userId }: { userId: string }) {
       const actions: Record<string, () => void> = {
         c: () => setCreateStatus('todo'),
         '/': () => searchRef.current?.focus(),
-        v: () => changeView(view === 'board' ? 'list' : 'board'),
+        v: () => changeView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]),
         '?': () => setShortcutsOpen(true),
       }
       const action = actions[e.key.toLowerCase()]
@@ -99,13 +103,15 @@ function Workspace({ userId }: { userId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view, changeView])
+  }, [view, changeView, setCreateStatus])
 
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
-    view === 'board'
-      ? { id: 'view', label: 'Switch to list view', icon: <List className="size-4" />, hint: 'V', run: () => changeView('list') }
-      : { id: 'view', label: 'Switch to board view', icon: <LayoutGrid className="size-4" />, hint: 'V', run: () => changeView('board') },
+    // In the order V goes through them, so the first is the one it would pick.
+    ...VIEWS.map((_, i) => VIEWS[(VIEWS.indexOf(view) + i) % VIEWS.length]).slice(1).map((v, i) => {
+      const Icon = VIEW_META[v].icon
+      return { id: `view-${v}`, label: `Switch to ${VIEW_META[v].label.toLowerCase()}`, icon: <Icon className="size-4" />, hint: i === 0 ? 'V' : undefined, run: () => changeView(v) }
+    }),
     {
       id: 'theme',
       label: theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
@@ -173,6 +179,14 @@ function Workspace({ userId }: { userId: string }) {
             <ErrorState message={tasksQuery.error.message} onRetry={() => void tasksQuery.refetch()} />
           ) : view === 'list' ? (
             <ListView tasks={visibleTasks} onOpen={setOpenTaskId} onToggleDone={toggleDone} {...lookups} />
+          ) : view === 'calendar' ? (
+            <CalendarView
+              tasks={visibleTasks}
+              onOpen={setOpenTaskId}
+              onReschedule={reschedule}
+              onAdd={(due) => setCreating({ status: 'todo', due })}
+              onShowUndated={() => (setFilters({ ...filters, due: ['none'] }), changeView('list'))}
+            />
           ) : (
             <Board
               tasks={visibleTasks}
@@ -193,7 +207,7 @@ function Workspace({ userId }: { userId: string }) {
         <CommandMenu tasks={allTasks} commands={commands} onOpenTask={setOpenTaskId} onClose={() => setCommandOpen(false)} />
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
-      {createStatus && <CreateTaskModal initialStatus={createStatus} onClose={() => setCreateStatus(null)} />}
+      {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} onClose={() => setCreating(null)} />}
       {openTask && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={() => setOpenTaskId(null)} />}
     </div>
   )

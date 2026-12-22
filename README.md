@@ -25,7 +25,7 @@
 - **Add things fast.** Quick-add several tasks in a row, or press `C` for the full form.
 - **Break work down.** Every task can have a checklist, a due date, a priority, labels, people and comments.
 - **Find anything.** Press `⌘K` / `Ctrl+K` to jump to a task or run an action. Filter by status, due date, priority, label or person.
-- **See it your way.** Switch between board and list, light and dark.
+- **See it your way.** Switch between board, list and calendar, light and dark.
 - **Undo mistakes.** Deleting or completing a task can be undone.
 - **See what happened.** Each task keeps a history of its changes.
 

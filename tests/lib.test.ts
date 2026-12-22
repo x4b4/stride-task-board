@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { localWeekStart, monthWeeks, shiftMonth, tasksByDay } from '../src/lib/calendar'
 import { parseDescription, serializeDescription } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters, toggleIn } from '../src/lib/filters'
@@ -102,6 +103,42 @@ describe('sorting', () => {
   ]
   it.each([['board', 'abc'], ['due', 'cba'], ['priority', 'cba'], ['newest', 'bca']] as const)('by %s', (sort, order) =>
     expect(sortTasks(tasks, sort).map((t) => t.id).join('')).toBe(order))
+})
+
+describe('calendar', () => {
+  const span = (month: Date, start: 0 | 1 | 6 = 0) => {
+    const weeks = monthWeeks(month, start)
+    expect(weeks.every((w) => w.length === 7)).toBe(true)
+    return [weeks[0][0].iso, weeks.at(-1)![6].iso, weeks.length]
+  }
+  it('pads a month to whole weeks, starting on the right day', () => {
+    expect(span(new Date(2026, 11, 22))).toEqual(['2026-11-29', '2027-01-02', 5])
+    expect(span(new Date(2026, 11, 22), 1)).toEqual(['2026-11-30', '2027-01-03', 5])
+    expect(span(new Date(2026, 1, 1))).toEqual(['2026-02-01', '2026-02-28', 4]) // fits exactly
+    expect(span(new Date(2026, 7, 1), 0)).toEqual(['2026-07-26', '2026-09-05', 6])
+  })
+  it('lists each day once and knows which belong to the month', () => {
+    const days = monthWeeks(new Date(2026, 2, 1)).flat() // clocks change in March in many places
+    expect(new Set(days.map((d) => d.iso)).size).toBe(days.length)
+    expect(days.filter((d) => d.inMonth)).toHaveLength(31)
+  })
+  it('moves by whole months from the end of a long one', () => {
+    expect(shiftMonth(new Date(2026, 0, 31), 1)).toEqual(new Date(2026, 1, 1))
+    expect(shiftMonth(new Date(2026, 0, 31), -1)).toEqual(new Date(2025, 11, 1))
+  })
+  it('starts weeks where the viewer does, and on Sunday if it can’t tell', () => {
+    expect([localWeekStart('en-US'), localWeekStart('de-DE'), localWeekStart('not a locale')]).toEqual([0, 1, 0])
+  })
+  it('groups by due date with unfinished, important work first', () => {
+    const days = tasksByDay([
+      task({ id: 'done', due_date: '2026-01-02', status: 'done', priority: 'high' }),
+      task({ id: 'low', due_date: '2026-01-02', priority: 'low' }),
+      task({ id: 'second', due_date: '2026-01-02', position: 2 }),
+      task({ id: 'first', due_date: '2026-01-02', position: 1 }),
+      task({ id: 'undated' }),
+    ])
+    expect([...days].map(([day, list]) => [day, list.map((t) => t.id)])).toEqual([['2026-01-02', ['first', 'second', 'low', 'done']]])
+  })
 })
 
 describe('links in comments', () => {

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
 import * as api from '../lib/api'
+import { formatDue } from '../lib/dates'
 import { topOf } from '../lib/position'
 import type { Label, NewTask, Task, TaskPatch, TeamMember } from '../lib/types'
 
@@ -97,6 +98,21 @@ export function useUpdateTask() {
       mutate({ id, patch, previous, errorTitle: opts?.errorTitle })
     },
     [qc, mutate],
+  )
+}
+
+/** Give a task a new due date from the calendar, with an undo. */
+export function useReschedule() {
+  const update = useUpdateTask()
+  return useCallback(
+    (task: Task, due: string) => {
+      update(task.id, { due_date: due }, { errorTitle: 'Couldn’t change the due date' })
+      toast.success(`Due ${formatDue(due)}`, {
+        description: task.title,
+        action: { label: 'Undo', onClick: () => update(task.id, { due_date: task.due_date }) },
+      })
+    },
+    [update],
   )
 }
 

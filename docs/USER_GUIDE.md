@@ -45,6 +45,17 @@ In list view, **Sort by** orders each group by due date, priority or newest. The
 
 "Due soon" means today or in the next two days. Finished tasks are never overdue.
 
+## Calendar
+
+Calendar view shows the month, with each task on its due date. Search and filters apply here too.
+
+- **Change a date:** drag a task to another day. A message lets you undo it. Without a mouse, open the task and change its due date there.
+- **Add a task:** use the **+** on a day. The due date is filled in for you.
+- **Busy days** show the first three tasks. **More** shows the rest.
+- **Without a due date** at the top right lists the tasks that can't be on the calendar.
+
+On a phone it's a list of the days that have something due.
+
 ## People and labels
 
 Add them with the **+** next to Team or Labels in the sidebar. Hover over one to edit its name and color, or remove it. On a touch screen the buttons are always visible. Removing a person or label takes it off every task but doesn't delete any tasks.
@@ -60,7 +71,7 @@ Press `?` in Stride to see these.
 | `⌘K` / `Ctrl+K` | Open the command menu |
 | `C` | New task |
 | `/` | Search |
-| `V` | Switch between board and list |
+| `V` | Next view: board, list, calendar |
 | `?` | Show shortcuts |
 | `Esc` | Close what's open |
 | `Enter` on a card | Open it |
