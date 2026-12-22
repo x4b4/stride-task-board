@@ -1,10 +1,10 @@
 import { LayoutGrid, List, ListFilter, Menu, Plus, Search, X } from 'lucide-react'
 import { forwardRef, useState, type ReactNode } from 'react'
-import { DUE_META, PRIORITY_META } from '../../lib/constants'
+import { DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
 import { BOARD_NAME_KEY, DEFAULT_BOARD_NAME, prefs } from '../../lib/storage'
-import { DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, UNASSIGNED, type Filters, type Label, type TeamMember } from '../../lib/types'
+import { DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, type Filters, type Label, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
@@ -30,7 +30,7 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
   searchRef,
 ) {
   const count = activeFilterCount(filters)
-  const toggle = <K extends 'due' | 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) =>
+  const toggle = <K extends 'statuses' | 'due' | 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) =>
     onFiltersChange({ ...filters, [key]: toggleIn(filters[key] as string[], id) })
 
   return (
@@ -82,6 +82,13 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
               </Button>
             )}
           >
+            <FilterGroup title="Status">
+              {STATUSES.map((s) => (
+                <CheckRow key={s} checked={filters.statuses.includes(s)} onChange={() => toggle('statuses', s)}>
+                  <Dot color={STATUS_META[s].color} /> {STATUS_META[s].label}
+                </CheckRow>
+              ))}
+            </FilterGroup>
             <FilterGroup title="Due">
               {DUE_FILTERS.map((d) => (
                 <CheckRow key={d} checked={filters.due.includes(d)} onChange={() => toggle('due', d)}>
@@ -247,6 +254,16 @@ function CheckRow({ checked, onChange, children }: { checked: boolean; onChange:
 
 function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Pick<ToolbarProps, 'filters' | 'onFiltersChange' | 'members' | 'labels'>) {
   const chips: { key: string; name: string; label: ReactNode; remove: () => void }[] = [
+    ...filters.statuses.map((s) => ({
+      key: `s-${s}`,
+      name: STATUS_META[s].label,
+      label: (
+        <>
+          <Dot color={STATUS_META[s].color} /> {STATUS_META[s].label}
+        </>
+      ),
+      remove: () => onFiltersChange({ ...filters, statuses: filters.statuses.filter((x) => x !== s) }),
+    })),
     ...filters.due.map((d) => ({
       key: `d-${d}`,
       name: DUE_META[d].label,

@@ -77,10 +77,11 @@ export const UNASSIGNED = 'unassigned'
 
 export interface Filters {
   search: string
+  statuses: Status[]
   due: DueFilter[]
   priorities: Priority[]
   labelIds: string[]
   memberIds: string[]
 }
 
-export const EMPTY_FILTERS: Filters = { search: '', due: [], priorities: [], labelIds: [], memberIds: [] }
+export const EMPTY_FILTERS: Filters = { search: '', statuses: [], due: [], priorities: [], labelIds: [], memberIds: [] }

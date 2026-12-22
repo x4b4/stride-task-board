@@ -4,6 +4,7 @@
 
 ### Added
 
+- Filter by task status in both board and list view, so you can focus on unfinished work or review completed tasks.
 - Rename the board, people and labels, and change people's and labels' colors.
 - Save a demo board to a file and restore it later.
 - Sort the list view by due date, priority or newest.

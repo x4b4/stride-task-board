@@ -139,6 +139,26 @@ test('search, filter and clear', async ({ board }) => {
   await expect(board.getByRole('group', { name: 'Press Enter' })).toHaveCount(8)
 })
 
+test('status filters work with the keyboard, combine, and carry to list view', async ({ board }) => {
+  await board.getByRole('button', { name: /^Filter/ }).focus()
+  await board.keyboard.press('Enter')
+  await expect(board.getByRole('checkbox', { name: 'To Do', exact: true })).toBeFocused()
+  const review = board.getByRole('checkbox', { name: 'In Review', exact: true })
+  await review.focus()
+  await board.keyboard.press('Space')
+  await expect(card(board, 'Weekly digest email')).toBeVisible()
+  await expect(card(board, 'Design onboarding empty states')).toHaveCount(0)
+  await board.getByRole('checkbox', { name: 'To Do', exact: true }).check()
+  await expect(card(board, 'Design onboarding empty states')).toBeVisible()
+  await board.keyboard.press('Escape')
+  await board.getByRole('button', { name: 'Remove filter: To Do' }).click()
+  await board.getByRole('button', { name: 'List view' }).click()
+  await expect(board.getByText('Weekly digest email', { exact: true })).toBeVisible()
+  await expect(board.getByText('Design onboarding empty states', { exact: true })).toHaveCount(0)
+  await board.getByRole('button', { name: 'Clear all', exact: true }).click()
+  await expect(board.getByText('Design onboarding empty states', { exact: true })).toBeVisible()
+})
+
 test('list view sorts, and both choices are remembered', async ({ board }) => {
   await board.keyboard.press('v')
   await board.getByLabel('Sort by').selectOption('priority')
