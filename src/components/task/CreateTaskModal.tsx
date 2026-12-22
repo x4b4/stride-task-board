@@ -15,7 +15,7 @@ let draft: {
   labelIds: string[]
 } | null = null
 
-export function CreateTaskModal({ initialStatus, onClose }: { initialStatus: Status; onClose: () => void }) {
+export function CreateTaskModal({ initialStatus, initialDue, onClose }: { initialStatus: Status; initialDue?: string; onClose: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const create = useCreateTask()
@@ -24,7 +24,7 @@ export function CreateTaskModal({ initialStatus, onClose }: { initialStatus: Sta
   const [description, setDescription] = useState(draft?.description ?? '')
   const [status, setStatus] = useState<Status>(initialStatus)
   const [priority, setPriority] = useState<Priority>(draft?.priority ?? 'normal')
-  const [dueDate, setDueDate] = useState<string | null>(draft?.dueDate ?? null)
+  const [dueDate, setDueDate] = useState<string | null>(initialDue ?? draft?.dueDate ?? null)
   const [assigneeIds, setAssigneeIds] = useState<string[]>(draft?.assigneeIds ?? [])
   const [labelIds, setLabelIds] = useState<string[]>(draft?.labelIds ?? [])
 

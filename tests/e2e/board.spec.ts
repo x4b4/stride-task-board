@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
 import { card, column, expect, test, undo } from './helpers'
 
 test('quick add puts tasks on top; Escape discards', async ({ board }) => {
@@ -167,6 +168,65 @@ test('list view sorts, and both choices are remembered', async ({ board }) => {
   await expect(board.getByRole('region', { name: 'To Do' }).getByRole('listitem').last()).toContainText('Interview five people')
 })
 
+// The sample's dates follow today, so these pin the clock to the middle of a month.
+test.describe('calendar view', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2026, 5, 10, 12))
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Calendar view' }).click()
+  })
+  const day = (page: Page, iso: string) => page.locator(`[data-day="${iso}"]`)
+
+  test('shows tasks on their due dates and is remembered', async ({ page }) => {
+    await expect(day(page, '2026-06-10')).toHaveAttribute('aria-current', 'date')
+    await expect(day(page, '2026-06-09').getByRole('button', { name: /Fix drag flicker in Safari.*In Progress.*overdue/ })).toBeVisible()
+    await expect(day(page, '2026-06-07').getByRole('button', { name: /^Keep every guest/ })).not.toHaveAccessibleName(/overdue/)
+    await page.reload()
+    await page.getByRole('button', { name: 'Next month' }).click()
+    await expect(page.getByRole('heading', { name: 'July 2026' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Safari/ })).toHaveCount(0)
+    await page.getByRole('button', { name: 'This month' }).click()
+    await day(page, '2026-06-09').getByRole('button', { name: /Safari/ }).press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Safari' })).toBeVisible()
+  })
+
+  test('dragging to another day changes the due date, with undo', async ({ page }) => {
+    const from = (await day(page, '2026-06-12').getByRole('button', { name: /^Weekly digest/ }).boundingBox())!
+    const to = (await day(page, '2026-06-18').boundingBox())!
+    await page.mouse.move(from.x + 20, from.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(to.x + 40, to.y + 50, { steps: 8 })
+    await page.mouse.up()
+    await expect(day(page, '2026-06-18').getByText('Weekly digest email')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await undo(page)
+    await expect(day(page, '2026-06-12').getByText('Weekly digest email')).toBeVisible()
+  })
+
+  test('a day can add a task, and a busy day folds and unfolds', async ({ page }) => {
+    const cell = day(page, '2026-06-24')
+    for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
+      await cell.getByRole('button', { name: 'New task due June 24' }).click()
+      await page.getByLabel('Task title').fill(title)
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+    await expect(cell.getByRole('listitem')).toHaveCount(3)
+    await cell.getByRole('button', { name: 'Show 2 more on June 24' }).click()
+    await expect(cell.getByRole('listitem')).toHaveCount(5)
+  })
+
+  test('tasks without a date are one click away, and filters apply', async ({ page }) => {
+    await page.getByRole('button', { name: '2 without a due date' }).click()
+    await expect(page.getByText('Let people reorder labels')).toBeVisible()
+    await expect(page.getByText('Weekly digest email')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Clear all' }).click()
+    await page.getByRole('button', { name: 'Calendar view' }).click()
+    await page.getByRole('textbox', { name: 'Search tasks' }).fill('digest')
+    await expect(page.locator('td').getByRole('listitem')).toHaveCount(1)
+  })
+})
+
 test('command menu opens a task, and focus stays inside the dialog', async ({ board }) => {
   await board.keyboard.press('ControlOrMeta+k')
   await board.keyboard.type('safari')
@@ -219,5 +279,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape')
     await page.keyboard.press('v')
     await audit('list')
+    await page.keyboard.press('v')
+    await expect(page.getByRole('table')).toBeVisible()
+    await audit('calendar')
   })
 }

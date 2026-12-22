@@ -14,6 +14,19 @@ test('fits the screen, and the menu and tasks open', async ({ board }) => {
   expect(await fits()).toBe(true)
 })
 
+test('calendar lists the month’s busy days on a phone', async ({ board }) => {
+  await board.clock.setFixedTime(new Date()) // the day can't change mid-test
+  await board.getByRole('button', { name: 'Calendar view' }).tap()
+  await expect(board.getByRole('table')).toBeHidden()
+  await board.getByRole('button', { name: /^New task due/ }).first().tap()
+  await board.getByLabel('Task title').fill('Buy film')
+  await board.getByRole('button', { name: 'Create task' }).tap()
+  await board.getByRole('button', { name: /^Buy film/ }).tap()
+  await expect(board.getByRole('dialog')).toBeVisible()
+  await board.getByLabel('Close', { exact: true }).tap()
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
 test('status filter is usable on a phone', async ({ board }) => {
   await board.getByRole('button', { name: /^Filter/ }).tap()
   await board.getByRole('checkbox', { name: 'In Review', exact: true }).check()

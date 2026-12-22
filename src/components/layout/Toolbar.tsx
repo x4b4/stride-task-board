@@ -1,16 +1,15 @@
-import { LayoutGrid, List, ListFilter, Menu, Plus, Search, X } from 'lucide-react'
+import { ListFilter, Menu, Plus, Search, X } from 'lucide-react'
 import { forwardRef, useState, type ReactNode } from 'react'
 import { DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
 import { BOARD_NAME_KEY, DEFAULT_BOARD_NAME, prefs } from '../../lib/storage'
+import { VIEW_META, VIEWS, type View } from '../../lib/views'
 import { DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, type Filters, type Label, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { Popover } from '../ui/Popover'
-
-export type View = 'board' | 'list'
 
 interface ToolbarProps {
   filters: Filters
@@ -208,10 +207,7 @@ function Dot({ color }: { color: string }) {
 }
 
 function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => void }) {
-  const options = [
-    { id: 'board' as const, label: 'Board view', icon: LayoutGrid },
-    { id: 'list' as const, label: 'List view', icon: List },
-  ]
+  const options = VIEWS.map((id) => ({ id, ...VIEW_META[id] }))
   return (
     <div role="group" aria-label="View" className="inline-flex shrink-0 rounded-[10px] bg-column p-0.5">
       {options.map((o) => (

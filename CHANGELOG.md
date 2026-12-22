@@ -4,6 +4,7 @@
 
 ### Added
 
+- Calendar view: see the month by due date, drag a task to another day, or add one to a day. On phones it lists the days that have something due.
 - Filter by task status in both board and list view, so you can focus on unfinished work or review completed tasks.
 - Rename the board, people and labels, and change people's and labels' colors.
 - Save a demo board to a file and restore it later.
