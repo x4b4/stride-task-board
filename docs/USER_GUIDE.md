@@ -11,6 +11,18 @@ Click the board's name to change it. The name is remembered in this browser only
 ## Adding tasks
 
 - **Quick add** at the bottom of a column: type a title and press `Enter`. The box stays open for the next one. `Esc` closes it.
+
+  You can set details as you type. "Fix login #bug @mia !high friday" makes a task called "Fix login" with that label, person, priority and due date:
+
+  | Type | To set |
+  | --- | --- |
+  | `today`, `tomorrow`, `friday`, `in 3 days`, `next week` or `Jan 5` at the end | Due date |
+  | `#bug` | A label you already have |
+  | `@mia` | A person on your board, by first name |
+  | `!high`, `!normal` or `!low` | Priority |
+
+  What Stride picked up shows under the box before you add the task. Click one to keep it in the title instead. A day in the middle of a title, as in "Prepare Monday report", is left alone. Day and month names are in English.
+
 - **New task**, or the **+** on a column: opens the full form with description, due date, priority, people and labels. If you close it by accident, what you typed is there when you open it again. **Cancel** clears it.
 
 New tasks appear at the top of their column.

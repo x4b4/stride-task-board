@@ -5,6 +5,7 @@ import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters, toggleIn } from '../src/lib/filters'
 import { between, GAP, topOf } from '../src/lib/position'
 import { linkify } from '../src/lib/linkify'
+import { parseQuickAdd, quickAddFields } from '../src/lib/quickAdd'
 import { sortTasks } from '../src/lib/sort'
 import { EMPTY_FILTERS, UNASSIGNED, type Task } from '../src/lib/types'
 
@@ -151,5 +152,42 @@ describe('links in comments', () => {
     const s = 'a javascript:alert(1) https://a.com b https://'
     expect(linkify(s).map((p) => p.text).join('')).toBe(s)
     expect(links(s)).toEqual(['https://a.com'])
+  })
+})
+
+describe('quick add', () => {
+  const named = (id: string, name: string) => ({ id, name, color: '#000000', created_at: '' })
+  const labels = [named('bug', 'Bug'), named('ux', 'UX research'), named('design', 'Design'), named('docs', 'Dev docs')]
+  const members = [named('ava', 'Ava Chen'), named('leo', 'Leo Park'), named('leon', 'Leon')]
+  const now = new Date(2026, 11, 23, 23, 30) // a Wednesday
+  const read = (text: string, keep?: string[]) => {
+    const { title, matches } = parseQuickAdd(text, { labels, members, keep, now })
+    return { title, ...quickAddFields(matches) }
+  }
+
+  it('reads everything at once, in any order', () => {
+    expect(read('Fix  #bug login @ava !high by friday')).toEqual({
+      title: 'Fix login', due_date: '2026-12-25', priority: 'high', label_ids: ['bug'], assignee_ids: ['ava'],
+    })
+  })
+  it.each([
+    ['today', '2026-12-23'], ['Tomorrow', '2026-12-24'], ['due tomorrow', '2026-12-24'], ['next week', '2026-12-30'],
+    ['in 3 days', '2026-12-26'], ['in a week', '2026-12-30'], ['in 2 weeks', '2027-01-06'],
+    ['thursday', '2026-12-24'], ['on Tuesday', '2026-12-29'], ['this sunday', '2026-12-27'], ['wednesday', '2026-12-30'],
+    ['Dec 23', '2026-12-23'], ['by Jan 5th', '2027-01-05'], ['14 march', '2027-03-14'], ['December 22', '2027-12-22'], ['feb 29', '2028-02-29'],
+  ])('“Call Sam %s” is due %s', (when, due) => expect(read(`Call Sam ${when}`)).toMatchObject({ title: 'Call Sam', due_date: due }))
+  it.each([
+    'Prepare Monday report', 'Plan for tomorrow', 'Water plants every friday', 'Move it from today', 'Tomorrow', 'Book May 45', 'Fix Feb 30',
+    'Fix #42', 'Email ava@example.com', 'Ship it!', 'Ask @nobody', '#bug',
+  ])('leaves “%s” alone', (title) => expect(read(title)).toEqual({ title, due_date: null, priority: 'normal', label_ids: [], assignee_ids: [] }))
+  it('keeps a word that belongs to the title', () => expect(read('Carry on tomorrow').title).toBe('Carry on'))
+  it('matches names by first name, without spaces, or by their start when only one fits', () => {
+    expect(read('A #uxresearch #UX-Research @AvaChen').label_ids).toEqual(['ux'])
+    expect(read('A #dev @leo')).toMatchObject({ title: 'A', label_ids: ['docs'], assignee_ids: ['leo'] })
+    expect(read('A #de @le').title).toBe('A #de @le') // Design or Dev docs? Leo or Leon?
+  })
+  it('puts back what the user wants in the title', () => {
+    expect(read('Fix #bug friday', ['friday'])).toMatchObject({ title: 'Fix friday', due_date: null, label_ids: ['bug'] })
+    expect(read('Fix #bug friday', ['#bug'])).toMatchObject({ title: 'Fix #bug', due_date: '2026-12-25', label_ids: [] })
   })
 })

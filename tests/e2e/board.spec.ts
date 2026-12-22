@@ -12,6 +12,30 @@ test('quick add puts tasks on top; Escape discards', async ({ board }) => {
   await expect(card(board, 'Never mind')).toHaveCount(0)
 })
 
+test('quick add reads a date, label, person and priority', async ({ board }) => {
+  const todo = column(board, 'To Do')
+  await todo.getByText('Quick add').click()
+  await board.keyboard.type('Call the printer #bug @mia !high tomorrow')
+  await expect(todo.getByRole('list', { name: 'Added to the task' }).getByRole('listitem')).toContainText(['Due Tomorrow', 'Bug', 'Mia Lopez', 'High priority'])
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+  await board.keyboard.press('Enter')
+  const added = card(board, 'Call the printer')
+  await expect(added).toContainText('Tomorrow')
+  await expect(added).toContainText('Bug')
+  await expect(added.getByLabel('Assigned to Mia Lopez')).toBeVisible()
+  await expect(added.getByLabel('High priority')).toBeVisible()
+})
+
+test('quick add puts a word back in the title when asked', async ({ board }) => {
+  const todo = column(board, 'To Do')
+  await todo.getByText('Quick add').click()
+  await board.keyboard.type('Finish Black Friday')
+  await todo.getByRole('button', { name: 'Keep “Friday” in the title instead' }).click()
+  await expect(todo.getByLabel('New task title')).toBeFocused()
+  await board.keyboard.press('Enter')
+  await expect(card(board, 'Finish Black Friday')).toBeVisible()
+})
+
 test('drag with the mouse', async ({ board }) => {
   const from = (await card(board, 'Let people reorder labels').boundingBox())!
   const to = (await card(board, 'Weekly digest email').boundingBox())!

@@ -21,7 +21,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { between } from '../../lib/position'
-import { STATUSES, type Status, type Task } from '../../lib/types'
+import { STATUSES, type NewTask, type Status, type Task } from '../../lib/types'
 import { Column } from './Column'
 import { DragPreviewCard, type CardLookups } from './TaskCard'
 
@@ -48,7 +48,7 @@ interface BoardProps extends CardLookups {
   filtered: boolean
   onOpen: (id: string) => void
   onMove: (id: string, status: Status, position: number) => void
-  onQuickAdd: (status: Status, title: string) => void
+  onQuickAdd: (task: NewTask) => void
   onOpenCreate: (status: Status) => void
   onToggleDone: (task: Task) => void
 }
