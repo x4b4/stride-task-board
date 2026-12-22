@@ -52,6 +52,16 @@ describe('filters', () => {
     expect(matchesFilters(t, { ...EMPTY_FILTERS, priorities: ['high', 'low'], labelIds: ['bug'] })).toBe(true)
     expect(matchesFilters(t, { ...EMPTY_FILTERS, priorities: ['high'], labelIds: ['design'] })).toBe(false)
   })
+  it('filters by one or more statuses, together with other filters', () => {
+    expect(matchesFilters(task({ status: 'done' }), EMPTY_FILTERS)).toBe(true)
+    const f = { ...EMPTY_FILTERS, statuses: ['in_progress', 'in_review'] as Task['status'][] }
+    expect(matchesFilters(task({ status: 'in_progress' }), f)).toBe(true)
+    expect(matchesFilters(task({ status: 'in_review' }), f)).toBe(true)
+    expect(matchesFilters(task({ status: 'done' }), f)).toBe(false)
+    expect(matchesFilters(task({ status: 'in_review', priority: 'low' }), { ...f, priorities: ['high'] })).toBe(false)
+    expect(activeFilterCount(f)).toBe(2)
+    expect(isFiltering(f)).toBe(true)
+  })
   it('finds tasks nobody is assigned to', () => {
     const f = { ...EMPTY_FILTERS, memberIds: [UNASSIGNED] }
     expect(matchesFilters(task(), f)).toBe(true)

@@ -37,7 +37,7 @@ Click a card to open it. Changes save as you go; there's no save button.
 ## Finding tasks
 
 - **Search** looks in titles and descriptions.
-- **Filter** narrows by due date, priority, label or person, including tasks nobody is assigned to. Choices in the same group widen the results; choices in different groups narrow them.
+- **Filter** narrows by status, due date, priority, label or person, including tasks nobody is assigned to. Choices in the same group widen the results; choices in different groups narrow them. For example, select To Do, In Progress and In Review to focus on unfinished work. Remove a status chip or clear the filters to show everything.
 - **Sidebar shortcuts:** click Overdue, Due soon, a teammate or a label to filter by it.
 - **Jump to** (`⌘K` / `Ctrl+K`) opens any task, even one hidden by a filter.
 
