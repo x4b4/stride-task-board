@@ -4,9 +4,11 @@ import { toast } from 'sonner'
 import * as api from '../lib/api'
 import { bulkEdits, countTasks, undoOf, type BulkChange } from '../lib/bulk'
 import { parseDescription } from '../lib/checklist'
+import { STATUS_META } from '../lib/constants'
 import { formatDue } from '../lib/dates'
 import { topOf } from '../lib/position'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
+import { copyTask } from '../lib/taskCopy'
 import { readyAfter } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
 import type { Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
@@ -185,13 +187,13 @@ export function useUpdateTask() {
   )
 }
 
-/** Give a task a new due date from the calendar, with an undo. */
+/** Give a task a new due date without opening it, with an undo. */
 export function useReschedule() {
   const update = useUpdateTask()
   return useCallback(
-    (task: Task, due: string) => {
+    (task: Task, due: string | null) => {
       update(task.id, { due_date: due }, { errorTitle: 'Couldn’t change the due date' })
-      toast.success(`Due ${formatDue(due)}`, {
+      toast.success(due ? `Due ${formatDue(due)}` : 'Due date removed', {
         description: task.title,
         action: { label: 'Undo', onClick: () => update(task.id, { due_date: task.due_date }) },
       })
@@ -221,18 +223,18 @@ export function useBulkUpdate() {
   )
 }
 
-/** Mark a task done (or reopen it) in one click, with an undo that restores its exact place. */
-export function useToggleDone() {
+/** Move a task to the top of another column, with an undo that restores its exact place. */
+export function useSetStatus() {
   const qc = useQueryClient()
   const update = useUpdateTask()
   return useCallback(
-    (task: Task) => {
-      const status = task.status === 'done' ? 'todo' : 'done'
+    (task: Task, status: Status) => {
+      if (status === task.status) return
       const repeat = status === 'done' ? parseDescription(task.description).repeat : undefined
       const tasks = qc.getQueryData<Task[]>(keys.tasks) ?? []
       const ready = status === 'done' ? readyAfter(task, tasks) : []
       update(task.id, { status, position: topOf(tasks, status) }, { quietNext: true })
-      toast.success(status === 'done' ? 'Task completed' : 'Moved back to To Do', {
+      toast.success(status === 'done' ? 'Task completed' : task.status === 'done' ? `Moved back to ${STATUS_META[status].label}` : `Moved to ${STATUS_META[status].label}`, {
         description: [
           task.title,
           repeat && `Next one due ${formatDue(nextDue(task.due_date, repeat))}`,
@@ -243,6 +245,29 @@ export function useToggleDone() {
     },
     [qc, update],
   )
+}
+
+/** Mark a task done, or reopen it, in one click. */
+export function useToggleDone() {
+  const setStatus = useSetStatus()
+  return useCallback((task: Task) => setStatus(task, task.status === 'done' ? 'todo' : 'done'), [setStatus])
+}
+
+export function useDuplicateTask() {
+  const { mutateAsync, isPending } = useCreateTask()
+  const duplicate = useCallback(
+    // A promise, because the menu this is called from has closed by the time the copy is saved.
+    (task: Task, onCopied?: (copy: Task) => void) =>
+      mutateAsync(copyTask(task)).then(
+        (copy) => {
+          toast.success('New To Do copy', { description: 'Checklist, due date and repeat reset.' })
+          onCopied?.(copy)
+        },
+        () => {}, // useCreateTask has already said so
+      ),
+    [mutateAsync],
+  )
+  return { duplicate, isPending }
 }
 
 export function useCreateTask() {

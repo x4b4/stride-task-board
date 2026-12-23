@@ -218,7 +218,7 @@ function DraggableTask({ task, onOpen }: { task: Task; onOpen: (id: string) => v
 
 function TaskButton({ task, onOpen, roomy }: { task: Task; onOpen: (id: string) => void; roomy?: boolean }) {
   return (
-    <button type="button" title={task.title} onClick={() => onOpen(task.id)} className="block w-full rounded-md text-left">
+    <button type="button" data-task={task.id} title={task.title} onClick={() => onOpen(task.id)} className="block w-full rounded-md text-left">
       <TaskChip task={task} roomy={roomy} />
     </button>
   )

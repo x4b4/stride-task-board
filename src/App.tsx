@@ -11,6 +11,7 @@ import { Toolbar } from './components/layout/Toolbar'
 import { AddListModal } from './components/task/AddListModal'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
+import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
 import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useOpenTask } from './hooks/useOpenTask'
@@ -19,6 +20,7 @@ import { useTheme } from './hooks/useTheme'
 import { todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
+import type { Point } from './lib/menuPlace'
 import { waitingTasks } from './lib/waiting'
 import { prefs, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
@@ -47,6 +49,8 @@ function summarize(tasks: Task[]): string {
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
 
+const taskAt = (el: Element | null | undefined) => el?.closest<HTMLElement>('[data-task]') ?? undefined
+
 function Workspace({ userId }: { userId: string }) {
   const tasksQuery = useTasks()
   const membersQuery = useMembers()
@@ -71,12 +75,24 @@ function Workspace({ userId }: { userId: string }) {
   const [listing, setListing] = useState<{ status: Status; text?: string } | null>(null)
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
   const [openTaskId, setOpenTaskId, closeTask] = useOpenTask()
+  const [taskMenu, setTaskMenu] = useState<{ id: string; at: Point } | null>(null)
+  const openMenuOn = useCallback((el: HTMLElement | undefined, at: Point) => setTaskMenu(el ? { id: el.dataset.task!, at } : null), [])
+  const closeTaskMenu = useCallback(() => {
+    setTaskMenu(null)
+    // The task may have moved to another column, so find it again once it has.
+    const id = taskMenu?.id
+    if (id) requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)
+      ;(el?.querySelector<HTMLElement>('[data-open]') ?? el)?.focus({ preventScroll: true })
+    })
+  }, [taskMenu])
   const searchRef = useRef<HTMLInputElement>(null)
 
   const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
   const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters)), [allTasks, filters])
   const isFiltered = isFiltering(filters)
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
+  const menuTask = taskMenu ? allTasks.find((t) => t.id === taskMenu.id) : undefined
   // Deleted elsewhere, or an old link.
   const missing = tasksQuery.isSuccess && !!openTaskId && !openTask
   useEffect(() => {
@@ -109,6 +125,11 @@ function Workspace({ userId }: { userId: string }) {
         '/': () => searchRef.current?.focus(),
         v: () => changeView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]),
         '?': () => setShortcutsOpen(true),
+        m: () => {
+          const el = taskAt(document.activeElement)
+          const box = el?.getBoundingClientRect()
+          if (box) openMenuOn(el, { x: box.left + 24, y: box.top + 24 })
+        },
       }
       const action = actions[e.key.toLowerCase()]
       if (!action) return
@@ -117,7 +138,7 @@ function Workspace({ userId }: { userId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view, changeView, setCreateStatus])
+  }, [view, changeView, setCreateStatus, openMenuOn])
 
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
@@ -197,7 +218,16 @@ function Workspace({ userId }: { userId: string }) {
             </Button>
           </div>
         )}
-        <div className="min-h-0 flex-1">
+        <div
+          className="min-h-0 flex-1"
+          onContextMenu={(e) => {
+            // On a touch screen a long press picks the card up instead.
+            const el = taskAt(e.target as Element)
+            if (!el || (e.nativeEvent as PointerEvent).pointerType === 'touch') return
+            e.preventDefault()
+            openMenuOn(el, { x: e.clientX, y: e.clientY })
+          }}
+        >
           {tasksQuery.isPending ? (
             <BoardSkeleton />
           ) : tasksQuery.isError ? (
@@ -236,6 +266,17 @@ function Workspace({ userId }: { userId: string }) {
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} onClose={() => setCreating(null)} />}
       {listing && <AddListModal initialStatus={listing.status} initialText={listing.text} onClose={() => setListing(null)} />}
+      {menuTask && taskMenu && (
+        <TaskMenu
+          key={menuTask.id}
+          task={menuTask}
+          at={taskMenu.at}
+          members={members}
+          labels={labels}
+          onClose={closeTaskMenu}
+          onContextMenu={(at) => openMenuOn(taskAt(document.elementsFromPoint(at.x, at.y).find(taskAt)), at)}
+        />
+      )}
       {openTask && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} />}
     </div>
   )
