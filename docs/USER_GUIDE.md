@@ -57,7 +57,7 @@ Click a card to open it. Changes save as you go; there's no save button.
 - **Title and description:** click the text to edit. `Esc` cancels.
 - **Checklist:** type an item and press `Enter`. The card shows how many are done. Pasting lines like `- [ ] Call Sam` into the description turns them into items.
 - **Due date:** pick a date, or use Today, Tomorrow or In a week.
-- **Activity:** comments and every change, oldest first. Web addresses in comments become links.
+- **Activity:** all comments and the latest three routine updates, oldest first. Choose **Show earlier updates** to reveal the full history. Web addresses in comments become links.
 - **Duplicate** and **Delete** are at the top right. You have about six seconds to undo a delete.
 
 ## Finding tasks

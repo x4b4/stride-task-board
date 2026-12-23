@@ -1,8 +1,9 @@
 import { format } from 'date-fns'
-import { ArrowRight, Copy, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Copy, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useActivity, useAddComment, useComments, useCreateTask, useDeleteComment, useDeleteTasks, useLabels, useMembers, useUpdateTask } from '../../hooks/queries'
+import { activityFeed } from '../../lib/activityFeed'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
 import { formatDue, timeAgo } from '../../lib/dates'
@@ -40,7 +41,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
     <Drawer onClose={onClose} label={`Task: ${task.title}`}>
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-3">
         <StatusPicker value={task.status} onChange={(status) => update(task.id, { status })} />
-        <span className="text-[12.5px] text-ink-3">Created {timeAgo(task.created_at)}</span>
+        <span className="hidden text-[12.5px] text-ink-3 sm:inline">Created {timeAgo(task.created_at)}</span>
         <div className="ml-auto flex items-center gap-1">
           <IconButton label="Duplicate task" onClick={duplicate} disabled={create.isPending}>
             <Copy className="size-4" />
@@ -173,20 +174,16 @@ function EditableText({
 
 // ---------------------------------------------------------------- activity + comments
 
-type FeedItem = { kind: 'activity'; at: string; item: Activity } | { kind: 'comment'; at: string; item: Comment }
-
 function ActivityFeed({ task }: { task: Task }) {
   const activity = useActivity(task.id)
   const comments = useComments(task.id)
   const deleteComment = useDeleteComment(task.id)
+  const [showEarlier, setShowEarlier] = useState(false)
 
   const loading = activity.isPending || comments.isPending
   const error = activity.error ?? comments.error
 
-  const items: FeedItem[] = [
-    ...(activity.data ?? []).map((a) => ({ kind: 'activity' as const, at: a.created_at, item: a })),
-    ...(comments.data ?? []).map((c) => ({ kind: 'comment' as const, at: c.created_at, item: c })),
-  ].sort((a, b) => a.at.localeCompare(b.at))
+  const { items, earlierCount } = activityFeed(activity.data ?? [], comments.data ?? [], showEarlier)
 
   return (
     <section className="px-5 py-5" aria-label="Activity">
@@ -208,15 +205,24 @@ function ActivityFeed({ task }: { task: Task }) {
           </button>
         </p>
       ) : (
-        <ol className="relative space-y-3 before:absolute before:top-2 before:bottom-2 before:left-[7px] before:w-px before:bg-line">
-          {items.map((entry) =>
-            entry.kind === 'activity' ? (
-              <ActivityRow key={entry.item.id} activity={entry.item} />
-            ) : (
-              <CommentRow key={entry.item.id} comment={entry.item} onDelete={() => deleteComment.mutate(entry.item.id)} />
-            ),
+        <>
+          {earlierCount > 0 && (
+            <Button size="sm" variant="ghost" className="mb-3" aria-expanded={showEarlier} aria-controls="task-activity-feed"
+              onClick={() => setShowEarlier((show) => !show)}>
+              <ChevronDown className={`size-3.5 transition-transform ${showEarlier ? 'rotate-180' : ''}`} aria-hidden />
+              {showEarlier ? 'Hide earlier updates' : `Show ${earlierCount} earlier update${earlierCount === 1 ? '' : 's'}`}
+            </Button>
           )}
-        </ol>
+          <ol id="task-activity-feed" className="relative space-y-3 before:absolute before:top-2 before:bottom-2 before:left-[7px] before:w-px before:bg-line">
+            {items.map((entry) =>
+              entry.kind === 'activity' ? (
+                <ActivityRow key={entry.item.id} activity={entry.item} />
+              ) : (
+                <CommentRow key={entry.item.id} comment={entry.item} onDelete={() => deleteComment.mutate(entry.item.id)} />
+              ),
+            )}
+          </ol>
+        </>
       )}
     </section>
   )
