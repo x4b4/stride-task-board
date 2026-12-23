@@ -4,6 +4,8 @@
 
 ### Added
 
+- See how many tasks match the current search and filters in the board title.
+
 - Move between tasks with the arrow keys. Closing a task keeps your place.
 - Search tasks by words in any order, across titles and notes, and clear with one tap.
 - Press `Ctrl Z` to undo the last change, even a drag. Press it again to go further back.
