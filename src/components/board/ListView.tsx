@@ -1,5 +1,5 @@
-import { ListChecks, MessageSquare } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, ChevronRight, ListChecks, MessageSquare } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
 import { rangeBetween } from '../../lib/bulk'
 import { parseDescription } from '../../lib/checklist'
@@ -7,7 +7,7 @@ import { cn } from '../../lib/cn'
 import { GROUPINGS, groupTasks, type Grouping } from '../../lib/group'
 import { SORTS, type Sort } from '../../lib/sort'
 import { GROUP_KEY, prefs, SORT_KEY } from '../../lib/storage'
-import { type Label, type Task, type TeamMember } from '../../lib/types'
+import { type Filters, type Label, type Task, type TeamMember } from '../../lib/types'
 import { AvatarStack } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
@@ -16,12 +16,13 @@ import { ChecklistCount, type CardLookups } from './TaskCard'
 
 interface ListViewProps extends CardLookups {
   tasks: Task[]
+  filters: Filters
   onOpen: (id: string) => void
   onToggleDone: (task: Task) => void
 }
 
 /** The same tasks as compact rows, in groups, for scanning a long board. */
-export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListViewProps) {
+export function ListView({ tasks, filters, onOpen, onToggleDone, members, labels }: ListViewProps) {
   const [sort, setSort] = useState<Sort>(() => {
     const saved = prefs.get(SORT_KEY)
     return saved && saved in SORTS ? (saved as Sort) : 'board'
@@ -30,9 +31,14 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
     const saved = prefs.get(GROUP_KEY)
     return saved && Object.hasOwn(GROUPINGS, saved) ? (saved as Grouping) : 'status'
   })
+  const [collapse, setCollapse] = useState<{ filters: Filters; keys: Set<string> }>(() => ({ filters, keys: new Set() }))
+  // A new search should immediately expose all matches, not hide them inside a folded group.
+  if (collapse.filters !== filters) setCollapse({ filters, keys: new Set() })
+  const collapsed = collapse.filters === filters ? collapse.keys : new Set<string>()
+  const groupId = useId()
   const groups = groupTasks(tasks, by, sort, { members, labels })
   // A task can be in two groups (two people, say), so a row is a group and a task.
-  const rows = groups.flatMap((g) => g.tasks.map((task) => ({ key: `${g.key}:${task.id}`, task })))
+  const rows = groups.filter((g) => !collapsed.has(g.key)).flatMap((g) => g.tasks.map((task) => ({ key: `${g.key}:${task.id}`, task })))
 
   // Ids of ticked tasks, or null when not selecting. Only the ones on screen count,
   // so a filter can never leave you changing tasks you can't see.
@@ -65,6 +71,17 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
     // A half-ticked box can only be set from code.
     if (selectAllRef.current) selectAllRef.current.indeterminate = partly
   }, [partly, selecting])
+
+  const toggleGroup = (key: string) => {
+    const next = new Set(collapsed)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    setCollapse({ filters, keys: next })
+    lastTicked.current = null
+    // Discard newly hidden selections, unless the same task is still visible in another group.
+    const visibleIds = new Set(groups.filter((g) => !next.has(g.key)).flatMap((g) => g.tasks.map((t) => t.id)))
+    setTicked((cur) => cur === null ? null : new Set([...cur].filter((id) => visibleIds.has(id))))
+  }
 
   const tick = (row: string, id: string, range: boolean) => {
     const on = !ticked?.has(id)
@@ -106,6 +123,7 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
           onChange={(value) => {
             setBy(value)
             prefs.set(GROUP_KEY, value)
+            setCollapse({ filters, keys: new Set() })
             lastTicked.current = null
           }}
         />
@@ -125,20 +143,29 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
           Select
         </Button>
       )}
-      {groups.map((g) => (
-        <section key={g.key} aria-label={g.name} className="mb-5">
-          <h2 className="flex h-9 items-center gap-2 font-display text-[15px] font-bold">
-            <span className="h-4 w-1.5 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: g.color }} aria-hidden />
-            <span className="min-w-0 truncate">{g.name}</span>
-            <span className="font-sans text-[13px] font-medium text-ink-3 tabular">{g.tasks.length}</span>
-          </h2>
-          <ul className="overflow-hidden rounded-2xl bg-surface shadow-card">
-            {g.tasks.map((task) => (
-              <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {groups.map((g) => {
+        const open = !collapsed.has(g.key)
+        const listId = `${groupId}-${g.key}`
+        const Chevron = open ? ChevronDown : ChevronRight
+        return (
+          <section key={g.key} aria-label={g.name} className={open ? 'mb-5' : 'mb-1.5'}>
+            <h2 className="flex h-9 items-center font-display text-[15px] font-bold">
+              <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => toggleGroup(g.key)}
+                className="flex h-full max-w-full min-w-0 items-center gap-2 rounded-md pr-2 text-left hover:bg-surface-2/60">
+                <span className="h-4 w-1.5 shrink-0 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: g.color }} aria-hidden />
+                <Chevron className="size-4 shrink-0 text-ink-3" aria-hidden />
+                <span className="min-w-0 truncate">{g.name}</span>
+                <span className="font-sans text-[13px] font-medium text-ink-3 tabular">{g.tasks.length}</span>
+              </button>
+            </h2>
+            <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
+              {open && g.tasks.map((task) => (
+                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
     </div>
   )
 }

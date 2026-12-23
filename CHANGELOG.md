@@ -4,6 +4,8 @@
 
 ### Added
 
+- Fold or unfold list sections by clicking their headings; hidden tasks are not included in bulk selection.
+
 - Set a limit on a column by clicking its count. The count turns red when the column holds too many tasks.
 - Save named searches and filters for repeated workflows; reuse them from the Filter menu in any view.
 - Paste a list into quick add to turn every line into a task. You see each one first, with its date, label, person and priority, and indented lines become a checklist. It's also in Board options and the command menu.

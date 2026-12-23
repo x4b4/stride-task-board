@@ -173,3 +173,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`fold list sections on a phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    const done = board.getByRole('region', { name: 'Done' })
+    const heading = done.getByRole('button', { name: /^Done 2$/ })
+    await heading.tap()
+    await expect(heading).toHaveAttribute('aria-expanded', 'false')
+    await expect(done.getByRole('listitem')).toHaveCount(0)
+    await expect(board.getByRole('region', { name: 'To Do' }).getByRole('listitem')).toHaveCount(3)
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const box = (await heading.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(32)
+    await heading.tap()
+    await expect(heading).toHaveAttribute('aria-expanded', 'true')
+    await expect(done.getByRole('listitem')).toHaveCount(2)
+  })
+}
