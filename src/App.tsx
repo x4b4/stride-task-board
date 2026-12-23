@@ -196,7 +196,7 @@ function Workspace({ userId }: { userId: string }) {
           ) : tasksQuery.isError ? (
             <ErrorState message={tasksQuery.error.message} onRetry={() => void tasksQuery.refetch()} />
           ) : view === 'list' ? (
-            <ListView tasks={visibleTasks} onOpen={setOpenTaskId} onToggleDone={toggleDone} {...lookups} />
+            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onToggleDone={toggleDone} {...lookups} />
           ) : view === 'calendar' ? (
             <CalendarView
               tasks={visibleTasks}
