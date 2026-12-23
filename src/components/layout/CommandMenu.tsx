@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { STATUS_META } from '../../lib/constants'
+import { searchCommandTasks } from '../../lib/commandSearch'
 import { cn } from '../../lib/cn'
 import type { Task } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
@@ -25,9 +26,7 @@ export function CommandMenu({ tasks, commands, onOpenTask, onClose }: { tasks: T
     const words = query.trim().toLowerCase().split(/\s+/)
     const match = (text: string) => words.every((w) => text.toLowerCase().includes(w))
     const actions = commands.filter((c) => match(c.label))
-    const found: Command[] = tasks
-      .filter((t) => match(t.title))
-      .slice(0, query.trim() ? 20 : 5)
+    const found: Command[] = searchCommandTasks(tasks, query)
       .map((t) => ({
         id: t.id,
         label: t.title,
