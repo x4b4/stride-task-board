@@ -6,7 +6,7 @@ import type { Label, NewTask, Status, Task, TeamMember } from './types'
 /** Enough for a long meeting's notes without flooding a board by accident. */
 export const MAX_LIST = 100
 const MAX_TITLE = 200
-const MAX_DESCRIPTION = 5000
+export const MAX_DESCRIPTION = 5000
 
 export interface ListedTask {
   /** The lines it came from, so ones that couldn't be saved can stay in the box. */
@@ -20,7 +20,13 @@ export interface ListedTask {
   /** Set when the line is too long for a title: the whole line, for the description. */
   full: string | null
   checklist: ChecklistItem[]
+  /** From a spreadsheet: its own column on the board, and its description. */
+  status?: Status
+  notes?: string
 }
+
+/** The column a task goes in, when `status` is the one picked for the rest. */
+export const statusOf = (task: ListedTask, status: Status): Status => task.status ?? (task.done ? 'done' : status)
 
 const HEADING = /^#{1,6}\s/
 // “- ”, “* ”, “• ”, “1. ” or “2) ”, then maybe a checkbox. A checkbox alone counts too.
@@ -31,7 +37,7 @@ const indentOf = (line: string) => /^\s*/.exec(line)![0].replace(/\t/g, '    ').
 
 const describeTask = (task: Pick<ListedTask, 'full' | 'checklist'>) => serializeDescription(task.full ?? '', task.checklist)
 
-function shorten(title: string): string {
+export function shorten(title: string): string {
   if (title.length <= MAX_TITLE) return title
   const cut = title.slice(0, MAX_TITLE - 1)
   // Between words, unless it's one enormous word.
@@ -87,16 +93,15 @@ export function parseTaskList(
 
 /** The tasks to create, in the list's order at the top of their columns. */
 export function listedTasks(list: ListedTask[], status: Status, all: Task[]): (NewTask & { position: number })[] {
-  const statusOf = (t: ListedTask): Status => (t.done ? 'done' : status)
   const left: Partial<Record<Status, number>> = {}
-  for (const t of list) left[statusOf(t)] = (left[statusOf(t)] ?? 0) + 1
+  for (const t of list) left[statusOf(t, status)] = (left[statusOf(t, status)] ?? 0) + 1
   return list.map((t) => {
-    const column = statusOf(t)
+    const column = statusOf(t, status)
     left[column]! -= 1
     return {
       title: t.title,
       status: column,
-      description: describeTask(t),
+      description: t.notes || describeTask(t),
       ...quickAddFields(t.matches),
       position: topOf(all, column) - left[column]! * GAP,
     }

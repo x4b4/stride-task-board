@@ -1,11 +1,12 @@
-import { ListChecks } from 'lucide-react'
+import { FileText, ListChecks } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useCreateTasks, useLabels, useMembers } from '../../hooks/queries'
 import { countTasks } from '../../lib/bulk'
 import { STATUS_META } from '../../lib/constants'
 import { LIST_TEMPLATES } from '../../lib/listTemplates'
 import { MOD } from '../../lib/platform'
-import { MAX_LIST, parseTaskList } from '../../lib/taskList'
+import { MAX_LIST, parseTaskList, statusOf } from '../../lib/taskList'
+import { parseTaskTable } from '../../lib/taskTable'
 import type { Status } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
 import { Button, Kbd } from '../ui/Button'
@@ -17,6 +18,8 @@ const EXAMPLE = `- Book the venue friday
 - Send invitations @ava !high
   - Write the text
   - Check the guest list`
+
+const MAX_FILE = 1_000_000
 
 let draft = ''
 
@@ -30,9 +33,15 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
   /** Recognized words to leave in a title, by line. */
   const [keep, setKeep] = useState<Record<string, string[]>>({})
   const [failed, setFailed] = useState(false)
+  const [fileError, setFileError] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
+  const file = useRef<HTMLInputElement>(null)
 
-  const { tasks, headings } = useMemo(() => parseTaskList(text, { members, labels, keep }), [text, members, labels, keep])
+  const table = useMemo(() => parseTaskTable(text, { members, labels }), [text, members, labels])
+  const { tasks, headings } = useMemo(
+    () => (table ? { tasks: table.tasks, headings: [] } : parseTaskList(text, { members, labels, keep })),
+    [table, text, members, labels, keep],
+  )
   const tooMany = tasks.length > MAX_LIST
   const canSubmit = tasks.length > 0 && !tooMany && !saving
 
@@ -51,8 +60,15 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
     const unsaved = await create(tasks, status)
     if (unsaved.length === 0) return finish()
     // Only what's missing stays, so trying again can't add anything twice.
-    setText(unsaved.map((t) => t.source).join('\n'))
+    setText([...(table ? [table.header] : []), ...unsaved.map((t) => t.source)].join('\n'))
     setFailed(true)
+  }
+  const openFile = async (picked: File) => {
+    const content = picked.size <= MAX_FILE ? await picked.text().catch(() => '') : ''
+    if (!content.trim()) return setFileError(picked.size > MAX_FILE ? 'That file is too big. The limit is 1 MB.' : 'That file couldn’t be read.')
+    setFileError('')
+    setText(content)
+    box.current?.focus()
   }
 
   return (
@@ -66,7 +82,7 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
         <div className="px-5 pt-5">
           <h2 className="font-display text-[20px] font-bold tracking-[-0.015em]">Add a list of tasks</h2>
           <p id="add-list-hint" className="mt-1 text-[13.5px] leading-relaxed text-ink-2">
-            One task per line. Indented lines become a checklist. You can end a line with a date, or use #label, @name or !high.
+            One task per line, or paste a spreadsheet. Indented lines become a checklist. End a line with a date, #label, @name or !high.
           </p>
           <textarea
             ref={box}
@@ -90,6 +106,23 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
                   {t.name}
                 </Button>
               ))}
+              <Button size="sm" onClick={() => file.current?.click()}>
+                <FileText className="size-3.5" aria-hidden />
+                CSV file
+              </Button>
+              <input
+                ref={file}
+                type="file"
+                accept=".csv,.tsv,.txt,text/csv"
+                aria-label="CSV file"
+                hidden
+                onChange={(e) => {
+                  const picked = e.target.files?.[0]
+                  e.target.value = ''
+                  if (picked) void openFile(picked)
+                }}
+              />
+              {fileError && <p role="alert" className="w-full text-[13px] font-medium text-danger">{fileError}</p>}
             </div>
           )}
           {failed && (
@@ -103,13 +136,13 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
           <ul aria-label="Tasks to add" tabIndex={0} className="scrollbar-thin mx-5 mt-4 max-h-[34vh] divide-y divide-line overflow-y-auto rounded-xl border border-line">
             {tasks.slice(0, MAX_LIST).map((t, i) => (
               <li key={i} className="flex gap-2.5 px-3 py-2.5">
-                <span className="mt-[3px]" title={STATUS_META[t.done ? 'done' : status].label}>
-                  <StatusIcon status={t.done ? 'done' : status} size={16} />
+                <span className="mt-[3px]" title={STATUS_META[statusOf(t, status)].label}>
+                  <StatusIcon status={statusOf(t, status)} size={16} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] leading-snug font-medium break-words">
                     {t.title}
-                    {t.done && <span className="sr-only">, already done</span>}
+                    {statusOf(t, status) !== status && <span className="sr-only">, {t.done ? 'already done' : STATUS_META[statusOf(t, status)].label}</span>}
                   </p>
                   {t.full && <p className="mt-0.5 text-[12.5px] text-ink-3">The whole line goes in the description.</p>}
                   {(t.matches.length > 0 || t.checklist.length > 0) && (
@@ -118,7 +151,7 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
                         <QuickAddMatches
                           matches={t.matches}
                           label={`Added to “${t.title}”`}
-                          onKeep={(raw) => setKeep((k) => ({ ...k, [t.line]: [...(k[t.line] ?? []), raw] }))}
+                          onKeep={table ? undefined : (raw) => setKeep((k) => ({ ...k, [t.line]: [...(k[t.line] ?? []), raw] }))}
                         />
                       )}
                       {t.checklist.length > 0 && (
@@ -137,6 +170,8 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
         <p role="status" className="px-5 pt-2 text-[12.5px] text-ink-3 empty:hidden">
           {tooMany
             ? `That’s ${tasks.length} tasks. You can add up to ${MAX_LIST} at a time.`
+            : table && table.leftOut.length > 0
+            ? `Left out, with no match here: ${table.leftOut.slice(0, 5).join(', ')}${table.leftOut.length > 5 ? ` and ${table.leftOut.length - 5} more` : ''}.`
             : headings.length > 0
               ? `Leaving out ${headings.length} ${headings.length === 1 ? 'heading' : 'headings'}.`
               : ''}

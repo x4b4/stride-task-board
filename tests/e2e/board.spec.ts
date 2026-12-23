@@ -677,6 +677,30 @@ test('a ready-made list fills the box, can be changed, and adds with one undo', 
   await expect(card(board, 'Book the venue')).toHaveCount(0)
 })
 
+test('a spreadsheet keeps its columns, from a paste or a CSV file', async ({ board }) => {
+  await column(board, 'To Do').getByText('Quick add').click()
+  await paste(board, 'Task\tStatus\tDue\tOwner\nBook hall\tDoing\t2030-05-04\tmia\nSend bill\tClosed\t\tSam')
+  const dialog = board.getByRole('dialog', { name: 'Add a list of tasks' })
+  await expect(dialog.getByRole('status')).toHaveText('Left out, with no match here: Sam.')
+  await expect(dialog.getByRole('list', { name: 'Added to “Book hall”' })).toHaveText(/Due May 4, 2030.*Mia Lopez/)
+  expect((await new AxeBuilder({ page: board }).include('[role=dialog]').analyze()).violations).toEqual([])
+  await dialog.getByRole('button', { name: 'Add 2 tasks' }).click()
+  await expect(column(board, 'In Progress').getByRole('group').first()).toContainText('Book hall')
+  await expect(column(board, 'Done').getByRole('group').first()).toContainText('Send bill')
+  await undo(board)
+  await expect(card(board, 'Book hall')).toHaveCount(0)
+
+  await board.keyboard.press('ControlOrMeta+k')
+  await board.keyboard.type('add a list')
+  await board.keyboard.press('Enter')
+  const file = dialog.getByLabel('CSV file', { exact: true }).and(dialog.locator('input'))
+  await file.setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: Buffer.from('') })
+  await expect(dialog.getByRole('alert')).toHaveText('That file couldn’t be read.')
+  await file.setInputFiles({ name: 'tasks.csv', mimeType: 'text/csv', buffer: Buffer.from('Title,Labels\n"Paint, then dry",Bug\n') })
+  await dialog.getByRole('button', { name: 'Add 1 task' }).click()
+  await expect(card(board, 'Paint, then dry')).toContainText('Bug')
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the list window has no accessibility violations (${colorScheme})`, async ({ board }) => {
     await board.emulateMedia({ colorScheme })
