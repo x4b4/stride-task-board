@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { parseDescription } from '../src/lib/checklist'
+import { GAP } from '../src/lib/position'
+import { isList, listedTasks, MAX_LIST, parseTaskList } from '../src/lib/taskList'
+import type { Task } from '../src/lib/types'
+
+const named = (id: string, name: string) => ({ id, name, color: '#000000', created_at: '' })
+const labels = [named('bug', 'Bug')]
+const members = [named('ava', 'Ava Chen')]
+const now = new Date(2026, 11, 23, 12) // a Wednesday
+const read = (text: string, keep?: Record<string, string[]>) => parseTaskList(text, { labels, members, keep, now })
+const titles = (text: string) => read(text).tasks.map((t) => t.title)
+
+describe('reading a list of tasks', () => {
+  it('knows a list from one line', () => {
+    expect(isList('Just one\n\n  \n')).toBe(false)
+    expect(isList('One\r\nTwo')).toBe(true)
+  })
+  it('drops bullets, numbers and checkboxes, and skips empty lines', () => {
+    expect(titles('- Dash\r\n* Star\n\n• Dot\n1. One\n12) Twelve\n- [ ] Box\n[ ] Bare box\n☐ Symbol\n☑️ Emoji\n- \nPlain')).toEqual([
+      'Dash', 'Star', 'Dot', 'One', 'Twelve', 'Box', 'Bare box', 'Symbol', 'Emoji', 'Plain',
+    ])
+  })
+  it.each(['3.5 release notes', '2026 plan', '-5 degrees', '#42 is broken', '[link] text', '*bold* idea'])('leaves “%s” alone', (line) => {
+    expect(titles(line)).toEqual([line])
+  })
+  it('uses quick add shorthand on each line, and puts a word back in just one', () => {
+    const list = '- Fix login #bug @ava !high friday\n- Plan party friday'
+    expect(listedTasks(read(list).tasks, 'todo', [])).toMatchObject([
+      { title: 'Fix login', due_date: '2026-12-25', priority: 'high', label_ids: ['bug'], assignee_ids: ['ava'] },
+      { title: 'Plan party', due_date: '2026-12-25' },
+    ])
+    expect(read(list, { 'Plan party friday': ['friday'] }).tasks.map((t) => t.title)).toEqual(['Fix login', 'Plan party friday'])
+  })
+  it('turns indented lines into the checklist of the task above', () => {
+    const { tasks } = read('  - Party\n    - [x] Cake\n\t- Music\n        - Speakers\n  - Tidy up')
+    expect(tasks.map((t) => t.title)).toEqual(['Party', 'Tidy up'])
+    const [party] = listedTasks(tasks, 'todo', [])
+    expect(parseDescription(party.description!).items).toEqual([
+      { text: 'Cake', done: true }, { text: 'Music', done: false }, { text: 'Speakers', done: false },
+    ])
+  })
+  it('leaves Markdown headings out and says so', () => {
+    expect(read('## Monday\n- Call Sam')).toMatchObject({ headings: ['## Monday'], tasks: [{ title: 'Call Sam' }] })
+  })
+  it('never loses text that is too long', () => {
+    const long = `${'word '.repeat(60)}end`
+    const [task] = listedTasks(read(`- ${long}\n  - Step`).tasks, 'todo', [])
+    expect(task.title.length).toBeLessThanOrEqual(200)
+    expect(task.title).toMatch(/word…$/)
+    expect(parseDescription(task.description!)).toEqual({ prose: long, items: [{ text: 'Step', done: false }] })
+
+    const steps = Array.from({ length: 80 }, (_, i) => `  - ${i} ${'x'.repeat(90)}`)
+    const { tasks } = read(['Big', ...steps].join('\n'))
+    const made = listedTasks(tasks, 'todo', [])
+    expect(made.every((t) => (t.description?.length ?? 0) <= 5000)).toBe(true)
+    expect(tasks.length - 1 + tasks.reduce((n, t) => n + t.checklist.length, 0)).toBe(80)
+  })
+  it('counts past the limit, so the window can say how many there are', () => {
+    expect(read('Task\n'.repeat(MAX_LIST + 5)).tasks).toHaveLength(MAX_LIST + 5)
+  })
+})
+
+describe('adding a list of tasks', () => {
+  it('keeps the order at the top of the column, and puts ticked ones in Done', () => {
+    const existing = [{ status: 'in_review', position: 10 }, { status: 'done', position: 7 }] as Task[]
+    const made = listedTasks(read('One\n[x] Finished\nTwo\nThree').tasks, 'in_review', existing)
+    expect(made.map((t) => [t.title, t.status, t.position])).toEqual([
+      ['One', 'in_review', 10 - 3 * GAP],
+      ['Finished', 'done', 7 - GAP],
+      ['Two', 'in_review', 10 - 2 * GAP],
+      ['Three', 'in_review', 10 - GAP],
+    ])
+  })
+  it('remembers the lines each task came from', () => {
+    expect(read('- One\n  - Step\n- Two').tasks.map((t) => t.source)).toEqual(['- One\n  - Step', '- Two'])
+  })
+})

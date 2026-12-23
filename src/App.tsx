@@ -1,4 +1,4 @@
-import { Keyboard, ListX, Moon, Plus, Sun } from 'lucide-react'
+import { Keyboard, ListPlus, ListX, Moon, Plus, Sun } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
@@ -8,6 +8,7 @@ import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
 import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
 import { Sidebar } from './components/layout/Sidebar'
 import { Toolbar } from './components/layout/Toolbar'
+import { AddListModal } from './components/task/AddListModal'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { Button } from './components/ui/Button'
@@ -65,6 +66,8 @@ function Workspace({ userId }: { userId: string }) {
   const reschedule = useReschedule()
   const [creating, setCreating] = useState<{ status: Status; due?: string } | null>(null)
   const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
+  const [listing, setListing] = useState<{ status: Status; text?: string } | null>(null)
+  const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -111,6 +114,7 @@ function Workspace({ userId }: { userId: string }) {
 
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
+    { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
     // In the order V goes through them, so the first is the one it would pick.
     ...VIEWS.map((_, i) => VIEWS[(VIEWS.indexOf(view) + i) % VIEWS.length]).slice(1).map((v, i) => {
       const Icon = VIEW_META[v].icon
@@ -137,6 +141,7 @@ function Workspace({ userId }: { userId: string }) {
     filters,
     onFiltersChange: setFilters,
     onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
+    onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
     onExportTasks: tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? () => {
       const url = URL.createObjectURL(new Blob([tasksCsv(visibleTasks, members, labels)], { type: 'text/csv;charset=utf-8' }))
@@ -208,6 +213,7 @@ function Workspace({ userId }: { userId: string }) {
               onMove={onMove}
               onQuickAdd={onQuickAdd}
               onOpenCreate={setCreateStatus}
+              onPasteList={onPasteList}
               onToggleDone={toggleDone}
               {...lookups}
             />
@@ -220,6 +226,7 @@ function Workspace({ userId }: { userId: string }) {
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} onClose={() => setCreating(null)} />}
+      {listing && <AddListModal initialStatus={listing.status} initialText={listing.text} onClose={() => setListing(null)} />}
       {openTask && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={() => setOpenTaskId(null)} />}
     </div>
   )

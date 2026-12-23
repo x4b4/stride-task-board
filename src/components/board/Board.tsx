@@ -50,10 +50,11 @@ interface BoardProps extends CardLookups {
   onMove: (id: string, status: Status, position: number) => void
   onQuickAdd: (task: NewTask) => void
   onOpenCreate: (status: Status) => void
+  onPasteList: (status: Status, text: string) => void
   onToggleDone: (task: Task) => void
 }
 
-export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, onToggleDone, members, labels }: BoardProps) {
+export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -237,6 +238,7 @@ export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, o
             onOpen={onOpen}
             onQuickAdd={onQuickAdd}
             onOpenCreate={onOpenCreate}
+            onPasteList={onPasteList}
             onToggleDone={onToggleDone}
             members={members}
             labels={labels}

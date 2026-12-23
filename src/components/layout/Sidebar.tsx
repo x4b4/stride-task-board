@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, Ellipsis, Keyboard, Moon, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
+import { Download, Ellipsis, Keyboard, ListPlus, Moon, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
@@ -24,12 +24,13 @@ interface SidebarProps {
   filters: Filters
   onFiltersChange: (f: Filters) => void
   onOpenMenu: () => void
+  onAddList: () => void
   onOpenShortcuts: () => void
   onExportTasks?: () => void
   onClose?: () => void
 }
 
-export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onOpenShortcuts, onExportTasks, onClose }: SidebarProps) {
+export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onOpenShortcuts, onExportTasks, onClose }: SidebarProps) {
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className="flex h-16 shrink-0 items-center gap-2.5 px-4">
@@ -59,7 +60,7 @@ export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onOpenSho
         <LabelSection filters={filters} onFiltersChange={onFiltersChange} />
       </div>
 
-      <GuestFooter onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} />
+      <GuestFooter onAddList={onAddList} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} />
     </div>
   )
 }
@@ -473,7 +474,7 @@ async function downloadBackup() {
   toast.success('Backup saved', { description: 'It’s in your downloads.' })
 }
 
-function GuestFooter({ onOpenShortcuts, onExportTasks }: { onOpenShortcuts: () => void; onExportTasks?: () => void }) {
+function GuestFooter({ onAddList, onOpenShortcuts, onExportTasks }: { onAddList: () => void; onOpenShortcuts: () => void; onExportTasks?: () => void }) {
   const { startNewGuest } = useGuestSession()
   const { theme, toggle } = useTheme()
   const qc = useQueryClient()
@@ -521,6 +522,9 @@ function GuestFooter({ onOpenShortcuts, onExportTasks }: { onOpenShortcuts: () =
                   Export tasks (CSV)
                 </MenuButton>
               )}
+              <MenuButton icon={<ListPlus className="size-4" />} onClick={() => (close(), onAddList())}>
+                Add a list of tasks
+              </MenuButton>
               {isDemo && (
                 <>
                   <MenuButton icon={<Download className="size-4" />} onClick={() => (close(), void downloadBackup())}>

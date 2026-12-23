@@ -405,3 +405,104 @@ test('export uses the current filter and downloads a readable CSV by keyboard', 
   expect(csv).toContain('"Weekly digest email","In Review"')
   expect(csv).not.toContain('Design onboarding empty states')
 })
+
+const paste = (board: Page, text: string) =>
+  board.evaluate((value) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', value)
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, text)
+const LIST = '## Party\n- Book the venue friday\n- Send invitations @mia !high\n  - Write the text\n  - [x] Find addresses\n- [x] Pick a date'
+
+test('a list pasted into quick add becomes tasks, in order, with one undo', async ({ board }) => {
+  const todo = column(board, 'To Do')
+  await todo.getByText('Quick add').click()
+  await paste(board, LIST)
+  const dialog = board.getByRole('dialog', { name: 'Add a list of tasks' })
+  const rows = dialog.getByRole('list', { name: 'Tasks to add' }).locator('> li')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(1)).toContainText('2 checklist items')
+  await expect(dialog).toContainText('Leaving out 1 heading.')
+  await dialog.getByRole('button', { name: 'Keep “friday” in the title instead' }).click()
+  await expect(rows.first()).toContainText('Book the venue friday')
+  await dialog.getByRole('button', { name: 'Add 3 tasks' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(todo.getByRole('group').nth(0)).toContainText('Book the venue friday')
+  await expect(todo.getByRole('group').nth(1)).toContainText('Send invitations')
+  await expect(todo.getByRole('group').nth(1)).toContainText('1/2')
+  await expect(card(board, 'Send invitations').getByLabel('Assigned to Mia Lopez')).toBeVisible()
+  await expect(column(board, 'Done').getByRole('group').first()).toContainText('Pick a date')
+  await undo(board)
+  await expect(card(board, 'Book the venue friday')).toHaveCount(0)
+  await expect(card(board, 'Pick a date')).toHaveCount(0)
+})
+
+test('one pasted line stays in quick add', async ({ board }) => {
+  await column(board, 'To Do').getByText('Quick add').click()
+  await paste(board, 'Just one task\n')
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a list can be typed from the command menu, survives closing by accident, and works by keyboard', async ({ board }) => {
+  const open = async () => {
+    await board.keyboard.press('ControlOrMeta+k')
+    await board.keyboard.type('add a list')
+    await board.keyboard.press('Enter')
+  }
+  await open()
+  const dialog = board.getByRole('dialog', { name: 'Add a list of tasks' })
+  await expect(dialog.getByRole('button', { name: 'Add tasks' })).toBeDisabled()
+  await board.keyboard.type('Alpha tomorrow\nBeta #bug')
+  await expect(dialog.getByRole('button', { name: 'Add 2 tasks' })).toBeEnabled()
+  await board.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await open()
+  await expect(dialog.getByLabel('Your list')).toHaveValue('Alpha tomorrow\nBeta #bug')
+  await dialog.getByRole('button', { name: 'To Do' }).click()
+  await dialog.getByRole('button', { name: 'In Review' }).click()
+  await dialog.getByLabel('Your list').press('ControlOrMeta+Enter')
+  await expect(column(board, 'In Review').getByRole('group').first()).toContainText('Alpha')
+  await open()
+  await expect(dialog.getByLabel('Your list')).toHaveValue('')
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the list window has no accessibility violations (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme })
+    await board.reload()
+    await column(board, 'To Do').getByText('Quick add').click()
+    await paste(board, LIST)
+    await expect(board.getByRole('button', { name: 'Add 3 tasks' })).toBeVisible()
+    await board.waitForTimeout(400)
+    expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+  })
+}
+
+test('a list that is too long can’t be added', async ({ board }) => {
+  await column(board, 'To Do').getByText('Quick add').click()
+  await paste(board, 'Task\n'.repeat(101))
+  await expect(board.getByRole('dialog')).toContainText('That’s 101 tasks. You can add up to 100 at a time.')
+  await expect(board.getByRole('button', { name: 'Add 101 tasks' })).toBeDisabled()
+})
+
+test('lines that couldn’t be saved stay in the window, and trying again adds only those', async ({ board }) => {
+  await column(board, 'To Do').getByText('Quick add').click()
+  await paste(board, 'First\nSecond\nThird')
+  // The demo copies its data before each write, so failing there is a failed save. Only “First” gets through.
+  await board.evaluate(() => {
+    const real = window.structuredClone
+    window.structuredClone = (value, options) => {
+      if (JSON.stringify(value).includes('"First"')) throw new Error('Offline')
+      return real(value, options)
+    }
+    Object.assign(window, { goOnline: () => (window.structuredClone = real) })
+  })
+  const dialog = board.getByRole('dialog', { name: 'Add a list of tasks' })
+  await dialog.getByRole('button', { name: 'Add 3 tasks' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('couldn’t be saved')
+  await expect(dialog.getByLabel('Your list')).toHaveValue('Second\nThird')
+  await board.evaluate(() => (window as unknown as { goOnline: () => void }).goOnline())
+  await dialog.getByRole('button', { name: 'Add 2 tasks' }).click()
+  await expect(dialog).toHaveCount(0)
+  for (const title of ['First', 'Second', 'Third']) await expect(card(board, title)).toHaveCount(1)
+})

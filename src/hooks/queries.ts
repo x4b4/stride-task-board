@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '../lib/api'
 import { bulkEdits, countTasks, undoOf, type BulkChange } from '../lib/bulk'
 import { formatDue } from '../lib/dates'
 import { topOf } from '../lib/position'
-import type { Label, NewTask, Task, TaskPatch, TeamMember } from '../lib/types'
+import { listedTasks, type ListedTask } from '../lib/taskList'
+import type { Label, NewTask, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
 export const keys = {
   tasks: ['tasks'] as const,
@@ -173,6 +174,39 @@ export function useCreateTask() {
     },
     onError: (e) => toast.error('Couldn’t create the task', { description: errorText(e) }),
   })
+}
+
+/**
+ * Create a whole list of tasks, with one message and one undo. Returns the ones that
+ * couldn't be saved, so the caller can offer them again without repeating the rest.
+ */
+export function useCreateTasks() {
+  const qc = useQueryClient()
+  const remove = useDeleteTasks()
+  const [saving, setSaving] = useState(false)
+  const create = useCallback(
+    async (list: ListedTask[], status: Status): Promise<ListedTask[]> => {
+      setSaving(true)
+      const inputs = listedTasks(list, status, qc.getQueryData<Task[]>(keys.tasks) ?? [])
+      const created: Task[] = []
+      const unsaved: ListedTask[] = []
+      // A few at a time: quick for a long list, without a burst of requests.
+      for (let i = 0; i < inputs.length; i += 5) {
+        const results = await Promise.allSettled(inputs.slice(i, i + 5).map((input) => api.createTask(input)))
+        results.forEach((r, j) => (r.status === 'fulfilled' ? created.push(r.value) : unsaved.push(list[i + j])))
+      }
+      if (created.length > 0) {
+        // A live update may have brought some of them in already.
+        qc.setQueryData<Task[]>(keys.tasks, (cur = []) => [...cur, ...created.filter((t) => !cur.some((c) => c.id === t.id))])
+        void qc.invalidateQueries({ queryKey: keys.tasks })
+        toast.success(`${countTasks(created.length)} added`, { action: { label: 'Undo', onClick: () => remove(created) } })
+      }
+      setSaving(false)
+      return unsaved
+    },
+    [qc, remove],
+  )
+  return { create, saving }
 }
 
 const UNDO_MS = 6000
