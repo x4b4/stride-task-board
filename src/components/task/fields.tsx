@@ -1,8 +1,8 @@
-import { addDays, format } from 'date-fns'
 import { Check, ChevronDown, X } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
+import { inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
 import { PRIORITIES, STATUSES, type Label, type Priority, type Status, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
@@ -21,7 +21,7 @@ export function FieldRow({ label, children }: { label: string; children: ReactNo
 const pillTrigger =
   'inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-medium text-ink transition-colors hover:bg-surface-2'
 
-function MenuItem({ selected, onClick, children }: { selected?: boolean; onClick: () => void; children: ReactNode }) {
+export function MenuItem({ selected, onClick, children }: { selected?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -79,8 +79,6 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
     </div>
   )
 }
-
-const inDays = (n: number) => format(addDays(new Date(), n), 'yyyy-MM-dd')
 
 export function DateField({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
   const inputRef = useRef<HTMLInputElement>(null)

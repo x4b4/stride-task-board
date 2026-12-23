@@ -1,0 +1,54 @@
+import { GAP, topOf } from './position'
+import type { Priority, Status, Task, TaskPatch } from './types'
+
+/** One change made to every selected task. Labels and people are added, never replaced. */
+export type BulkChange =
+  | { status: Status }
+  | { priority: Priority }
+  | { due_date: string | null }
+  | { addLabel: string }
+  | { addMember: string }
+
+export interface TaskEdit {
+  task: Task
+  patch: TaskPatch
+}
+
+/**
+ * The edits a change needs, leaving out tasks it wouldn't alter. Moved tasks go to
+ * the top of their new column in the order given, like a task finished in one click.
+ */
+export function bulkEdits(selected: Task[], change: BulkChange, all: Task[]): TaskEdit[] {
+  if ('status' in change) {
+    const moving = selected.filter((t) => t.status !== change.status)
+    const top = topOf(all, change.status)
+    return moving.map((task, i) => ({ task, patch: { status: change.status, position: top - (moving.length - 1 - i) * GAP } }))
+  }
+  const edits: TaskEdit[] = []
+  for (const task of selected) {
+    if ('priority' in change) {
+      if (task.priority !== change.priority) edits.push({ task, patch: { priority: change.priority } })
+    } else if ('due_date' in change) {
+      if (task.due_date !== change.due_date) edits.push({ task, patch: { due_date: change.due_date } })
+    } else if ('addLabel' in change) {
+      if (!task.label_ids.includes(change.addLabel)) edits.push({ task, patch: { label_ids: [...task.label_ids, change.addLabel] } })
+    } else if (!task.assignee_ids.includes(change.addMember)) {
+      edits.push({ task, patch: { assignee_ids: [...task.assignee_ids, change.addMember] } })
+    }
+  }
+  return edits
+}
+
+/** The patch that puts back exactly the fields an edit changed. */
+export const undoOf = ({ task, patch }: TaskEdit) =>
+  Object.fromEntries(Object.keys(patch).map((k) => [k, task[k as keyof Task]])) as TaskPatch
+
+export const countTasks = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`
+
+/** Everything from the last ticked row to this one, in the order shown (Shift-click). */
+export function rangeBetween(ids: string[], from: string | null, to: string): string[] {
+  const a = from === null ? -1 : ids.indexOf(from)
+  const b = ids.indexOf(to)
+  if (a < 0 || b < 0) return [to]
+  return ids.slice(Math.min(a, b), Math.max(a, b) + 1)
+}

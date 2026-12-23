@@ -37,3 +37,23 @@ test('status filter is usable on a phone', async ({ board }) => {
   await board.getByRole('button', { name: 'Remove filter: In Review' }).tap()
   await expect(board.getByText('Design onboarding empty states', { exact: true })).toBeVisible()
 })
+
+test('several tasks can be changed on a phone', async ({ board }) => {
+  await board.getByRole('button', { name: 'List view' }).tap()
+  await board.getByRole('button', { name: 'Select', exact: true }).tap()
+  await board.getByText('Weekly digest email').tap()
+  await board.getByText('Let people reorder labels').tap()
+  const fits = () => board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+  for (const name of ['Status', 'Priority', 'Due date', 'Add label', 'Assign']) {
+    const button = board.getByRole('button', { name, exact: true })
+    await button.tap()
+    const panel = (await button.locator('xpath=following-sibling::div').boundingBox())!
+    expect(panel.x, name).toBeGreaterThanOrEqual(0)
+    expect(panel.x + panel.width, name).toBeLessThanOrEqual(await board.evaluate(() => innerWidth))
+    expect(await fits()).toBe(true)
+    await button.tap()
+  }
+  await board.getByRole('button', { name: 'Assign', exact: true }).tap()
+  await board.getByRole('button', { name: 'Leo Park' }).last().tap()
+  await expect(board.getByText('2 tasks assigned to Leo Park')).toBeVisible()
+})
