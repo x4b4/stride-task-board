@@ -557,3 +557,31 @@ test('a column limit warns when there are too many tasks', async ({ board }) => 
   await board.getByRole('dialog').getByRole('button', { name: 'Start over' }).click()
   await expect(count).toHaveText('3')
 })
+
+test('long task activity is compact without hiding comments, and history is keyboard accessible', async ({ board }) => {
+  await card(board, 'Weekly digest email').click()
+  const panel = board.getByRole('dialog')
+  await panel.getByLabel('Comment', { exact: true }).fill('Keep this important note visible')
+  await panel.getByRole('button', { name: 'Comment', exact: true }).click()
+  await expect(panel.getByText('Keep this important note visible')).toBeVisible()
+
+  const title = panel.getByLabel('Task title')
+  for (const name of ['First edit', 'Second edit', 'Third edit', 'Fourth edit']) {
+    await title.fill(name)
+    await title.press('Enter')
+    await expect(panel.getByText('“' + name + '”', { exact: true })).toBeVisible()
+  }
+  await expect(panel.getByText('created this task')).toHaveCount(0)
+  await expect(panel.getByText('“First edit”', { exact: true })).toHaveCount(0)
+  await expect(panel.getByText('Keep this important note visible')).toBeVisible()
+  const more = panel.getByRole('button', { name: 'Show 2 earlier updates' })
+  await more.press('Enter')
+  const less = panel.getByRole('button', { name: 'Hide earlier updates' })
+  await expect(less).toHaveAttribute('aria-expanded', 'true')
+  await expect(panel.getByText('created this task')).toBeVisible()
+  await expect(panel.getByText('“First edit”', { exact: true })).toBeVisible()
+  await less.press('Enter')
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await expect(panel.getByText('created this task')).toHaveCount(0)
+  await expect(panel.getByText('Keep this important note visible')).toBeVisible()
+})

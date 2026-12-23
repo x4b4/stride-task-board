@@ -151,3 +151,25 @@ test('a column limit can be set on a phone', async ({ board }) => {
   await board.getByRole('heading', { level: 1 }).tap()
   await expect(count).toHaveText('3 / 2')
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('phone task history uses one optional compact disclosure (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme })
+    await board.getByText('Weekly digest email', { exact: true }).tap()
+    const panel = board.getByRole('dialog')
+    await expect(panel.getByText(/^Created /)).toBeHidden()
+    const title = panel.getByLabel('Task title')
+    for (const name of ['One change', 'Two change', 'Three change']) {
+      await title.fill(name)
+      await title.press('Enter')
+      await expect(panel.getByText('“' + name + '”', { exact: true })).toBeVisible()
+    }
+    const more = panel.getByRole('button', { name: 'Show 1 earlier update' })
+    await more.tap()
+    await expect(panel.getByText('created this task')).toBeVisible()
+    const less = panel.getByRole('button', { name: 'Hide earlier updates' })
+    await less.tap()
+    await expect(panel.getByText('created this task')).toHaveCount(0)
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}

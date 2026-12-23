@@ -23,6 +23,7 @@
 
 ### Changed
 
+- Task details show only the latest three routine updates by default, without hiding comments; earlier activity is one tap away.
 - Updated the Stride logo to a clean checklist and blue check, including the app and installed icons.
 
 - Closing a new task or an unposted comment by accident keeps what you typed until you reload.
