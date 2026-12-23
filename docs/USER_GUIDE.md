@@ -57,6 +57,16 @@ In list view, **Sort by** orders each group by due date, priority or newest. The
 
 "Due soon" means today or in the next two days. Finished tasks are never overdue.
 
+## Changing several tasks at once
+
+In list view, click **Select**, then tick the tasks you want. Clicking anywhere on a row works, `Shift`-click ticks everything in between, and the box at the top left ticks them all. The bar at the top can then:
+
+- move them to another status, or set their priority or due date
+- add a label or assign a person (the ones they already have stay)
+- delete them
+
+One message covers the whole change, and its **Undo** puts every task back. Only tasks you can see are changed, so search or filter first to pick a group. **Done** or `Esc` stops selecting.
+
 ## Calendar
 
 Calendar view shows the month, with each task on its due date. Search and filters apply here too.
@@ -89,6 +99,7 @@ Press `?` in Stride to see these.
 | `Enter` on a card | Open it |
 | `Space` on a card | Pick it up, then drop it |
 | Arrow keys while holding a card | Left and right change column, up and down change place |
+| `Space` on a task while selecting | Tick or untick it |
 | `⌘Enter` / `Ctrl+Enter` | Save a new task or comment |
 
 ## Backing up

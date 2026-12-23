@@ -2,7 +2,7 @@ import { format } from 'date-fns'
 import { ArrowRight, Copy, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useActivity, useAddComment, useComments, useCreateTask, useDeleteComment, useDeleteTask, useLabels, useMembers, useUpdateTask } from '../../hooks/queries'
+import { useActivity, useAddComment, useComments, useCreateTask, useDeleteComment, useDeleteTasks, useLabels, useMembers, useUpdateTask } from '../../hooks/queries'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
 import { formatDue, timeAgo } from '../../lib/dates'
@@ -19,7 +19,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const update = useUpdateTask()
-  const remove = useDeleteTask()
+  const remove = useDeleteTasks()
   const create = useCreateTask()
   const { prose, items } = parseDescription(task.description)
   const saveDescription = (nextProse: string, nextItems: ChecklistItem[]) => {
@@ -45,7 +45,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
           <IconButton label="Duplicate task" onClick={duplicate} disabled={create.isPending}>
             <Copy className="size-4" />
           </IconButton>
-          <IconButton label="Delete task" className="hover:text-danger" onClick={() => (onClose(), remove(task))}>
+          <IconButton label="Delete task" className="hover:text-danger" onClick={() => (onClose(), remove([task]))}>
             <Trash2 className="size-4" />
           </IconButton>
           <IconButton label="Close" onClick={onClose}>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
 import * as api from '../lib/api'
+import { bulkEdits, countTasks, undoOf, type BulkChange } from '../lib/bulk'
 import { formatDue } from '../lib/dates'
 import { topOf } from '../lib/position'
 import type { Label, NewTask, Task, TaskPatch, TeamMember } from '../lib/types'
@@ -62,6 +63,12 @@ export function useRealtimeTasks(userId: string) {
 
 // ---------------------------------------------------------------- task writes
 
+interface UpdateOptions {
+  errorTitle?: string
+  /** Updates that share an id share one error message instead of stacking them. */
+  errorId?: string
+}
+
 /**
  * Optimistic task update. The cache is patched synchronously (so a dropped card
  * never flickers back to its old column), then persisted; on failure the task
@@ -73,13 +80,13 @@ export function useUpdateTask() {
   // call and are dropped when the component unmounts, which would lose the
   // rollback for a quick second drag or a save made while closing the drawer.
   const { mutate } = useMutation({
-    mutationFn: (v: { id: string; patch: TaskPatch; previous: Task; errorTitle?: string }) =>
+    mutationFn: (v: { id: string; patch: TaskPatch; previous: Task } & UpdateOptions) =>
       api.updateTask(v.id, v.patch, v.previous),
-    onError: (e, { id, patch, previous, errorTitle }) => {
+    onError: (e, { id, patch, previous, errorTitle, errorId }) => {
       // Undo only the fields this change touched, so a newer edit survives.
       const undo = Object.fromEntries(Object.keys(patch).map((k) => [k, previous[k as keyof Task]])) as TaskPatch
       qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.map((t) => (t.id === id ? { ...t, ...undo } : t)))
-      toast.error(errorTitle ?? 'Couldn’t save your change', { description: `${errorText(e)} Change reverted.` })
+      toast.error(errorTitle ?? 'Couldn’t save your change', { id: errorId, description: `${errorText(e)} Change reverted.` })
     },
     onSettled: (_d, _e, v) => {
       // The last change in flight refreshes the board; earlier ones would undo newer optimistic edits.
@@ -89,13 +96,13 @@ export function useUpdateTask() {
   })
 
   return useCallback(
-    (id: string, patch: TaskPatch, opts?: { errorTitle?: string }) => {
+    (id: string, patch: TaskPatch, opts?: UpdateOptions) => {
       const list = qc.getQueryData<Task[]>(keys.tasks)
       const previous = list?.find((t) => t.id === id)
       if (!list || !previous) return
       void qc.cancelQueries({ queryKey: keys.tasks })
       qc.setQueryData<Task[]>(keys.tasks, list.map((t) => (t.id === id ? { ...t, ...patch } : t)))
-      mutate({ id, patch, previous, errorTitle: opts?.errorTitle })
+      mutate({ id, patch, previous, ...opts })
     },
     [qc, mutate],
   )
@@ -113,6 +120,27 @@ export function useReschedule() {
       })
     },
     [update],
+  )
+}
+
+/** Make one change to several tasks, with a single message and a single undo. */
+export function useBulkUpdate() {
+  const qc = useQueryClient()
+  const update = useUpdateTask()
+  return useCallback(
+    (tasks: Task[], change: BulkChange, done: string) => {
+      const edits = bulkEdits(tasks, change, qc.getQueryData<Task[]>(keys.tasks) ?? [])
+      if (edits.length === 0) {
+        toast('Nothing to change', { description: `Already ${done}.` })
+        return
+      }
+      const opts = { errorTitle: 'Some tasks couldn’t be saved', errorId: `bulk-${Date.now()}` }
+      edits.forEach((e) => update(e.task.id, e.patch, opts))
+      toast.success(`${countTasks(edits.length)} ${done}`, {
+        action: { label: 'Undo', onClick: () => edits.forEach((e) => update(e.task.id, undoOf(e), opts)) },
+      })
+    },
+    [qc, update],
   )
 }
 
@@ -150,41 +178,48 @@ export function useCreateTask() {
 const UNDO_MS = 6000
 
 /**
- * Delete with undo. The task disappears at once, but the real delete (which also
- * removes its comments and history) only runs when the undo window closes.
+ * Delete with undo. The tasks disappear at once, but the real delete (which also
+ * removes their comments and history) only runs when the undo window closes.
  */
-export function useDeleteTask() {
+export function useDeleteTasks() {
   const qc = useQueryClient()
   return useCallback(
-    (task: Task) => {
-      const restore = () => {
-        pendingDeletes.delete(task.id)
-        qc.setQueryData<Task[]>(keys.tasks, (cur) => (cur && !cur.some((t) => t.id === task.id) ? [...cur, task] : cur))
+    (tasks: Task[]) => {
+      if (tasks.length === 0) return
+      const ids = new Set(tasks.map((t) => t.id))
+      const restore = (list: Task[]) => {
+        list.forEach((t) => pendingDeletes.delete(t.id))
+        qc.setQueryData<Task[]>(keys.tasks, (cur) => cur && [...cur, ...list.filter((t) => !cur.some((c) => c.id === t.id))])
         void qc.invalidateQueries({ queryKey: keys.tasks })
       }
+      let committed = false
       const commit = () => {
+        if (committed) return // every task here shares this, and leaving the page calls each one's
+        committed = true
         clearTimeout(timer)
         toast.dismiss(toastId) // hovering pauses the toast; don't offer an undo that's too late
-        api.deleteTask(task.id).then(
-          () => pendingDeletes.delete(task.id),
-          (e) => {
-            restore()
-            toast.error('Couldn’t delete the task', { description: errorText(e) })
-          },
-        )
+        for (const task of tasks) {
+          api.deleteTask(task.id).then(
+            () => pendingDeletes.delete(task.id),
+            (e) => {
+              restore([task])
+              toast.error('Couldn’t delete the task', { id: `delete-${tasks[0].id}`, description: errorText(e) })
+            },
+          )
+        }
       }
       const timer = setTimeout(commit, UNDO_MS)
-      pendingDeletes.set(task.id, commit)
+      ids.forEach((id) => pendingDeletes.set(id, commit))
       void qc.cancelQueries({ queryKey: keys.tasks })
-      qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.filter((t) => t.id !== task.id))
-      const toastId = toast('Task deleted', {
-        description: task.title,
+      qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.filter((t) => !ids.has(t.id)))
+      const toastId = toast(tasks.length === 1 ? 'Task deleted' : `${countTasks(tasks.length)} deleted`, {
+        description: tasks.length === 1 ? tasks[0].title : undefined,
         duration: UNDO_MS - 500,
         action: {
           label: 'Undo',
           onClick: () => {
             clearTimeout(timer)
-            restore()
+            restore(tasks)
           },
         },
       })

@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format, formatDistanceToNowStrict, isThisYear, parseISO } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, formatDistanceToNowStrict, isThisYear, parseISO } from 'date-fns'
 import type { Status } from './types'
 
 export type DueState = 'overdue' | 'today' | 'soon' | 'later' | 'done'
@@ -31,3 +31,6 @@ export function timeAgo(iso: string): string {
 export function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd')
 }
+
+/** The date this many days from today, as stored on a task. */
+export const inDays = (n: number) => format(addDays(new Date(), n), 'yyyy-MM-dd')

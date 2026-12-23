@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 
 /** Minimal anchored popover: toggles on trigger click, closes on outside click / Escape. */
@@ -40,6 +40,15 @@ export function Popover({
       window.removeEventListener('keydown', onKey, true)
     }
   }, [open])
+
+  // Near the edge of a narrow screen, slide the panel back into view.
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!open || !panel) return
+    const { left } = ref.current!.getBoundingClientRect()
+    const over = left + panel.offsetLeft + panel.offsetWidth - (document.documentElement.clientWidth - 12)
+    if (align === 'start' && over > 0) panel.style.left = `${-Math.min(over, left - 12)}px`
+  }, [open, align])
 
   const close = () => setOpen(false)
   return (

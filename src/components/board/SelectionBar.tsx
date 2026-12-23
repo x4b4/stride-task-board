@@ -1,0 +1,137 @@
+import { CalendarDays, CircleDashed, Flag, Tag, Trash2, UserPlus, X } from 'lucide-react'
+import type { ReactNode, Ref } from 'react'
+import type { BulkChange } from '../../lib/bulk'
+import { PRIORITY_META, STATUS_META } from '../../lib/constants'
+import { formatDue, inDays } from '../../lib/dates'
+import { PRIORITIES, STATUSES, type Label, type TeamMember } from '../../lib/types'
+import { MenuItem } from '../task/fields'
+import { Avatar } from '../ui/Avatar'
+import { PriorityIcon, StatusIcon } from '../ui/Badges'
+import { Button } from '../ui/Button'
+import { Popover } from '../ui/Popover'
+
+interface SelectionBarProps {
+  count: number
+  total: number
+  members: TeamMember[]
+  labels: Label[]
+  /** Focused when selecting starts, so the keyboard carries on from here. */
+  selectAllRef: Ref<HTMLInputElement>
+  onSelectAll: (on: boolean) => void
+  /** `done` finishes the sentence "3 tasks …", for the confirmation message. */
+  onChange: (change: BulkChange, done: string) => void
+  onDelete: () => void
+  onClose: () => void
+}
+
+/** Sits above the list while selecting: how many tasks are ticked and what to do with them. */
+export function SelectionBar({ count, total, members, labels, selectAllRef, onSelectAll, onChange, onDelete, onClose }: SelectionBarProps) {
+  const none = count === 0
+  const setDue = (due: string | null) => onChange({ due_date: due }, due ? `due ${formatDue(due)}` : 'without a due date')
+  return (
+    <div role="group" aria-label="Selected tasks" className="sticky top-0 z-20 -mx-1 mb-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-surface p-2 shadow-card-hover">
+      <label className="flex h-8 cursor-pointer items-center gap-2.5 pr-2 pl-2 text-[13.5px] font-medium">
+        <input
+          ref={selectAllRef}
+          type="checkbox"
+          aria-label="Select all"
+          checked={count > 0 && count === total}
+          onChange={() => onSelectAll(count < total)}
+          className="size-4 accent-[var(--accent)]"
+        />
+        <span role="status" className="tabular">{none ? 'Select tasks' : `${count} selected`}</span>
+      </label>
+      <Menu icon={<CircleDashed className="size-3.5" />} label="Status" disabled={none}>
+        {(close) =>
+          STATUSES.map((s) => (
+            <MenuItem key={s} onClick={() => (close(), onChange({ status: s }, `moved to ${STATUS_META[s].label}`))}>
+              <StatusIcon status={s} />
+              {STATUS_META[s].label}
+            </MenuItem>
+          ))
+        }
+      </Menu>
+      <Menu icon={<Flag className="size-3.5" />} label="Priority" disabled={none}>
+        {(close) =>
+          PRIORITIES.map((p) => (
+            <MenuItem key={p} onClick={() => (close(), onChange({ priority: p }, `set to ${PRIORITY_META[p].label.toLowerCase()} priority`))}>
+              <PriorityIcon priority={p} />
+              {PRIORITY_META[p].label}
+            </MenuItem>
+          ))
+        }
+      </Menu>
+      <Menu icon={<CalendarDays className="size-3.5" />} label="Due date" disabled={none}>
+        {(close) => (
+          <>
+            <MenuItem onClick={() => (close(), setDue(inDays(0)))}>Today</MenuItem>
+            <MenuItem onClick={() => (close(), setDue(inDays(1)))}>Tomorrow</MenuItem>
+            <MenuItem onClick={() => (close(), setDue(inDays(7)))}>In a week</MenuItem>
+            <form
+              className="flex items-center gap-1.5 px-1 py-1"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const due = new FormData(e.currentTarget).get('due')
+                if (typeof due !== 'string' || !due) return
+                close()
+                setDue(due)
+              }}
+            >
+              <input type="date" name="due" required aria-label="Other due date" className="h-8 rounded-lg bg-surface-2 px-2 text-[13px] text-ink" />
+              <Button type="submit" size="sm">Set</Button>
+            </form>
+            <MenuItem onClick={() => (close(), setDue(null))}>Remove due date</MenuItem>
+          </>
+        )}
+      </Menu>
+      {labels.length > 0 && (
+        <Menu icon={<Tag className="size-3.5" />} label="Add label" disabled={none}>
+          {(close) =>
+            labels.map((l) => (
+              <MenuItem key={l.id} onClick={() => (close(), onChange({ addLabel: l.id }, `labeled ${l.name}`))}>
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
+                <span className="truncate">{l.name}</span>
+              </MenuItem>
+            ))
+          }
+        </Menu>
+      )}
+      {members.length > 0 && (
+        <Menu icon={<UserPlus className="size-3.5" />} label="Assign" disabled={none}>
+          {(close) =>
+            members.map((m) => (
+              <MenuItem key={m.id} onClick={() => (close(), onChange({ addMember: m.id }, `assigned to ${m.name}`))}>
+                <Avatar member={m} size={20} />
+                <span className="truncate">{m.name}</span>
+              </MenuItem>
+            ))
+          }
+        </Menu>
+      )}
+      <Button size="sm" variant="ghost" disabled={none} onClick={onDelete}>
+        <Trash2 className="size-3.5" />
+        Delete
+      </Button>
+      <Button size="sm" variant="ghost" className="ml-auto" onClick={onClose}>
+        <X className="size-3.5" />
+        Done
+      </Button>
+    </div>
+  )
+}
+
+function Menu({ icon, label, disabled, children }: { icon: ReactNode; label: string; disabled: boolean; children: (close: () => void) => ReactNode }) {
+  return (
+    <Popover
+      className="scrollbar-thin max-h-72 max-w-[min(280px,calc(100vw-2rem))] overflow-y-auto"
+      trigger={({ open, toggle }) => (
+        <Button size="sm" variant="ghost" disabled={disabled} aria-expanded={open} onClick={toggle}>
+          {icon}
+          {label}
+        </Button>
+      )}
+    >
+      {children}
+    </Popover>
+  )
+}

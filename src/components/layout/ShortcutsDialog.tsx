@@ -23,6 +23,13 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
       ['Move it while picked up', ['←', '↑', '↓', '→']],
     ],
   },
+  {
+    title: 'Selecting in the list',
+    rows: [
+      ['Tick or untick a task', ['Space']],
+      ['Stop selecting', ['Esc']],
+    ],
+  },
   { title: 'While writing', rows: [['Save a task or comment', [MOD, 'Enter']]] },
 ]
 

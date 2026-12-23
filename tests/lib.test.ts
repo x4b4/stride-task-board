@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay } from '../src/lib/calendar'
 import { parseDescription, serializeDescription } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
@@ -189,5 +190,39 @@ describe('quick add', () => {
   it('puts back what the user wants in the title', () => {
     expect(read('Fix #bug friday', ['friday'])).toMatchObject({ title: 'Fix friday', due_date: null, label_ids: ['bug'] })
     expect(read('Fix #bug friday', ['#bug'])).toMatchObject({ title: 'Fix #bug', due_date: '2026-12-25', label_ids: [] })
+  })
+})
+
+describe('changing several tasks', () => {
+  const a = task({ id: 'a', position: 10, due_date: '2026-01-02' })
+  const b = task({ id: 'b', status: 'in_progress', position: 20, label_ids: ['bug'] })
+  const c = task({ id: 'c', status: 'done', position: 5, assignee_ids: ['mia'] })
+  const all = [a, b, c]
+
+  it('moves tasks to the top of the column in the order given, and skips ones already there', () => {
+    const edits = bulkEdits([a, b, c], { status: 'done' }, all)
+    expect(edits.map((e) => [e.task.id, e.patch.status])).toEqual([['a', 'done'], ['b', 'done']])
+    const [first, second] = edits.map((e) => e.patch.position!)
+    expect(first).toBeLessThan(second)
+    expect(second).toBeLessThan(c.position)
+  })
+  it('adds a label or person without dropping the ones already there', () => {
+    expect(bulkEdits(all, { addLabel: 'bug' }, all).map((e) => e.patch)).toEqual([{ label_ids: ['bug'] }, { label_ids: ['bug'] }])
+    expect(bulkEdits([c], { addMember: 'leo' }, all)[0].patch).toEqual({ assignee_ids: ['mia', 'leo'] })
+  })
+  it('sets priority and due date only where they differ', () => {
+    expect(bulkEdits(all, { priority: 'normal' }, all)).toEqual([])
+    expect(bulkEdits(all, { due_date: null }, all).map((e) => e.task.id)).toEqual(['a'])
+  })
+  it('undoes exactly the fields it changed', () => {
+    const [edit] = bulkEdits([a], { status: 'done' }, all)
+    expect(undoOf(edit)).toEqual({ status: 'todo', position: 10 })
+    expect(undoOf(bulkEdits([a], { due_date: null }, all)[0])).toEqual({ due_date: '2026-01-02' })
+  })
+  it('selects a range in either direction, or just one row with nowhere to start', () => {
+    expect(rangeBetween(['a', 'b', 'c', 'd'], 'b', 'd')).toEqual(['b', 'c', 'd'])
+    expect(rangeBetween(['a', 'b', 'c', 'd'], 'c', 'a')).toEqual(['a', 'b', 'c'])
+    expect(rangeBetween(['a', 'b'], null, 'b')).toEqual(['b'])
+    expect(rangeBetween(['a', 'b'], 'gone', 'b')).toEqual(['b'])
   })
 })

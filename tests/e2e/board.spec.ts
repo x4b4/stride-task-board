@@ -267,6 +267,56 @@ test('another tab stays in step', async ({ board, context }) => {
   await expect(column(board, 'Done').getByText('Weekly digest email')).toBeVisible()
 })
 
+test('several tasks change together, with one undo', async ({ board }) => {
+  await board.keyboard.press('v')
+  await board.getByRole('button', { name: 'Select', exact: true }).click()
+  const bar = board.getByRole('group', { name: 'Selected tasks' })
+  await expect(bar.getByLabel('Select all')).toBeFocused()
+  await expect(bar.getByRole('button', { name: 'Status' })).toBeDisabled()
+  // Shift-click ticks everything in between.
+  await board.getByText('Design onboarding empty states').click()
+  await board.getByText('Let people reorder labels').click({ modifiers: ['Shift'] })
+  await expect(bar.getByRole('status')).toHaveText('3 selected')
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+
+  const review = board.getByRole('region', { name: 'In Review' })
+  await bar.getByRole('button', { name: 'Status' }).click()
+  await bar.getByRole('button', { name: 'In Review' }).click()
+  await expect(board.getByText('3 tasks moved to In Review')).toBeVisible()
+  await expect(review.getByRole('listitem')).toHaveText([/Design onboarding/, /Interview five/, /Let people/, /Weekly digest/])
+  await undo(board)
+  await expect(board.getByRole('region', { name: 'To Do' }).getByRole('listitem')).toHaveText([/Design onboarding/, /Interview five/, /Let people/])
+
+  await bar.getByRole('button', { name: 'Add label' }).click()
+  await bar.getByRole('button', { name: 'Bug' }).click()
+  await expect(board.getByText('3 tasks labeled Bug')).toBeVisible()
+  await board.reload()
+  await expect(board.getByRole('region', { name: 'To Do' }).getByText('Bug', { exact: true })).toHaveCount(3)
+})
+
+test('several tasks can be deleted from the keyboard and brought back', async ({ board }) => {
+  await board.keyboard.press('v')
+  await board.getByRole('button', { name: 'Select', exact: true }).focus()
+  await board.keyboard.press('Enter')
+  await board.keyboard.press('Space') // Select all has focus
+  await expect(board.getByText('8 selected')).toBeVisible()
+  await board.getByRole('checkbox', { name: 'Weekly digest email' }).press('Space')
+  await expect(board.getByText('7 selected')).toBeVisible()
+  await board.getByRole('button', { name: 'Delete', exact: true }).press('Enter')
+  await expect(board.getByRole('listitem').filter({ hasText: /digest|labels|Safari/ })).toHaveCount(1)
+  await expect(board.getByRole('button', { name: 'Select', exact: true })).toBeFocused()
+  await undo(board)
+  await expect(board.getByText('Let people reorder labels')).toBeVisible()
+  // Escape closes an open menu first, then stops selecting.
+  await board.getByRole('button', { name: 'Select', exact: true }).click()
+  await board.getByText('Weekly digest email').click()
+  await board.getByRole('button', { name: 'Due date' }).click()
+  await board.keyboard.press('Escape')
+  await expect(board.getByText('1 selected')).toBeVisible()
+  await board.keyboard.press('Escape')
+  await expect(board.getByRole('group', { name: 'Selected tasks' })).toHaveCount(0)
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`no accessibility violations (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
@@ -303,6 +353,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape')
     await page.keyboard.press('v')
     await audit('list')
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.getByLabel('Select all').check()
+    await page.getByRole('button', { name: 'Due date' }).click()
+    await audit('selecting in the list')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
     await page.keyboard.press('v')
     await expect(page.getByRole('table')).toBeVisible()
     await audit('calendar')
