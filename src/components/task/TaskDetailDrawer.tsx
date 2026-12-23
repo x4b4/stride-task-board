@@ -10,6 +10,7 @@ import { formatDue, timeAgo } from '../../lib/dates'
 import { linkify } from '../../lib/linkify'
 import { MOD } from '../../lib/platform'
 import { withRepeat } from '../../lib/repeat'
+import { copyTask } from '../../lib/taskCopy'
 import type { Activity, Comment, Priority, Repeat, Status, Task } from '../../lib/types'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
@@ -17,7 +18,7 @@ import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
 import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker } from './fields'
 
-export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
+export function TaskDetailDrawer({ task, onClose, onOpen }: { task: Task; onClose: () => void; onOpen: (id: string) => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const update = useUpdateTask()
@@ -37,11 +38,12 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
   }
 
   const duplicate = () => {
-    const { title, description, status, priority, due_date, assignee_ids, label_ids } = task
-    create.mutate(
-      { title: `${title} (copy)`.slice(0, 200), description, status, priority, due_date, assignee_ids, label_ids },
-      { onSuccess: () => toast.success('Task duplicated', { description: title }) },
-    )
+    create.mutate(copyTask(task), {
+      onSuccess: (copy) => {
+        toast.success('New To Do copy', { description: 'Checklist, due date and repeat reset.' })
+        onOpen(copy.id)
+      },
+    })
   }
 
   return (
