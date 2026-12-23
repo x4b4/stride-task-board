@@ -23,7 +23,7 @@
 
 - **Move work along.** Drag tasks between To Do, In Progress, In Review and Done, or click a task's circle to finish it. Set a limit on a column to avoid starting too much.
 - **Add things fast.** Quick-add several tasks in a row, or press `C` for the full form.
-- **Break work down.** Every task can have a checklist, a due date, a priority, labels, people and comments.
+- **Break work down.** Every task can have a checklist, a due date, a priority, labels, people and comments, and can wait on another task.
 - **Find anything.** Press `⌘K` / `Ctrl+K` to jump to a task or run an action. Filter by status, due date, priority, label or person.
 - **See it your way.** Switch between board, list and calendar, light and dark.
 - **Undo mistakes.** Deleting or completing a task can be undone.

@@ -40,6 +40,6 @@ export function nextTask(task: Task, repeat: Repeat, now = new Date()): NewTask 
 
 /** The same description, repeating or not. */
 export function withRepeat(description: string | null, repeat: Repeat | undefined): string | null {
-  const { prose, items } = parseDescription(description)
-  return serializeDescription(prose, items, repeat)
+  const { prose, items, waitsOn } = parseDescription(description)
+  return serializeDescription(prose, items, repeat, waitsOn)
 }

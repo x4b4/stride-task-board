@@ -7,6 +7,7 @@ import { parseDescription } from '../lib/checklist'
 import { formatDue } from '../lib/dates'
 import { topOf } from '../lib/position'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
+import { readyAfter } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
 import type { Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
@@ -228,9 +229,15 @@ export function useToggleDone() {
     (task: Task) => {
       const status = task.status === 'done' ? 'todo' : 'done'
       const repeat = status === 'done' ? parseDescription(task.description).repeat : undefined
-      update(task.id, { status, position: topOf(qc.getQueryData<Task[]>(keys.tasks) ?? [], status) }, { quietNext: true })
+      const tasks = qc.getQueryData<Task[]>(keys.tasks) ?? []
+      const ready = status === 'done' ? readyAfter(task, tasks) : []
+      update(task.id, { status, position: topOf(tasks, status) }, { quietNext: true })
       toast.success(status === 'done' ? 'Task completed' : 'Moved back to To Do', {
-        description: repeat ? `${task.title} · Next one due ${formatDue(nextDue(task.due_date, repeat))}` : task.title,
+        description: [
+          task.title,
+          repeat && `Next one due ${formatDue(nextDue(task.due_date, repeat))}`,
+          ready.length > 0 && `Ready to start: ${ready.length === 1 ? ready[0].title : countTasks(ready.length)}`,
+        ].filter(Boolean).join(' · '),
         action: { label: 'Undo', onClick: () => update(task.id, { status: task.status, position: task.position }) },
       })
     },

@@ -321,8 +321,8 @@ function seed(): Store {
     due: 4, who: [mia], tags: [design],
   })
   task('todo', 'Interview five people about weekly planning', { p: 'low', due: 9, tags: [research] })
-  task('todo', 'Let people reorder labels', { tags: [feature] })
-  task('in_progress', 'Fix drag flicker in Safari', {
+  const reorder = task('todo', 'Let people reorder labels', { tags: [feature] })
+  const flicker = task('in_progress', 'Fix drag flicker in Safari', {
     d: 'The card briefly snaps back to where it started before landing in the new column.',
     p: 'high', due: -1, who: [leo], tags: [bug],
   })
@@ -335,6 +335,7 @@ function seed(): Store {
   })
   task('done', 'Keep every guest’s data private', { p: 'high', due: -3, who: [leo] })
   task('done', 'Pick a name and draw the logo', { who: [mia], tags: [design] })
+  s.tasks.find((t) => t.id === reorder)!.description = `Waiting on #${flicker}`
   s.comments.push({ id: uid(), task_id: shortcuts, body: 'Press ? anywhere to see the full list.', created_at: at })
   return s
 }

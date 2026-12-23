@@ -29,7 +29,7 @@ interface ColumnProps extends CardLookups {
   onToggleDone: (task: Task) => void
 }
 
-export function Column({ status, tasks, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels }: ColumnProps) {
+export function Column({ status, tasks, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: 'column' } })
   const meta = STATUS_META[status]
   const [adding, setAdding] = useState(false)
@@ -67,7 +67,7 @@ export function Column({ status, tasks, totalInColumn, filtered, isDragging, lim
 
           <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
             {tasks.map((task) => (
-              <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onToggleDone={onToggleDone} members={members} labels={labels} />
+              <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onToggleDone={onToggleDone} members={members} labels={labels} waiting={waiting} />
             ))}
           </SortableContext>
 
@@ -107,7 +107,7 @@ function EmptyColumn({ status, filtered, highlight }: { status: Status; filtered
   )
 }
 
-interface QuickAddProps extends CardLookups {
+interface QuickAddProps extends Omit<CardLookups, 'waiting'> {
   status: Status
   onSubmit: (task: NewTask) => void
   onPasteList: (status: Status, text: string) => void

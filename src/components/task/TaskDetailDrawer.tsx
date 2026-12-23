@@ -2,7 +2,7 @@ import { format } from 'date-fns'
 import { ArrowRight, ChevronDown, Copy, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useActivity, useAddComment, useComments, useCreateTask, useDeleteComment, useDeleteTasks, useLabels, useMembers, useUpdateTask } from '../../hooks/queries'
+import { useActivity, useAddComment, useComments, useCreateTask, useDeleteComment, useDeleteTasks, useLabels, useMembers, useTasks, useUpdateTask } from '../../hooks/queries'
 import { activityFeed } from '../../lib/activityFeed'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
@@ -10,13 +10,14 @@ import { formatDue, timeAgo } from '../../lib/dates'
 import { linkify } from '../../lib/linkify'
 import { MOD } from '../../lib/platform'
 import { withRepeat } from '../../lib/repeat'
+import { heldUpBy, waitChoices, waitingTasks, withWaiting } from '../../lib/waiting'
 import { copyTask } from '../../lib/taskCopy'
 import type { Activity, Comment, Priority, Repeat, Status, Task } from '../../lib/types'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
-import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker } from './fields'
+import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker, TaskChip, WaitPicker } from './fields'
 
 export function TaskDetailDrawer({ task, onClose, onOpen }: { task: Task; onClose: () => void; onOpen: (id: string) => void }) {
   const { data: members = [] } = useMembers()
@@ -24,9 +25,13 @@ export function TaskDetailDrawer({ task, onClose, onOpen }: { task: Task; onClos
   const update = useUpdateTask()
   const remove = useDeleteTasks()
   const create = useCreateTask()
-  const { prose, items, repeat } = parseDescription(task.description)
+  const { data: tasks = [] } = useTasks()
+  const waiting = waitingTasks(tasks)
+  const waitsOn = waiting.get(task.id) ?? []
+  const heldUp = heldUpBy(task.id, tasks, waiting)
+  const { prose, items, repeat, waitsOn: waitIds } = parseDescription(task.description)
   const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat) => {
-    const description = serializeDescription(nextProse, nextItems, nextRepeat)
+    const description = serializeDescription(nextProse, nextItems, nextRepeat, waitIds)
     if ((description?.length ?? 0) > 5000) {
       toast.error('That’s too long', { description: 'The description and checklist share a 5,000 character limit.' })
       return false
@@ -38,6 +43,12 @@ export function TaskDetailDrawer({ task, onClose, onOpen }: { task: Task; onClos
   const setRepeat = (next: Repeat | undefined) => {
     const description = withRepeat(task.description, next)
     if ((description?.length ?? 0) > 5000) return void toast.error('The description is too long to add a repeat')
+    update(task.id, { description })
+  }
+
+  const setWaiting = (ids: string[]) => {
+    const description = withWaiting(task.description, ids)
+    if ((description?.length ?? 0) > 5000) return void toast.error('The description is too long to add this')
     update(task.id, { description })
   }
 
@@ -106,6 +117,20 @@ export function TaskDetailDrawer({ task, onClose, onOpen }: { task: Task; onClos
           {task.status !== 'done' && (
             <FieldRow label="Repeat">
               <RepeatPicker value={repeat} onChange={setRepeat} />
+            </FieldRow>
+          )}
+          {task.status !== 'done' && (
+            <FieldRow label="Waiting on">
+              <WaitPicker value={waitsOn} choices={waitChoices(task, tasks, waiting)} onOpen={onOpen} onChange={setWaiting} />
+            </FieldRow>
+          )}
+          {heldUp.length > 0 && (
+            <FieldRow label="Holding up">
+              <div className="flex flex-wrap gap-1.5">
+                {heldUp.map((t) => (
+                  <TaskChip key={t.id} task={t} onOpen={onOpen} />
+                ))}
+              </div>
             </FieldRow>
           )}
           <FieldRow label="Assignees">

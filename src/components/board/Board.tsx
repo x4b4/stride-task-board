@@ -56,7 +56,7 @@ interface BoardProps extends CardLookups {
   onToggleDone: (task: Task) => void
 }
 
-export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels }: BoardProps) {
+export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -252,12 +252,13 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMove, 
             onPasteList={onPasteList}
             onToggleDone={onToggleDone}
             members={members}
+            waiting={waiting}
             labels={labels}
           />
         ))}
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
-        {activeTask && <DragPreviewCard task={activeTask} members={members} labels={labels} />}
+        {activeTask && <DragPreviewCard task={activeTask} members={members} labels={labels} waiting={waiting} />}
       </DragOverlay>
     </DndContext>
   )

@@ -12,7 +12,7 @@ import { AvatarStack } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
 import { SelectionBar } from './SelectionBar'
-import { ChecklistCount, RepeatMark, type CardLookups } from './TaskCard'
+import { ChecklistCount, RepeatMark, WaitingMark, type CardLookups } from './TaskCard'
 
 interface ListViewProps extends CardLookups {
   tasks: Task[]
@@ -22,7 +22,7 @@ interface ListViewProps extends CardLookups {
 }
 
 /** The same tasks as compact rows, in groups, for scanning a long board. */
-export function ListView({ tasks, filters, onOpen, onToggleDone, members, labels }: ListViewProps) {
+export function ListView({ tasks, filters, onOpen, onToggleDone, members, labels, waiting }: ListViewProps) {
   const [sort, setSort] = useState<Sort>(() => {
     const saved = prefs.get(SORT_KEY)
     return saved && saved in SORTS ? (saved as Sort) : 'board'
@@ -160,7 +160,7 @@ export function ListView({ tasks, filters, onOpen, onToggleDone, members, labels
             </h2>
             <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
               {open && g.tasks.map((task) => (
-                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} />
+                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} waiting={waiting} />
               ))}
             </ul>
           </section>
@@ -207,9 +207,10 @@ interface RowProps extends CardLookups {
   onTick: (row: string, id: string, range: boolean) => void
 }
 
-function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels }: RowProps) {
+function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels, waiting }: RowProps) {
   const { items, repeat } = parseDescription(task.description)
   const done = task.status === 'done'
+  const waitsOn = waiting.get(task.id)
   // The ::after covers the row, so all of it is clickable but it's still one real control.
   const titleClass = cn(
     'min-w-0 flex-1 basis-40 text-left text-[14px] font-medium after:absolute after:inset-0',
@@ -250,6 +251,7 @@ function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels 
         {task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l).map((l) => (
           <LabelPill key={l.id} label={l} />
         ))}
+        {waitsOn && <WaitingMark on={waitsOn} />}
         {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 && <ChecklistCount items={items} />}
         {task.comment_count > 0 && (
