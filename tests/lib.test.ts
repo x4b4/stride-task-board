@@ -299,6 +299,20 @@ describe('changing several tasks', () => {
     expect(bulkEdits(all, { addLabel: 'bug' }, all).map((e) => e.patch)).toEqual([{ label_ids: ['bug'] }, { label_ids: ['bug'] }])
     expect(bulkEdits([c], { addMember: 'leo' }, all)[0].patch).toEqual({ assignee_ids: ['mia', 'leo'] })
   })
+  it('removes only the chosen link, skips tasks without it, and keeps undo exact', () => {
+    const mixed = task({ id: 'mixed', label_ids: ['bug', 'feature'], assignee_ids: ['mia', 'leo'] })
+    const board = [a, b, c, mixed]
+    const labels = bulkEdits(board, { removeLabel: 'bug' }, board)
+    expect(labels.map((e) => [e.task.id, e.patch])).toEqual([['b', { label_ids: [] }], ['mixed', { label_ids: ['feature'] }]])
+    const people = bulkEdits([a, mixed], { removeMember: 'mia' }, board)
+    expect(people.map((e) => [e.task.id, e.patch])).toEqual([['mixed', { assignee_ids: ['leo'] }]])
+    expect(undoOf(labels[1])).toEqual({ label_ids: ['bug', 'feature'] })
+    expect(undoOf(people[0])).toEqual({ assignee_ids: ['mia', 'leo'] })
+    expect(mixed.label_ids).toEqual(['bug', 'feature'])
+    expect(mixed.assignee_ids).toEqual(['mia', 'leo'])
+    expect(bulkEdits(board, { removeLabel: 'absent' }, board)).toEqual([])
+    expect(bulkEdits(board, { removeMember: 'absent' }, board)).toEqual([])
+  })
   it('sets priority and due date only where they differ', () => {
     expect(bulkEdits(all, { priority: 'normal' }, all)).toEqual([])
     expect(bulkEdits(all, { due_date: null }, all).map((e) => e.task.id)).toEqual(['a'])

@@ -106,7 +106,7 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExpor
     <div className="scrollbar-thin h-full overflow-y-auto px-4 pb-6 sm:px-6">
       {selecting && (
         <SelectionBar
-          count={selected.length}
+          selected={selected}
           total={shown.length}
           members={[...members.values()]}
           labels={[...labels.values()]}

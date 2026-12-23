@@ -92,7 +92,7 @@ In Filter, **Today** shows only tasks due today; **Next 7 days** covers tomorrow
 In list view, click **Select**, then tick the tasks you want. Clicking anywhere on a row works, `Shift`-click ticks everything in between, and the box at the top left ticks them all. The bar at the top can then:
 
 - move them to another status, or set their priority or due date
-- add a label or assign a person (the ones they already have stay)
+- add or remove an individual label or person (the others stay)
 - delete them
 
 One message covers the whole change, and its **Undo** puts every task back. Only tasks you can see are changed; folded groups are left out unless a task also appears in an open group. Search or filter first to pick a group. **Done** or `Esc` stops selecting.
