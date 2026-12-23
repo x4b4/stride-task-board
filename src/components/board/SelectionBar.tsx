@@ -1,9 +1,9 @@
-import { CalendarDays, CircleDashed, Download, Flag, Tag, Trash2, UserPlus, X } from 'lucide-react'
+import { CalendarDays, CircleDashed, Download, Flag, Tag, Trash2, Users, X } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 import type { BulkChange } from '../../lib/bulk'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { formatDue, inDays } from '../../lib/dates'
-import { PRIORITIES, STATUSES, type Label, type TeamMember } from '../../lib/types'
+import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
 import { MenuItem } from '../task/fields'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
@@ -11,7 +11,7 @@ import { Button } from '../ui/Button'
 import { Popover } from '../ui/Popover'
 
 interface SelectionBarProps {
-  count: number
+  selected: Task[]
   total: number
   members: TeamMember[]
   labels: Label[]
@@ -26,7 +26,8 @@ interface SelectionBarProps {
 }
 
 /** Sits above the list while selecting: how many tasks are ticked and what to do with them. */
-export function SelectionBar({ count, total, members, labels, selectAllRef, onSelectAll, onChange, onExport, onDelete, onClose }: SelectionBarProps) {
+export function SelectionBar({ selected, total, members, labels, selectAllRef, onSelectAll, onChange, onExport, onDelete, onClose }: SelectionBarProps) {
+  const count = selected.length
   const none = count === 0
   const setDue = (due: string | null) => onChange({ due_date: due }, due ? `due ${formatDue(due)}` : 'without a due date')
   return (
@@ -86,27 +87,43 @@ export function SelectionBar({ count, total, members, labels, selectAllRef, onSe
         )}
       </Menu>
       {labels.length > 0 && (
-        <Menu icon={<Tag className="size-3.5" />} label="Add label" disabled={none}>
-          {(close) =>
-            labels.map((l) => (
-              <MenuItem key={l.id} onClick={() => (close(), onChange({ addLabel: l.id }, `labeled ${l.name}`))}>
-                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
-                <span className="truncate">{l.name}</span>
-              </MenuItem>
-            ))
-          }
+        <Menu icon={<Tag className="size-3.5" />} label="Labels" disabled={none}>
+          {(close) => (
+            <>
+              {labels.filter((l) => selected.some((t) => !t.label_ids.includes(l.id))).map((l) => (
+                <MenuItem key={`add-${l.id}`} onClick={() => (close(), onChange({ addLabel: l.id }, `labeled ${l.name}`))}>
+                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
+                  <span className="truncate">Add {l.name}</span>
+                </MenuItem>
+              ))}
+              {labels.filter((l) => selected.some((t) => t.label_ids.includes(l.id))).map((l) => (
+                <MenuItem key={`remove-${l.id}`} onClick={() => (close(), onChange({ removeLabel: l.id }, `without the ${l.name} label`))}>
+                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
+                  <span className="truncate">Remove {l.name}</span>
+                </MenuItem>
+              ))}
+            </>
+          )}
         </Menu>
       )}
       {members.length > 0 && (
-        <Menu icon={<UserPlus className="size-3.5" />} label="Assign" disabled={none}>
-          {(close) =>
-            members.map((m) => (
-              <MenuItem key={m.id} onClick={() => (close(), onChange({ addMember: m.id }, `assigned to ${m.name}`))}>
-                <Avatar member={m} size={20} />
-                <span className="truncate">{m.name}</span>
-              </MenuItem>
-            ))
-          }
+        <Menu icon={<Users className="size-3.5" />} label="People" disabled={none}>
+          {(close) => (
+            <>
+              {members.filter((m) => selected.some((t) => !t.assignee_ids.includes(m.id))).map((m) => (
+                <MenuItem key={`add-${m.id}`} onClick={() => (close(), onChange({ addMember: m.id }, `assigned to ${m.name}`))}>
+                  <span aria-hidden><Avatar member={m} size={20} /></span>
+                  <span className="truncate">Assign {m.name}</span>
+                </MenuItem>
+              ))}
+              {members.filter((m) => selected.some((t) => t.assignee_ids.includes(m.id))).map((m) => (
+                <MenuItem key={`remove-${m.id}`} onClick={() => (close(), onChange({ removeMember: m.id }, `unassigned from ${m.name}`))}>
+                  <span aria-hidden><Avatar member={m} size={20} /></span>
+                  <span className="truncate">Remove {m.name}</span>
+                </MenuItem>
+              ))}
+            </>
+          )}
         </Menu>
       )}
       {onExport && (

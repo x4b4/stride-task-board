@@ -1,13 +1,15 @@
 import { GAP, topOf } from './position'
 import type { Priority, Status, Task, TaskPatch } from './types'
 
-/** One change made to every selected task. Labels and people are added, never replaced. */
+/** One change made to every selected task. Individual labels and people are added or removed, never replaced. */
 export type BulkChange =
   | { status: Status }
   | { priority: Priority }
   | { due_date: string | null }
   | { addLabel: string }
   | { addMember: string }
+  | { removeLabel: string }
+  | { removeMember: string }
 
 export interface TaskEdit {
   task: Task
@@ -32,8 +34,12 @@ export function bulkEdits(selected: Task[], change: BulkChange, all: Task[]): Ta
       if (task.due_date !== change.due_date) edits.push({ task, patch: { due_date: change.due_date } })
     } else if ('addLabel' in change) {
       if (!task.label_ids.includes(change.addLabel)) edits.push({ task, patch: { label_ids: [...task.label_ids, change.addLabel] } })
-    } else if (!task.assignee_ids.includes(change.addMember)) {
-      edits.push({ task, patch: { assignee_ids: [...task.assignee_ids, change.addMember] } })
+    } else if ('removeLabel' in change) {
+      if (task.label_ids.includes(change.removeLabel)) edits.push({ task, patch: { label_ids: task.label_ids.filter((id) => id !== change.removeLabel) } })
+    } else if ('addMember' in change) {
+      if (!task.assignee_ids.includes(change.addMember)) edits.push({ task, patch: { assignee_ids: [...task.assignee_ids, change.addMember] } })
+    } else if (task.assignee_ids.includes(change.removeMember)) {
+      edits.push({ task, patch: { assignee_ids: task.assignee_ids.filter((id) => id !== change.removeMember) } })
     }
   }
   return edits

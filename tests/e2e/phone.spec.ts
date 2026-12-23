@@ -86,7 +86,7 @@ test('several tasks can be changed on a phone', async ({ board }) => {
   await board.getByText('Weekly digest email').tap()
   await board.getByText('Let people reorder labels').tap()
   const fits = () => board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
-  for (const name of ['Status', 'Priority', 'Due date', 'Add label', 'Assign']) {
+  for (const name of ['Status', 'Priority', 'Due date', 'Labels', 'People']) {
     const button = board.getByRole('button', { name, exact: true })
     await button.tap()
     const panel = (await button.locator('xpath=following-sibling::div').boundingBox())!
@@ -95,9 +95,22 @@ test('several tasks can be changed on a phone', async ({ board }) => {
     expect(await fits()).toBe(true)
     await button.tap()
   }
-  await board.getByRole('button', { name: 'Assign', exact: true }).tap()
-  await board.getByRole('button', { name: 'Leo Park' }).last().tap()
+  await board.getByRole('button', { name: 'People', exact: true }).tap()
+  await board.getByRole('button', { name: 'Assign Leo Park', exact: true }).tap()
   await expect(board.getByText('2 tasks assigned to Leo Park')).toBeVisible()
+  await board.getByRole('button', { name: 'People', exact: true }).tap()
+  await board.getByRole('button', { name: 'Remove Leo Park', exact: true }).tap()
+  await expect(board.getByText('2 tasks unassigned from Leo Park')).toBeVisible()
+  const digest = board.getByRole('listitem').filter({ has: board.getByRole('checkbox', { name: 'Weekly digest email' }) })
+  await expect(digest.getByLabel('Assigned to Ava Chen')).toBeVisible()
+  expect(await fits()).toBe(true)
+  await board.getByRole('button', { name: 'Labels', exact: true }).tap()
+  await expect(board.getByRole('button', { name: 'Add Feature', exact: true })).toHaveCount(0)
+  await board.getByRole('button', { name: 'Remove Feature', exact: true }).tap()
+  await expect(board.getByText('2 tasks without the Feature label')).toBeVisible()
+  await expect(digest.getByText('Feature', { exact: true })).toHaveCount(0)
+  expect(await fits()).toBe(true)
+
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
