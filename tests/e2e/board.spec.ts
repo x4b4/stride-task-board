@@ -942,3 +942,20 @@ test('the task menu works in the list and calendar, and duplicates', async ({ bo
   await expect(board.getByText('Due date removed')).toBeVisible()
   await expect(board.getByRole('table').getByText('Weekly digest email (copy)')).toHaveCount(0)
 })
+
+test('the sidebar counts open tasks and shows the ones nobody has', async ({ board }) => {
+  const team = board.getByRole('region', { name: 'Team' })
+  const leo = team.getByRole('button', { name: 'Leo Park' }).first()
+  await expect(leo).toHaveAttribute('title', /2 open, 1 overdue/)
+  await board.getByRole('button', { name: 'Mark “Fix drag flicker in Safari” as done' }).click()
+  await expect(leo).toHaveAttribute('title', /\(1 open\)/)
+
+  const nobody = team.getByRole('button', { name: 'Nobody', exact: true })
+  await nobody.focus()
+  await board.keyboard.press('Enter')
+  await expect(nobody).toHaveAttribute('aria-pressed', 'true')
+  await expect(board.getByText('Interview five people about weekly planning')).toBeVisible()
+  await expect(board.getByText('Weekly digest email')).toBeHidden()
+  await nobody.click()
+  await expect(board.getByText('Weekly digest email')).toBeVisible()
+})

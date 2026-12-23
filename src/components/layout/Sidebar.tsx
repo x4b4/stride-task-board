@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, Ellipsis, Keyboard, ListPlus, Moon, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
 import { useGuestSession } from '../../hooks/useGuestSession'
@@ -10,11 +10,12 @@ import { cn } from '../../lib/cn'
 import { todayISO } from '../../lib/dates'
 import { matchesDue, toggleIn } from '../../lib/filters'
 import { isDemo } from '../../lib/mode'
+import { countText, openCounts, type OpenCount } from '../../lib/openCounts'
 import { MOD } from '../../lib/platform'
 import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
 import { writeColumnLimits } from '../../lib/columnLimits'
 import { writeSavedFilters } from '../../lib/savedFilters'
-import type { DueFilter, Filters, Status, Task } from '../../lib/types'
+import { UNASSIGNED, type DueFilter, type Filters, type Status, type Task } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { IconButton, Kbd } from '../ui/Button'
 import { Logo } from '../ui/Logo'
@@ -33,6 +34,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onOpenShortcuts, onExportTasks, onClose }: SidebarProps) {
+  const counts = useMemo(() => openCounts(tasks), [tasks])
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className="flex h-16 shrink-0 items-center gap-2.5 px-4">
@@ -58,8 +60,8 @@ export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList
           </span>
         </button>
         <Progress tasks={tasks} filters={filters} onFiltersChange={onFiltersChange} />
-        <TeamSection filters={filters} onFiltersChange={onFiltersChange} />
-        <LabelSection filters={filters} onFiltersChange={onFiltersChange} />
+        <TeamSection counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
+        <LabelSection counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
       </div>
 
       <GuestFooter onAddList={onAddList} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} />
@@ -148,7 +150,10 @@ function Progress({ tasks, filters, onFiltersChange }: Pick<SidebarProps, 'tasks
 
 // ---------------------------------------------------------------- team & labels
 
-function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' | 'onFiltersChange'>) {
+type SectionProps = Pick<SidebarProps, 'filters' | 'onFiltersChange'> & { counts: Map<string, OpenCount> }
+const NONE: OpenCount = { open: 0, overdue: 0 }
+
+function TeamSection({ counts, filters, onFiltersChange }: SectionProps) {
   const { data: members = [], isPending } = useMembers()
   const create = useCreateMember()
   const save = useUpdateMember()
@@ -156,6 +161,7 @@ function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' 
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null)
+  const nobody = filters.memberIds.includes(UNASSIGNED)
 
   return (
     <section aria-label="Team">
@@ -192,6 +198,7 @@ function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' 
             return (
               <SidebarRow
                 key={m.id}
+                count={counts.get(m.id)}
                 active={active}
                 onClick={() => onFiltersChange({ ...filters, memberIds: toggleIn(filters.memberIds, m.id) })}
                 onEdit={() => setEditing(m.id)}
@@ -205,6 +212,17 @@ function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' 
               </SidebarRow>
             )
           })}
+          {members.length > 0 && (nobody || counts.has(UNASSIGNED)) && (
+            <SidebarRow
+              count={counts.get(UNASSIGNED)}
+              active={nobody}
+              onClick={() => onFiltersChange({ ...filters, memberIds: toggleIn(filters.memberIds, UNASSIGNED) })}
+              title={nobody ? 'Showing tasks nobody has — click to clear' : 'Show only tasks nobody has'}
+            >
+              <span className="size-6 rounded-full border border-dashed border-ink-3" aria-hidden />
+              <span className="truncate">Nobody</span>
+            </SidebarRow>
+          )}
           {members.length === 0 && !adding && <EmptyHint onClick={() => setAdding(true)}>Add your first teammate</EmptyHint>}
         </ul>
       )}
@@ -234,7 +252,7 @@ function TeamSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' 
   )
 }
 
-function LabelSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters' | 'onFiltersChange'>) {
+function LabelSection({ counts, filters, onFiltersChange }: SectionProps) {
   const { data: labels = [], isPending } = useLabels()
   const create = useCreateLabel()
   const save = useUpdateLabel()
@@ -278,6 +296,7 @@ function LabelSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters'
             return (
               <SidebarRow
                 key={l.id}
+                count={counts.get(l.id)}
                 active={active}
                 onClick={() => onFiltersChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) })}
                 onEdit={() => setEditing(l.id)}
@@ -322,8 +341,10 @@ function LabelSection({ filters, onFiltersChange }: Pick<SidebarProps, 'filters'
 
 const rowAction = 'inline-flex size-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2'
 
+/** A person or label that filters by itself. Its open tasks make way for the edit buttons, which only some rows have. */
 function SidebarRow({
   active,
+  count = NONE,
   onClick,
   onEdit,
   editLabel,
@@ -333,11 +354,12 @@ function SidebarRow({
   children,
 }: {
   active: boolean
+  count?: OpenCount
   onClick: () => void
-  onEdit: () => void
-  editLabel: string
-  onRemove: () => void
-  removeLabel: string
+  onEdit?: () => void
+  editLabel?: string
+  onRemove?: () => void
+  removeLabel?: string
   title: string
   children: ReactNode
 }) {
@@ -347,22 +369,37 @@ function SidebarRow({
         type="button"
         onClick={onClick}
         aria-pressed={active}
-        title={title}
+        title={`${title} (${countText(count)})`}
         className={cn(
-          'flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2 pr-16 text-left text-[13px] transition-colors',
+          'flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2 text-left text-[13px] transition-colors',
+          onEdit ? 'pr-16 pointer-coarse:pr-24' : 'pr-9',
           active ? 'bg-accent-soft font-medium text-accent-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
         )}
       >
         {children}
       </button>
-      <span className="absolute inset-y-0 right-1 flex items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-        <button type="button" onClick={onEdit} aria-label={editLabel} title={editLabel} className={cn(rowAction, 'hover:text-ink')}>
-          <Pencil className="size-3.5" />
-        </button>
-        <button type="button" onClick={onRemove} aria-label={removeLabel} title={removeLabel} className={cn(rowAction, 'hover:text-danger')}>
-          <X className="size-3.5" />
-        </button>
-      </span>
+      {count.open > 0 && (
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12.5px] tabular',
+            count.overdue ? 'font-semibold text-danger' : 'text-ink-3',
+            onEdit && 'transition-opacity pointer-coarse:right-[68px] pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0',
+          )}
+        >
+          {count.open}
+        </span>
+      )}
+      {onEdit && (
+        <span className="absolute inset-y-0 right-1 flex items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+          <button type="button" onClick={onEdit} aria-label={editLabel} title={editLabel} className={cn(rowAction, 'hover:text-ink')}>
+            <Pencil className="size-3.5" />
+          </button>
+          <button type="button" onClick={onRemove} aria-label={removeLabel} title={removeLabel} className={cn(rowAction, 'hover:text-danger')}>
+            <X className="size-3.5" />
+          </button>
+        </span>
+      )}
     </li>
   )
 }
