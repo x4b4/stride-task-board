@@ -60,3 +60,27 @@ test('several tasks can be changed on a phone', async ({ board }) => {
   await board.getByRole('button', { name: 'Leo Park' }).last().tap()
   await expect(board.getByText('2 tasks assigned to Leo Park')).toBeVisible()
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`phone calendar lets you plan a task on an empty future date (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme })
+    await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+    await board.evaluate(() => localStorage.clear())
+    await board.reload()
+    await board.getByRole('button', { name: 'Calendar view' }).tap()
+    await board.getByRole('button', { name: 'Next month' }).tap()
+    await expect(board.getByText('Nothing is due in July.')).toBeVisible()
+    const all = board.getByRole('button', { name: 'Show all days' })
+    await all.press('Enter')
+    await expect(all).toHaveAttribute('aria-pressed', 'true')
+    await board.getByRole('button', { name: 'New task due July 17' }).tap()
+    await board.getByLabel('Task title').fill('Plan July release')
+    await board.getByRole('button', { name: 'Create task' }).tap()
+    await expect(board.getByRole('region', { name: 'Friday, July 17' }).getByRole('button', { name: /^Plan July release/ })).toBeVisible()
+    await all.tap()
+    await expect(all).toHaveAttribute('aria-pressed', 'false')
+    await expect(board.getByRole('region', { name: 'Saturday, July 18' })).toBeHidden()
+    await expect(board.getByRole('button', { name: /^Plan July release/ })).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
