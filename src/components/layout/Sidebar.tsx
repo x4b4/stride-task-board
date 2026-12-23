@@ -12,6 +12,7 @@ import { matchesDue, toggleIn } from '../../lib/filters'
 import { isDemo } from '../../lib/mode'
 import { MOD } from '../../lib/platform'
 import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
+import { writeColumnLimits } from '../../lib/columnLimits'
 import { writeSavedFilters } from '../../lib/savedFilters'
 import type { DueFilter, Filters, Status, Task } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
@@ -566,7 +567,10 @@ function GuestFooter({ onAddList, onOpenShortcuts, onExportTasks }: { onAddList:
           onClose={() => setResetting(false)}
           onConfirm={() => {
             prefs.set(BOARD_NAME_KEY, null)
-            if (state.status === 'ready') writeSavedFilters(state.user.id, [])
+            if (state.status === 'ready') {
+              writeSavedFilters(state.user.id, [])
+              writeColumnLimits(state.user.id, {})
+            }
             void startNewGuest()
           }}
         >

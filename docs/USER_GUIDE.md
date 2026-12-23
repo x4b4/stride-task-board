@@ -46,6 +46,8 @@ New tasks appear at the top of their column.
 - **Keyboard:** see [below](#keyboard-shortcuts).
 - **One click:** the circle on a card marks it done. Click again to send it back to To Do. A message at the bottom lets you undo either.
 
+**Limit a column:** click the number beside its name and type the most tasks it should hold. The number turns red when there are more, but nothing stops you adding them. Clear the box to remove the limit. Limits are remembered in this browser only.
+
 The circle also shows progress: dashed for To Do, half full for In Progress, three quarters for In Review and a tick for Done.
 
 ## Task details

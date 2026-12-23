@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from './helpers'
+import { column, expect, test } from './helpers'
 
 test('fits the screen, and the menu and tasks open', async ({ board }) => {
   const fits = () => board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
@@ -142,3 +142,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
+
+test('a column limit can be set on a phone', async ({ board }) => {
+  const count = column(board, 'To Do').getByRole('button', { name: /Set a limit/ })
+  await count.tap()
+  await board.getByLabel('Most tasks').fill('2')
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await board.getByRole('heading', { level: 1 }).tap()
+  await expect(count).toHaveText('3 / 2')
+})

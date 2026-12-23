@@ -207,6 +207,7 @@ function Workspace({ userId }: { userId: string }) {
             />
           ) : (
             <Board
+              workspaceId={userId}
               tasks={visibleTasks}
               allTasks={allTasks}
               filtered={isFiltered}
