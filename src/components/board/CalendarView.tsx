@@ -1,11 +1,12 @@
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { format, startOfMonth } from 'date-fns'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, type CalendarDay } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
 import { getDueState, todayISO } from '../../lib/dates'
+import { forCalendar } from '../../lib/taskIcs'
 import type { Task } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { StatusIcon } from '../ui/Badges'
@@ -21,10 +22,11 @@ interface CalendarViewProps {
   onReschedule: (task: Task, due: string) => void
   onAdd: (due: string) => void
   onShowUndated: () => void
+  onExport: () => void
 }
 
 /** Tasks by due date: a month grid on wide screens, and a list of the month's busy days on phones. */
-export function CalendarView({ tasks, onOpen, onMenu, onReschedule, onAdd, onShowUndated }: CalendarViewProps) {
+export function CalendarView({ tasks, onOpen, onMenu, onReschedule, onAdd, onShowUndated, onExport }: CalendarViewProps) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
   const [showAllDays, setShowAllDays] = useState(false)
   const [dragged, setDragged] = useState<Task | null>(null)
@@ -56,8 +58,12 @@ export function CalendarView({ tasks, onOpen, onMenu, onReschedule, onAdd, onSho
         <Button size="sm" disabled={format(month, 'yyyy-MM') === today.slice(0, 7)} onClick={() => setMonth(startOfMonth(new Date()))}>
           This month
         </Button>
+        <Button size="sm" className="ml-auto" disabled={forCalendar(tasks).length === 0} onClick={onExport} title="Open the file to add these due dates to your own calendar app">
+          <Download className="size-4" />
+          Export
+        </Button>
         {undated > 0 && (
-          <button type="button" onClick={onShowUndated} className="ml-auto h-8 rounded-lg px-2 text-[13px] font-medium text-accent-ink hover:bg-accent-soft">
+          <button type="button" onClick={onShowUndated} className="h-8 rounded-lg px-2 text-[13px] font-medium text-accent-ink hover:bg-accent-soft">
             {undated} without a due date
           </button>
         )}

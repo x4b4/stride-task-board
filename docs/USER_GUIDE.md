@@ -104,6 +104,7 @@ Calendar view shows the month, with each task on its due date. Search and filter
 - **Change a date:** drag a task to another day. A message lets you undo it. Without a mouse, open the task and change its due date there.
 - **Add a task:** use the **+** on a day. The due date is filled in for you.
 - **Busy days** show the first three tasks. **More** shows the rest.
+- **Use your own calendar app:** **Export** saves unfinished tasks from every month as a calendar file (.ics). Open or import it in Apple, Google or Outlook Calendar. It's a copy, so later changes in Stride need a new export.
 - **Without a due date** at the top right lists the tasks that can't be on the calendar.
 
 On a phone it's a list of the days that have something due. Tap **Show all days** to plan something on an empty date, including a future month.

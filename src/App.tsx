@@ -19,6 +19,7 @@ import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
 import { todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
+import { tasksIcs } from './lib/taskIcs'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
@@ -50,6 +51,15 @@ function summarize(tasks: Task[]): string {
 
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
+
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 
 const taskAt = (el: Element | null | undefined) => el?.closest<HTMLElement>('[data-task]') ?? undefined
 
@@ -216,14 +226,8 @@ function Workspace({ userId }: { userId: string }) {
   )
   const onQuickAdd = useCallback((task: NewTask) => createTask.mutate(task), [createTask])
 
-  const exportTasks = tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? (tasks: Task[]) => {
-    const url = URL.createObjectURL(new Blob([tasksCsv(tasks, members, labels, allTasks)], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `stride-tasks-${todayISO()}.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } : undefined
+  const exportTasks = tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? (tasks: Task[]) =>
+    download(`stride-tasks-${todayISO()}.csv`, tasksCsv(tasks, members, labels, allTasks), 'text/csv') : undefined
 
   const sidebarProps = {
     tasks: allTasks,
@@ -298,6 +302,7 @@ function Workspace({ userId }: { userId: string }) {
               onOpen={setOpenTaskId}
               onMenu={openTouchMenu}
               onReschedule={reschedule}
+              onExport={() => download(`stride-calendar-${todayISO()}.ics`, tasksIcs(visibleTasks, allTasks), 'text/calendar')}
               onAdd={(due) => setCreating({ status: 'todo', due })}
               onShowUndated={() => (setFilters({ ...filters, due: ['none'] }), changeView('list'))}
             />
