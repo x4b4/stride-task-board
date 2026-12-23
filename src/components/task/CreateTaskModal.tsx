@@ -1,16 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { useCreateTask, useLabels, useMembers } from '../../hooks/queries'
 import { MOD } from '../../lib/platform'
-import type { Priority, Status } from '../../lib/types'
+import { withRepeat } from '../../lib/repeat'
+import type { Priority, Repeat, Status } from '../../lib/types'
 import { Button, Kbd } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
-import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, StatusPicker } from './fields'
+import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker } from './fields'
 
 let draft: {
   title: string
   description: string
   priority: Priority
   dueDate: string | null
+  repeat: Repeat | undefined
   assigneeIds: string[]
   labelIds: string[]
 } | null = null
@@ -25,6 +27,7 @@ export function CreateTaskModal({ initialStatus, initialDue, onClose }: { initia
   const [status, setStatus] = useState<Status>(initialStatus)
   const [priority, setPriority] = useState<Priority>(draft?.priority ?? 'normal')
   const [dueDate, setDueDate] = useState<string | null>(initialDue ?? draft?.dueDate ?? null)
+  const [repeat, setRepeat] = useState<Repeat | undefined>(draft?.repeat)
   const [assigneeIds, setAssigneeIds] = useState<string[]>(draft?.assigneeIds ?? [])
   const [labelIds, setLabelIds] = useState<string[]>(draft?.labelIds ?? [])
 
@@ -34,7 +37,7 @@ export function CreateTaskModal({ initialStatus, initialDue, onClose }: { initia
     onClose()
   }
   const dismiss = () => {
-    draft = title.trim() || description.trim() ? { title, description, priority, dueDate, assigneeIds, labelIds } : null
+    draft = title.trim() || description.trim() ? { title, description, priority, dueDate, repeat, assigneeIds, labelIds } : null
     onClose()
   }
 
@@ -46,7 +49,7 @@ export function CreateTaskModal({ initialStatus, initialDue, onClose }: { initia
     create.mutate(
       {
         title: title.trim(),
-        description: description.trim() || null,
+        description: repeat && status !== 'done' ? withRepeat(description, repeat) : description.trim() || null,
         status,
         priority,
         due_date: dueDate,
@@ -79,7 +82,8 @@ export function CreateTaskModal({ initialStatus, initialDue, onClose }: { initia
           />
           <textarea
             value={description}
-            maxLength={5000}
+            // Leaves room for the repeat line.
+            maxLength={4970}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Add a description…"
             aria-label="Description"
@@ -98,6 +102,11 @@ export function CreateTaskModal({ initialStatus, initialDue, onClose }: { initia
           <FieldRow label="Due date">
             <DateField value={dueDate} onChange={setDueDate} />
           </FieldRow>
+          {status !== 'done' && (
+            <FieldRow label="Repeat">
+              <RepeatPicker value={repeat} onChange={setRepeat} />
+            </FieldRow>
+          )}
           <FieldRow label="Assignees">
             <MemberPicker members={members} value={assigneeIds} onChange={setAssigneeIds} />
           </FieldRow>

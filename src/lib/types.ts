@@ -4,6 +4,10 @@ export type Status = (typeof STATUSES)[number]
 export const PRIORITIES = ['high', 'normal', 'low'] as const
 export type Priority = (typeof PRIORITIES)[number]
 
+/** How often a finished task comes back. */
+export const REPEATS = ['day', 'weekday', 'week', '2 weeks', 'month'] as const
+export type Repeat = (typeof REPEATS)[number]
+
 export interface Task {
   id: string
   user_id: string

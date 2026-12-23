@@ -1,10 +1,11 @@
-import { Check, ChevronDown, X } from 'lucide-react'
+import { Check, ChevronDown, Repeat as RepeatIcon, X } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
-import { PRIORITIES, STATUSES, type Label, type Priority, type Status, type TeamMember } from '../../lib/types'
+import { repeatLabel } from '../../lib/repeat'
+import { PRIORITIES, REPEATS, STATUSES, type Label, type Priority, type Repeat, type Status, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Popover } from '../ui/Popover'
@@ -50,6 +51,28 @@ export function StatusPicker({ value, onChange }: { value: Status; onChange: (s:
           <MenuItem key={s} selected={s === value} onClick={() => (onChange(s), close())}>
             <StatusIcon status={s} />
             {STATUS_META[s].label}
+          </MenuItem>
+        ))
+      }
+    </Popover>
+  )
+}
+
+export function RepeatPicker({ value, onChange }: { value: Repeat | undefined; onChange: (r: Repeat | undefined) => void }) {
+  return (
+    <Popover
+      trigger={({ open, toggle }) => (
+        <button type="button" onClick={toggle} aria-expanded={open} aria-label={`Repeat: ${value ? repeatLabel(value) : 'Never'}`} className={cn(pillTrigger, !value && 'text-ink-3')}>
+          <RepeatIcon className="size-3.5 text-ink-3" />
+          {value ? repeatLabel(value) : 'Never'}
+          <ChevronDown className="size-3.5 text-ink-3" />
+        </button>
+      )}
+    >
+      {(close) =>
+        [undefined, ...REPEATS].map((r) => (
+          <MenuItem key={r ?? 'never'} selected={r === value} onClick={() => (onChange(r), close())}>
+            {r ? repeatLabel(r) : 'Never'}
           </MenuItem>
         ))
       }

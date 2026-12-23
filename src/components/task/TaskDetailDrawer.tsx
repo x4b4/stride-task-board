@@ -9,12 +9,13 @@ import { parseDescription, serializeDescription, type ChecklistItem } from '../.
 import { formatDue, timeAgo } from '../../lib/dates'
 import { linkify } from '../../lib/linkify'
 import { MOD } from '../../lib/platform'
-import type { Activity, Comment, Priority, Status, Task } from '../../lib/types'
+import { withRepeat } from '../../lib/repeat'
+import type { Activity, Comment, Priority, Repeat, Status, Task } from '../../lib/types'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
-import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, StatusPicker } from './fields'
+import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker } from './fields'
 
 export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
   const { data: members = [] } = useMembers()
@@ -22,10 +23,16 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
   const update = useUpdateTask()
   const remove = useDeleteTasks()
   const create = useCreateTask()
-  const { prose, items } = parseDescription(task.description)
-  const saveDescription = (nextProse: string, nextItems: ChecklistItem[]) => {
-    const description = serializeDescription(nextProse, nextItems)
+  const { prose, items, repeat } = parseDescription(task.description)
+  const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat) => {
+    const description = serializeDescription(nextProse, nextItems, nextRepeat)
     if ((description?.length ?? 0) > 5000) return void toast.error('That’s too long', { description: 'The description and checklist share a 5,000 character limit.' })
+    update(task.id, { description })
+  }
+
+  const setRepeat = (next: Repeat | undefined) => {
+    const description = withRepeat(task.description, next)
+    if ((description?.length ?? 0) > 5000) return void toast.error('The description is too long to add a repeat')
     update(task.id, { description })
   }
 
@@ -76,7 +83,7 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
             onSave={(d) => {
               // A checklist typed as Markdown joins the items below.
               const typed = parseDescription(d)
-              saveDescription(typed.prose, [...items, ...typed.items])
+              saveDescription(typed.prose, [...items, ...typed.items], typed.repeat ?? repeat)
             }}
           />
         </div>
@@ -90,6 +97,11 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task; onClose: () =>
           <FieldRow label="Due date">
             <DateField value={task.due_date} onChange={(due_date) => update(task.id, { due_date })} />
           </FieldRow>
+          {task.status !== 'done' && (
+            <FieldRow label="Repeat">
+              <RepeatPicker value={repeat} onChange={setRepeat} />
+            </FieldRow>
+          )}
           <FieldRow label="Assignees">
             <MemberPicker members={members} value={task.assignee_ids} onChange={(assignee_ids) => update(task.id, { assignee_ids })} />
           </FieldRow>

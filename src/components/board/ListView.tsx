@@ -12,7 +12,7 @@ import { AvatarStack } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
 import { SelectionBar } from './SelectionBar'
-import { ChecklistCount, type CardLookups } from './TaskCard'
+import { ChecklistCount, RepeatMark, type CardLookups } from './TaskCard'
 
 interface ListViewProps extends CardLookups {
   tasks: Task[]
@@ -208,7 +208,7 @@ interface RowProps extends CardLookups {
 }
 
 function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels }: RowProps) {
-  const { items } = parseDescription(task.description)
+  const { items, repeat } = parseDescription(task.description)
   const done = task.status === 'done'
   // The ::after covers the row, so all of it is clickable but it's still one real control.
   const titleClass = cn(
@@ -250,6 +250,7 @@ function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels 
         {task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l).map((l) => (
           <LabelPill key={l.id} label={l} />
         ))}
+        {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 && <ChecklistCount items={items} />}
         {task.comment_count > 0 && (
           <span className="inline-flex items-center gap-1 text-[12px] text-ink-3 tabular">
