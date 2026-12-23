@@ -1,4 +1,4 @@
-import { Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun } from 'lucide-react'
+import { Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
@@ -13,7 +13,7 @@ import { CreateTaskModal } from './components/task/CreateTaskModal'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
-import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
+import { canUndo, undoLast, useCreateTask, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
@@ -21,6 +21,7 @@ import { todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
+import { MOD } from './lib/platform'
 import { waitingTasks } from './lib/waiting'
 import { prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
@@ -138,7 +139,12 @@ function Workspace({ userId }: { userId: string }) {
         setMenuOpen(false)
         return setCommandOpen(true)
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
+      if (isTyping(e.target)) return
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        return undoLast()
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return
       const actions: Record<string, () => void> = {
         c: () => setCreateStatus('todo'),
         '/': () => searchRef.current?.focus(),
@@ -163,6 +169,7 @@ function Workspace({ userId }: { userId: string }) {
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
+    ...(canUndo() ? [{ id: 'undo', label: 'Undo the last change', icon: <Undo2 className="size-4" />, hint: `${MOD} Z`, run: undoLast }] : []),
     // In the order V goes through them, so the first is the one it would pick.
     ...VIEWS.map((_, i) => VIEWS[(VIEWS.indexOf(view) + i) % VIEWS.length]).slice(1).map((v, i) => {
       const Icon = VIEW_META[v].icon

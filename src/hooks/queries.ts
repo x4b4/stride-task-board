@@ -11,6 +11,7 @@ import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask } from '../lib/taskCopy'
 import { readyAfter } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
+import { undoStack, type UndoEntry, type UndoResult } from '../lib/undo'
 import type { Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
 export const keys = {
@@ -67,6 +68,37 @@ export function useRealtimeTasks(userId: string) {
   }, [qc, userId])
 }
 
+// ---------------------------------------------------------------- undo
+
+const changes = undoStack()
+export const canUndo = () => changes.size > 0
+
+const CHANGED = 'It has changed since.'
+/** For the Undo button on a message. */
+const undoAction = (entry: UndoEntry | undefined) => ({
+  label: 'Undo',
+  onClick: () => {
+    if (entry?.run() === 'changed') toast('Couldn’t undo that', { description: CHANGED })
+  },
+})
+
+/** Take back the last change, including ones that showed no message, such as a drag. */
+export function undoLast() {
+  const last = changes.undoLast()
+  if (last?.entry.toast !== undefined) toast.dismiss(last.entry.toast)
+  if (last?.result === 'told') return
+  const title = !last ? 'Nothing to undo' : last.result === 'changed' ? 'Couldn’t undo that' : 'Undone'
+  toast(title, { id: 'undo', description: last && (last.result === 'changed' ? `${last.entry.title}. ${CHANGED}` : last.entry.title) })
+}
+
+const same = (a: unknown, b: unknown) => (Array.isArray(a) && Array.isArray(b) ? [...a].sort().join() === [...b].sort().join() : a === b)
+
+/** Whether a task still has what a change gave it. Its place in the column doesn't count if more than that changed. */
+const stillHas = (task: Task, patch: TaskPatch) => {
+  const fields = Object.keys(patch) as (keyof TaskPatch)[]
+  return fields.every((k) => (k === 'position' && fields.length > 1) || same(task[k], patch[k]))
+}
+
 // ---------------------------------------------------------------- task writes
 
 /** Repeating tasks finished on this visit, so reopening one can take its next one back. */
@@ -114,6 +146,8 @@ interface UpdateOptions {
   errorTitle?: string
   /** Updates that share an id share one error message instead of stacking them. */
   errorId?: string
+  /** This is part of a bigger change with its own undo, or is itself an undo. */
+  noUndo?: boolean
 }
 
 /**
@@ -128,16 +162,16 @@ export function useUpdateTask() {
   // call and are dropped when the component unmounts, which would lose the
   // rollback for a quick second drag or a save made while closing the drawer.
   const { mutate } = useMutation({
-    mutationFn: (v: { id: string; patch: TaskPatch; previous: Task; repeats?: Finished } & UpdateOptions) =>
+    mutationFn: (v: { id: string; patch: TaskPatch; previous: Task; repeats?: Finished; undo?: UndoEntry } & UpdateOptions) =>
       api.updateTask(v.id, v.patch, v.previous),
     onSuccess: (_d, { previous, repeats, quietNext }) => {
       if (repeats) addNext(previous, repeats, quietNext)
     },
-    onError: (e, { id, patch, previous, repeats, errorTitle, errorId }) => {
+    onError: (e, { id, patch, previous, repeats, undo, errorTitle, errorId }) => {
       if (repeats) finished.delete(id)
-      // Undo only the fields this change touched, so a newer edit survives.
-      const undo = Object.fromEntries(Object.keys(patch).map((k) => [k, previous[k as keyof Task]])) as TaskPatch
-      qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.map((t) => (t.id === id ? { ...t, ...undo } : t)))
+      undo?.forget()
+      // Put back only the fields this change touched, so a newer edit survives.
+      qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.map((t) => (t.id === id ? { ...t, ...undoOf({ task: previous, patch }) } : t)))
       toast.error(errorTitle ?? 'Couldn’t save your change', { id: errorId, description: `${errorText(e)} Change reverted.` })
     },
     onSettled: (_d, _e, v) => {
@@ -148,10 +182,20 @@ export function useUpdateTask() {
   })
 
   return useCallback(
-    (id: string, patch: TaskPatch, opts?: UpdateOptions) => {
+    function update(id: string, patch: TaskPatch, opts?: UpdateOptions): UndoEntry | undefined {
       const list = qc.getQueryData<Task[]>(keys.tasks)
       const previous = list?.find((t) => t.id === id)
       if (!list || !previous) return
+      const made = patch
+      const undo = opts?.noUndo
+        ? undefined
+        : changes.add(previous.title, () => {
+            const now = qc.getQueryData<Task[]>(keys.tasks)?.find((t) => t.id === id)
+            if (!now) return 'gone'
+            if (!stillHas(now, made)) return 'changed'
+            update(id, undoOf({ task: previous, patch: made }), { ...opts, noUndo: true })
+            return 'undone'
+          })
       let tasks = list
       let repeats: Finished | undefined
       if (patch.status === 'done' && previous.status !== 'done') {
@@ -181,7 +225,8 @@ export function useUpdateTask() {
       }
       void qc.cancelQueries({ queryKey: keys.tasks })
       qc.setQueryData<Task[]>(keys.tasks, tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)))
-      mutate({ id, patch, previous, repeats, ...opts })
+      mutate({ id, patch, previous, repeats, undo, ...opts })
+      return undo
     },
     [qc, mutate],
   )
@@ -192,11 +237,9 @@ export function useReschedule() {
   const update = useUpdateTask()
   return useCallback(
     (task: Task, due: string | null) => {
-      update(task.id, { due_date: due }, { errorTitle: 'Couldn’t change the due date' })
-      toast.success(due ? `Due ${formatDue(due)}` : 'Due date removed', {
-        description: task.title,
-        action: { label: 'Undo', onClick: () => update(task.id, { due_date: task.due_date }) },
-      })
+      const undo = update(task.id, { due_date: due }, { errorTitle: 'Couldn’t change the due date' })
+      const id = toast.success(due ? `Due ${formatDue(due)}` : 'Due date removed', { description: task.title, action: undoAction(undo) })
+      if (undo) undo.toast = id
     },
     [update],
   )
@@ -213,11 +256,17 @@ export function useBulkUpdate() {
         toast('Nothing to change', { description: `Already ${done}.` })
         return
       }
-      const opts = { errorTitle: 'Some tasks couldn’t be saved', errorId: `bulk-${Date.now()}`, quietNext: true }
+      const opts = { errorTitle: 'Some tasks couldn’t be saved', errorId: `bulk-${Date.now()}`, quietNext: true, noUndo: true }
       edits.forEach((e) => update(e.task.id, e.patch, opts))
-      toast.success(`${countTasks(edits.length)} ${done}`, {
-        action: { label: 'Undo', onClick: () => edits.forEach((e) => update(e.task.id, undoOf(e), opts)) },
+      const message = `${countTasks(edits.length)} ${done}`
+      const undo = changes.add(message, () => {
+        const now = new Map(qc.getQueryData<Task[]>(keys.tasks)?.map((t) => [t.id, t]))
+        const left = edits.filter((e) => now.has(e.task.id))
+        const back = left.filter((e) => stillHas(now.get(e.task.id)!, e.patch))
+        back.forEach((e) => update(e.task.id, undoOf(e), opts))
+        return back.length ? 'undone' : left.length ? 'changed' : 'gone'
       })
+      undo.toast = toast.success(message, { action: undoAction(undo) })
     },
     [qc, update],
   )
@@ -233,15 +282,16 @@ export function useSetStatus() {
       const repeat = status === 'done' ? parseDescription(task.description).repeat : undefined
       const tasks = qc.getQueryData<Task[]>(keys.tasks) ?? []
       const ready = status === 'done' ? readyAfter(task, tasks) : []
-      update(task.id, { status, position: topOf(tasks, status) }, { quietNext: true })
-      toast.success(status === 'done' ? 'Task completed' : task.status === 'done' ? `Moved back to ${STATUS_META[status].label}` : `Moved to ${STATUS_META[status].label}`, {
+      const undo = update(task.id, { status, position: topOf(tasks, status) }, { quietNext: true })
+      const id = toast.success(status === 'done' ? 'Task completed' : task.status === 'done' ? `Moved back to ${STATUS_META[status].label}` : `Moved to ${STATUS_META[status].label}`, {
         description: [
           task.title,
           repeat && `Next one due ${formatDue(nextDue(task.due_date, repeat))}`,
           ready.length > 0 && `Ready to start: ${ready.length === 1 ? ready[0].title : countTasks(ready.length)}`,
         ].filter(Boolean).join(' · '),
-        action: { label: 'Undo', onClick: () => update(task.id, { status: task.status, position: task.position }) },
+        action: undoAction(undo),
       })
+      if (undo) undo.toast = id
     },
     [qc, update],
   )
@@ -272,16 +322,27 @@ export function useDuplicateTask() {
 
 export function useCreateTask() {
   const qc = useQueryClient()
+  const remove = useDeleteTasks()
   return useMutation({
     // New tasks go to the top of their column.
     mutationFn: (input: NewTask) =>
       api.createTask({ ...input, position: topOf(qc.getQueryData<Task[]>(keys.tasks) ?? [], input.status) }),
     onSuccess: (task) => {
       qc.setQueryData<Task[]>(keys.tasks, (cur) => [...(cur ?? []), task])
+      changes.add(task.title, () => undoCreate([task], qc.getQueryData<Task[]>(keys.tasks), remove))
       void qc.invalidateQueries({ queryKey: keys.tasks })
     },
     onError: (e) => toast.error('Couldn’t create the task', { description: errorText(e) }),
   })
+}
+
+/** Removes tasks that were just added, unless they've been worked on. */
+function undoCreate(created: Task[], now: Task[] = [], remove: (tasks: Task[], noUndo: boolean) => void): UndoResult {
+  const left = created.filter((t) => now.some((n) => n.id === t.id))
+  if (left.length === 0) return 'gone'
+  if (!left.every((t) => untouched(t, now.find((n) => n.id === t.id)))) return 'changed'
+  remove(left, true)
+  return 'told'
 }
 
 /**
@@ -307,7 +368,8 @@ export function useCreateTasks() {
         // A live update may have brought some of them in already.
         qc.setQueryData<Task[]>(keys.tasks, (cur = []) => [...cur, ...created.filter((t) => !cur.some((c) => c.id === t.id))])
         void qc.invalidateQueries({ queryKey: keys.tasks })
-        toast.success(`${countTasks(created.length)} added`, { action: { label: 'Undo', onClick: () => remove(created) } })
+        const undo = changes.add(countTasks(created.length), () => undoCreate(created, qc.getQueryData<Task[]>(keys.tasks), remove))
+        undo.toast = toast.success(`${countTasks(created.length)} added`, { action: undoAction(undo) })
       }
       setSaving(false)
       return unsaved
@@ -326,7 +388,7 @@ const UNDO_MS = 6000
 export function useDeleteTasks() {
   const qc = useQueryClient()
   return useCallback(
-    (tasks: Task[]) => {
+    (tasks: Task[], noUndo = false) => {
       if (tasks.length === 0) return
       const ids = new Set(tasks.map((t) => t.id))
       const restore = (list: Task[]) => {
@@ -338,6 +400,7 @@ export function useDeleteTasks() {
       const commit = () => {
         if (committed) return // every task here shares this, and leaving the page calls each one's
         committed = true
+        undo?.forget()
         clearTimeout(timer)
         toast.dismiss(toastId) // hovering pauses the toast; don't offer an undo that's too late
         for (const task of tasks) {
@@ -350,6 +413,19 @@ export function useDeleteTasks() {
           )
         }
       }
+      const bringBack = () => {
+        if (committed) return
+        committed = true
+        undo?.forget()
+        clearTimeout(timer)
+        restore(tasks)
+      }
+      const undo = noUndo
+        ? undefined
+        : changes.add(tasks.length === 1 ? tasks[0].title : countTasks(tasks.length), () => {
+            bringBack()
+            return 'undone'
+          })
       const timer = setTimeout(commit, UNDO_MS)
       ids.forEach((id) => pendingDeletes.set(id, commit))
       void qc.cancelQueries({ queryKey: keys.tasks })
@@ -357,14 +433,9 @@ export function useDeleteTasks() {
       const toastId = toast(tasks.length === 1 ? 'Task deleted' : `${countTasks(tasks.length)} deleted`, {
         description: tasks.length === 1 ? tasks[0].title : undefined,
         duration: UNDO_MS - 500,
-        action: {
-          label: 'Undo',
-          onClick: () => {
-            clearTimeout(timer)
-            restore(tasks)
-          },
-        },
+        action: { label: 'Undo', onClick: bringBack },
       })
+      if (undo) undo.toast = toastId
     },
     [qc],
   )
