@@ -4,6 +4,7 @@
 
 ### Added
 
+- Start from a ready-made list: a job search, event, trip or software release.
 - Repeating tasks: every day, weekday, week, 2 weeks or month. Finishing one adds the next.
 - Jump to finds tasks by description or checklist text, with the strongest title matches first.
 

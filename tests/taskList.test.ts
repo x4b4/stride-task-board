@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseDescription } from '../src/lib/checklist'
+import { LIST_TEMPLATES } from '../src/lib/listTemplates'
 import { GAP } from '../src/lib/position'
 import { isList, listedTasks, MAX_LIST, parseTaskList } from '../src/lib/taskList'
 import type { Task } from '../src/lib/types'
@@ -58,6 +59,21 @@ describe('reading a list of tasks', () => {
   })
   it('counts past the limit, so the window can say how many there are', () => {
     expect(read('Task\n'.repeat(MAX_LIST + 5)).tasks).toHaveLength(MAX_LIST + 5)
+  })
+})
+
+describe('ready-made lists', () => {
+  it.each(LIST_TEMPLATES)('$name: every line is a dated task or a checklist item', ({ text }) => {
+    const { tasks, headings } = read(text)
+    expect(headings).toEqual([])
+    expect(tasks.length).toBeGreaterThan(4)
+    expect(tasks.some((t) => t.checklist.length > 1)).toBe(true)
+    for (const t of tasks) {
+      expect(t.matches.map((m) => m.kind)).toContain('due')
+      expect(t.title).not.toMatch(/[!#@]/)
+    }
+    const dates = tasks.map((t) => t.matches.find((m) => m.kind === 'due')!.date)
+    expect(dates).toEqual([...dates].sort())
   })
 })
 

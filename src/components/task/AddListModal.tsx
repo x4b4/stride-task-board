@@ -1,8 +1,9 @@
 import { ListChecks } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useCreateTasks, useLabels, useMembers } from '../../hooks/queries'
 import { countTasks } from '../../lib/bulk'
 import { STATUS_META } from '../../lib/constants'
+import { LIST_TEMPLATES } from '../../lib/listTemplates'
 import { MOD } from '../../lib/platform'
 import { MAX_LIST, parseTaskList } from '../../lib/taskList'
 import type { Status } from '../../lib/types'
@@ -29,6 +30,7 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
   /** Recognized words to leave in a title, by line. */
   const [keep, setKeep] = useState<Record<string, string[]>>({})
   const [failed, setFailed] = useState(false)
+  const box = useRef<HTMLTextAreaElement>(null)
 
   const { tasks, headings } = useMemo(() => parseTaskList(text, { members, labels, keep }), [text, members, labels, keep])
   const tooMany = tasks.length > MAX_LIST
@@ -67,6 +69,7 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
             One task per line. Indented lines become a checklist. You can end a line with a date, or use #label, @name or !high.
           </p>
           <textarea
+            ref={box}
             autoFocus
             rows={6}
             value={text}
@@ -77,6 +80,18 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
             aria-describedby="add-list-hint"
             className="scrollbar-thin mt-3 block max-h-[30vh] min-h-24 w-full resize-y rounded-xl bg-surface-2 px-3 py-2.5 text-[14px] leading-relaxed outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
           />
+          {!text.trim() && (
+            <div role="group" aria-labelledby="list-templates" className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span id="list-templates" className="mr-1 text-[13px] text-ink-2">
+                Or start with
+              </span>
+              {LIST_TEMPLATES.map((t) => (
+                <Button key={t.name} size="sm" onClick={() => (setText(t.text), box.current?.focus())}>
+                  {t.name}
+                </Button>
+              ))}
+            </div>
+          )}
           {failed && (
             <p role="alert" className="mt-2 text-[13px] font-medium text-danger">
               These couldn’t be saved. The rest are on your board. Check your connection and try again.
