@@ -171,6 +171,7 @@ function Workspace({ userId }: { userId: string }) {
       <main className="flex min-w-0 flex-1 flex-col">
         <Toolbar
           ref={searchRef}
+          workspaceId={userId}
           filters={filters}
           onFiltersChange={setFilters}
           members={members}
