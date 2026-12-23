@@ -16,6 +16,8 @@
 
 ### Changed
 
+- Updated the Stride logo to a clean checklist and blue check, including the app and installed icons.
+
 - Closing a new task or an unposted comment by accident keeps what you typed until you reload.
 - Keyboard shortcuts and Start over moved into a Board options menu.
 
