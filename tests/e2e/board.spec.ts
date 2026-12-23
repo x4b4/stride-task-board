@@ -62,6 +62,67 @@ test('arrow keys move one column or one place at a time', async ({ board }) => {
   await expect(column(board, 'In Progress').getByText('Design onboarding empty states')).toBeVisible()
 })
 
+test('Ctrl+Z takes back a move, an edit, a new task and a delete, newest first', async ({ board }) => {
+  const task = 'Design onboarding empty states'
+  await card(board, task).focus()
+  for (const key of ['Space', 'ArrowRight', 'Space']) {
+    await board.keyboard.press(key)
+    await board.waitForTimeout(300)
+  }
+  await expect(column(board, 'In Progress').getByText(task)).toBeVisible()
+
+  await card(board, 'Weekly digest email').click()
+  await board.getByRole('dialog').getByLabel('Task title').fill('Monthly digest email')
+  await board.keyboard.press('Enter')
+  await board.keyboard.press('Escape')
+  await expect(card(board, 'Monthly digest email')).toBeVisible()
+
+  await column(board, 'Done').getByText('Quick add').click()
+  await board.keyboard.type('Added by mistake')
+  await board.keyboard.press('Enter')
+  await expect(card(board, 'Added by mistake')).toBeVisible()
+  await board.keyboard.press('Escape')
+
+  await card(board, 'Fix drag flicker in Safari').focus()
+  await board.keyboard.press('m')
+  await board.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(card(board, 'Fix drag flicker in Safari')).toHaveCount(0)
+
+  await board.keyboard.press('Control+z')
+  await expect(card(board, 'Fix drag flicker in Safari')).toBeVisible()
+  await board.keyboard.press('Control+z')
+  await expect(card(board, 'Added by mistake')).toHaveCount(0)
+  await board.keyboard.press('Control+z')
+  await expect(card(board, 'Weekly digest email')).toBeVisible()
+  await board.keyboard.press('Control+z')
+  await expect(column(board, 'To Do').getByRole('group').first()).toContainText(task)
+  await board.keyboard.press('Control+z')
+  await expect(board.getByText('Nothing to undo')).toBeVisible()
+  await board.reload()
+  await expect(column(board, 'To Do').getByRole('group').first()).toContainText(task)
+  await expect(card(board, 'Added by mistake')).toHaveCount(0)
+})
+
+test('a message and Ctrl+Z share one undo; an undo never overwrites a newer change', async ({ board }) => {
+  await board.getByLabel('Mark “Weekly digest email” as done').click()
+  await expect(column(board, 'Done').getByText('Weekly digest email')).toBeVisible()
+  await board.keyboard.press('Control+z')
+  await expect(column(board, 'In Review').getByText('Weekly digest email')).toBeVisible()
+  await expect(board.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+
+  await board.getByLabel('Mark “Weekly digest email” as done').click()
+  await expect(column(board, 'Done').getByText('Weekly digest email')).toBeVisible()
+  // The same board, changed in another tab.
+  const other = await board.context().newPage()
+  await other.goto('/')
+  await other.getByLabel('Reopen “Weekly digest email”').click()
+  await expect(column(board, 'To Do').getByText('Weekly digest email')).toBeVisible()
+  await board.bringToFront()
+  await board.keyboard.press('Control+z')
+  await expect(board.getByText('Couldn’t undo that')).toBeVisible()
+  await expect(column(board, 'To Do').getByText('Weekly digest email')).toBeVisible()
+})
+
 test('complete, then undo', async ({ board }) => {
   await board.getByLabel('Mark “Weekly digest email” as done').click()
   await expect(column(board, 'Done').getByText('Weekly digest email')).toBeVisible()

@@ -120,6 +120,7 @@ Press `?` in Stride to see these.
 | --- | --- |
 | `⌘K` / `Ctrl+K` | Open the command menu |
 | `C` | New task |
+| `⌘Z` / `Ctrl+Z` | Undo the last change to a task. Press again to go further back. A reload clears the history |
 | `/` | Search |
 | `V` | Next view: board, list, calendar |
 | `S` | Show or hide the sidebar |

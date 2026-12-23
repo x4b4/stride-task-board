@@ -4,6 +4,7 @@
 
 ### Added
 
+- Press `Ctrl Z` to undo the last change, even a drag. Press it again to go further back.
 - Filter for work that's ready or waiting on another task.
 - Hide the sidebar with its button or `S`, for more room.
 - Tap the three dots to change a task on a phone.
