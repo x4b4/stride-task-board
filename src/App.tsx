@@ -21,6 +21,7 @@ import { todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
+import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
 import { waitingTasks } from './lib/waiting'
 import { prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
@@ -51,6 +52,24 @@ const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
 
 const taskAt = (el: Element | null | undefined) => el?.closest<HTMLElement>('[data-task]') ?? undefined
+
+/** Focuses the task beside what's focused, or the first on screen. False when focus is outside the board. */
+function focusNextTask(key: ArrowKey) {
+  const active = document.activeElement
+  const from = active === document.body ? null : active
+  if (from && !from.closest('main')) return false
+  const current = taskAt(from) ?? from
+  const others = [...document.querySelectorAll<HTMLElement>('[data-task]')].filter((el) => el !== current && el.getClientRects().length > 0)
+  const boxes = others.map((el) => el.getBoundingClientRect())
+  let next = current ? nextTask([...boxes, current.getBoundingClientRect()], others.length, key) : -1
+  if (next < 0 && !taskAt(from)) {
+    const top = document.querySelector('[data-tasks]')?.getBoundingClientRect().top ?? 0
+    next = Math.max(0, boxes.findIndex((b) => b.top >= top))
+  }
+  const el = others[next]
+  ;(el?.querySelector<HTMLElement>('[data-open]') ?? el)?.focus()
+  return true
+}
 
 function Workspace({ userId }: { userId: string }) {
   const tasksQuery = useTasks()
@@ -145,6 +164,11 @@ function Workspace({ userId }: { userId: string }) {
         return undoLast()
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (isArrowKey(e.key)) {
+        // A card that's picked up has already used the key to move.
+        if (!e.shiftKey && !e.defaultPrevented && focusNextTask(e.key)) e.preventDefault()
+        return
+      }
       const actions: Record<string, () => void> = {
         c: () => setCreateStatus('todo'),
         '/': () => searchRef.current?.focus(),
@@ -250,6 +274,7 @@ function Workspace({ userId }: { userId: string }) {
           </div>
         )}
         <div
+          data-tasks
           className="min-h-0 flex-1"
           onContextMenu={(e) => {
             // On a touch screen a long press picks the card up instead.

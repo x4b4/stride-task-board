@@ -977,6 +977,38 @@ test('right-click changes a task without opening it', async ({ board }) => {
   await expect(board.getByRole('dialog')).toHaveCount(0)
 })
 
+test('arrow keys go from task to task in every view', async ({ board }) => {
+  const press = async (...keys: string[]) => {
+    for (const key of keys) await board.keyboard.press(key)
+  }
+  await press('ArrowDown')
+  await expect(card(board, 'Design onboarding empty states')).toBeFocused()
+  await press('ArrowDown', 'ArrowRight')
+  await expect(card(board, 'Keyboard shortcuts for the whole board')).toBeFocused()
+  await press('ArrowUp', 'ArrowLeft', 'ArrowLeft', 'ArrowUp')
+  await expect(card(board, 'Design onboarding empty states')).toBeFocused()
+
+  // A picked-up card moves instead, and typing is left alone.
+  await press('Space', 'ArrowDown', 'Escape')
+  await expect(card(board, 'Design onboarding empty states')).toBeFocused()
+  await press('/', 'ArrowDown')
+  await expect(board.locator('input[aria-label="Search tasks"]:focus')).toHaveCount(1)
+
+  // The last row of one group leads to the first of the next.
+  await board.getByRole('button', { name: 'List view' }).click()
+  await board.getByRole('button', { name: 'Let people reorder labels', exact: true }).focus()
+  await press('ArrowDown')
+  await expect(board.getByRole('button', { name: 'Fix drag flicker in Safari', exact: true })).toBeFocused()
+  await press('Enter')
+  await expect(board.getByRole('dialog')).toContainText('Fix drag flicker in Safari')
+  await press('ArrowDown', 'Escape')
+  await expect(board.getByRole('button', { name: 'Fix drag flicker in Safari', exact: true })).toBeFocused()
+
+  await board.getByRole('button', { name: 'Calendar view' }).click()
+  await press('ArrowDown')
+  await expect(board.locator('[data-task]:focus')).toHaveCount(1)
+})
+
 test('M opens the task menu from the keyboard and focus comes back', async ({ board }) => {
   const title = 'Design onboarding empty states'
   await card(board, title).focus()

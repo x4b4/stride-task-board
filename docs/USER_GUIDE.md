@@ -126,6 +126,7 @@ Press `?` in Stride to see these.
 | `S` | Show or hide the sidebar |
 | `?` | Show shortcuts |
 | `Esc` | Close what's open |
+| Arrow keys | Go to another task, in any view |
 | `Enter` on a card | Open it |
 | `M` on a task | [Change it](#changing-a-task-without-opening-it) without opening it |
 | `Space` on a card | Pick it up, then drop it |
