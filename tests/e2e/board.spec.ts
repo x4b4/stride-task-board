@@ -761,7 +761,7 @@ test('duplicate opens a fresh task, not a second completed checklist or repeat',
   await expect(drawer.getByRole('button', { name: 'To Do', exact: true })).toBeVisible()
   await expect(drawer.getByText('0 of 3')).toBeVisible()
   await expect(drawer.getByLabel('Due date', { exact: true })).toHaveValue('')
-  await expect(drawer.getByRole('button', { name: 'Mia Lopez', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(drawer.getByRole('button', { name: /Mia Lopez$/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(drawer.getByRole('button', { name: 'Design', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(drawer.getByRole('button', { name: 'Repeat: Never' })).toBeVisible()
   await expect(board.getByText('New To Do copy')).toBeVisible()
