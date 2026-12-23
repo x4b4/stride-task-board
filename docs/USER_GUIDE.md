@@ -52,7 +52,7 @@ The circle also shows progress: dashed for To Do, half full for In Progress, thr
 
 ## Task details
 
-Click a card to open it. Changes save as you go; there's no save button.
+Click a card to open it. Changes save as you go; there's no save button. The browser's Back button closes it. Each task has its own address, so you can bookmark one in this browser.
 
 - **Title and description:** click the text to edit. `Esc` cancels.
 - **Checklist:** type an item and press `Enter`. The card shows how many are done. Pasting lines like `- [ ] Call Sam` into the description turns them into items.

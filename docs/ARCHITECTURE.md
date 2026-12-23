@@ -18,12 +18,13 @@ src/
   hooks/
     queries.ts         Every read and write the UI makes
     useGuestSession    Starts the guest session and exposes its state
+    useOpenTask        Which task is open, kept in the address
     useTheme           Light and dark
   lib/
     api.ts             The Backend interface, and which implementation to load
     demoApi.ts         localStorage implementation and the sample board
     supabaseApi.ts     Supabase implementation
-    activityFeed, bulk, calendar, checklist, columnLimits, commandSearch, dates, filters, group, linkify, position, quickAdd, repeat, sort, taskList    Pure helpers, covered by tests
+    activityFeed, bulk, calendar, checklist, columnLimits, commandSearch, dates, filters, group, linkify, position, quickAdd, repeat, sort, taskLink, taskList    Pure helpers, covered by tests
   components/
     board/             Board (drag and drop), Column, TaskCard, ListView, SelectionBar, CalendarView
     task/              Create form, list of tasks, details panel, checklist, field pickers
