@@ -598,6 +598,26 @@ test('export uses the current filter and downloads a readable CSV by keyboard', 
   expect(csv).not.toContain('Design onboarding empty states')
 })
 
+test('calendar export saves matching unfinished due dates for other calendar apps', async ({ board }) => {
+  await board.getByRole('button', { name: 'Calendar view' }).click()
+  const button = board.getByRole('button', { name: 'Export', exact: true })
+  const save = async () => {
+    const [download] = await Promise.all([board.waitForEvent('download'), button.press('Enter')])
+    expect(download.suggestedFilename()).toMatch(/^stride-calendar-\d{4}-\d{2}-\d{2}\.ics$/)
+    return readFile(await download.path(), 'utf8')
+  }
+  const ics = await save()
+  expect(ics).toMatch(/^BEGIN:VCALENDAR\r\n/)
+  expect(ics).toContain('SUMMARY:Weekly digest email\r\n')
+  expect(ics).toContain('SUMMARY:Fix drag flicker in Safari\r\n')
+  expect(ics).not.toContain('SUMMARY:Keep every guest') // Done already.
+  await board.getByLabel('Search tasks').filter({ visible: true }).fill('Weekly digest email')
+  await expect(board.getByText(/^1 match/)).toBeVisible()
+  expect((await save()).match(/BEGIN:VEVENT/g)).toHaveLength(1)
+  await board.getByLabel('Search tasks').filter({ visible: true }).fill('nothing like this')
+  await expect(button).toBeDisabled()
+})
+
 test('export only visible selected tasks, with each task once and readable dependencies', async ({ board }) => {
   await board.getByRole('button', { name: 'List view' }).click()
   await board.getByLabel('Group by').selectOption('person')

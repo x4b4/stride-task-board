@@ -4,6 +4,8 @@
 
 ### Added
 
+- Put your due dates in Apple, Google or Outlook Calendar with **Export** in Calendar view.
+
 - Export just the tasks you select in List view to a CSV spreadsheet.
 
 - Add tasks from a spreadsheet: paste the cells or open a CSV file in **Add a list of tasks**. Reads exports from Stride and other task apps.
