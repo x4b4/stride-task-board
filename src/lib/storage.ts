@@ -19,5 +19,6 @@ export const prefs = {
 
 export const VIEW_KEY = 'stride-view'
 export const SORT_KEY = 'stride-sort'
+export const GROUP_KEY = 'stride-group'
 export const BOARD_NAME_KEY = 'stride-board-name'
 export const DEFAULT_BOARD_NAME = 'Product Board'
