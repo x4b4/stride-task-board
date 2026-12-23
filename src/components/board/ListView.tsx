@@ -8,6 +8,7 @@ import { GROUPINGS, groupTasks, type Grouping } from '../../lib/group'
 import { SORTS, type Sort } from '../../lib/sort'
 import { GROUP_KEY, prefs, SORT_KEY } from '../../lib/storage'
 import { type Filters, type Label, type Task, type TeamMember } from '../../lib/types'
+import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
@@ -18,11 +19,12 @@ interface ListViewProps extends CardLookups {
   tasks: Task[]
   filters: Filters
   onOpen: (id: string) => void
+  onMenu: OpenTaskMenu
   onToggleDone: (task: Task) => void
 }
 
 /** The same tasks as compact rows, in groups, for scanning a long board. */
-export function ListView({ tasks, filters, onOpen, onToggleDone, members, labels, waiting }: ListViewProps) {
+export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, members, labels, waiting }: ListViewProps) {
   const [sort, setSort] = useState<Sort>(() => {
     const saved = prefs.get(SORT_KEY)
     return saved && saved in SORTS ? (saved as Sort) : 'board'
@@ -160,7 +162,7 @@ export function ListView({ tasks, filters, onOpen, onToggleDone, members, labels
             </h2>
             <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
               {open && g.tasks.map((task) => (
-                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} waiting={waiting} />
+                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} waiting={waiting} />
               ))}
             </ul>
           </section>
@@ -201,13 +203,14 @@ interface RowProps extends CardLookups {
   row: string
   task: Task
   onOpen: (id: string) => void
+  onMenu: OpenTaskMenu
   onToggleDone: (t: Task) => void
   /** null when not selecting. */
   ticked: boolean | null
   onTick: (row: string, id: string, range: boolean) => void
 }
 
-function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels, waiting }: RowProps) {
+function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, members, labels, waiting }: RowProps) {
   const { items, repeat } = parseDescription(task.description)
   const done = task.status === 'done'
   const waitsOn = waiting.get(task.id)
@@ -264,6 +267,7 @@ function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels,
         {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
         <AvatarStack members={task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)} />
       </span>
+      {ticked === null && <TouchTaskMenuButton task={task} onMenu={onMenu} />}
     </li>
   )
 }

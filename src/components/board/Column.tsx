@@ -8,6 +8,7 @@ import { parseQuickAdd, quickAddFields } from '../../lib/quickAdd'
 import { isList } from '../../lib/taskList'
 import type { NewTask, Status, Task } from '../../lib/types'
 import { QuickAddMatches } from '../task/QuickAddMatches'
+import type { OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { StatusIcon } from '../ui/Badges'
 import { IconButton } from '../ui/Button'
 import { ColumnCount } from './ColumnCount'
@@ -23,13 +24,14 @@ interface ColumnProps extends CardLookups {
   /** Left out for columns that can't have a limit. */
   onLimitChange?: (limit?: number) => void
   onOpen: (id: string) => void
+  onMenu: OpenTaskMenu
   onQuickAdd: (task: NewTask) => void
   onOpenCreate: (status: Status) => void
   onPasteList: (status: Status, text: string) => void
   onToggleDone: (task: Task) => void
 }
 
-export function Column({ status, tasks, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: ColumnProps) {
+export function Column({ status, tasks, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: 'column' } })
   const meta = STATUS_META[status]
   const [adding, setAdding] = useState(false)
@@ -67,7 +69,7 @@ export function Column({ status, tasks, totalInColumn, filtered, isDragging, lim
 
           <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
             {tasks.map((task) => (
-              <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onToggleDone={onToggleDone} members={members} labels={labels} waiting={waiting} />
+              <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} members={members} labels={labels} waiting={waiting} />
             ))}
           </SortableContext>
 
