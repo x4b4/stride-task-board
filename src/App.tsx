@@ -14,6 +14,8 @@ import { Button } from './components/ui/Button'
 import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
+import { todayISO } from './lib/dates'
+import { tasksCsv } from './lib/taskCsv'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import { prefs, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
@@ -44,8 +46,10 @@ const isTyping = (el: EventTarget | null) =>
 
 function Workspace({ userId }: { userId: string }) {
   const tasksQuery = useTasks()
-  const { data: members = [] } = useMembers()
-  const { data: labels = [] } = useLabels()
+  const membersQuery = useMembers()
+  const labelsQuery = useLabels()
+  const { data: members = [] } = membersQuery
+  const { data: labels = [] } = labelsQuery
   useRealtimeTasks(userId)
 
   const updateTask = useUpdateTask()
@@ -134,6 +138,14 @@ function Workspace({ userId }: { userId: string }) {
     onFiltersChange: setFilters,
     onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
+    onExportTasks: tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? () => {
+      const url = URL.createObjectURL(new Blob([tasksCsv(visibleTasks, members, labels)], { type: 'text/csv;charset=utf-8' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `stride-tasks-${todayISO()}.csv`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } : undefined,
   }
 
   return (

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from './helpers'
 
 test('fits the screen, and the menu and tasks open', async ({ board }) => {
@@ -86,5 +87,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(board.getByRole('region', { name: 'Saturday, July 18' })).toBeHidden()
     await expect(board.getByRole('button', { name: /^Plan July release/ })).toBeVisible()
     expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('phone exports tasks from board options (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme })
+    await board.getByLabel('Open menu').tap()
+    await board.getByLabel('Board options').filter({ visible: true }).tap()
+    const button = board.getByRole('button', { name: 'Export tasks (CSV)' })
+    await expect(button).toBeVisible()
+    const box = (await button.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(await board.evaluate(() => innerWidth))
+    const [download] = await Promise.all([board.waitForEvent('download'), button.tap()])
+    const csv = await readFile(await download.path(), 'utf8')
+    expect(csv).toContain('Weekly digest email')
+    expect(csv).toContain('Design onboarding empty states')
   })
 }
