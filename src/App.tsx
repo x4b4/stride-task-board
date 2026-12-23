@@ -1,4 +1,4 @@
-import { Keyboard, ListPlus, ListX, Moon, Plus, Sun } from 'lucide-react'
+import { Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
@@ -22,7 +22,7 @@ import { tasksCsv } from './lib/taskCsv'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
 import { waitingTasks } from './lib/waiting'
-import { prefs, VIEW_KEY } from './lib/storage'
+import { prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
 import { VIEW_META, VIEWS, type View } from './lib/views'
 
@@ -65,6 +65,7 @@ function Workspace({ userId }: { userId: string }) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [menuOpen, setMenuOpen] = useState(false)
   const [view, setView] = useState<View>(savedView)
+  const [sidebarHidden, setSidebarHidden] = useState(() => prefs.get(SIDEBAR_KEY) === 'hidden')
   const [commandOpen, setCommandOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const { theme, toggle: toggleTheme } = useTheme()
@@ -116,6 +117,16 @@ function Workspace({ userId }: { userId: string }) {
     prefs.set(VIEW_KEY, next)
   }, [])
 
+  const toggleSidebar = useCallback(() => {
+    // On a narrow screen the sidebar slides over the board instead.
+    if (!window.matchMedia('(min-width: 64rem)').matches) return setMenuOpen((open) => !open)
+    const fromInside = document.activeElement?.closest('aside, [data-sidebar-toggle]')
+    setSidebarHidden(!sidebarHidden)
+    prefs.set(SIDEBAR_KEY, sidebarHidden ? null : 'hidden')
+    // The button that was pressed is gone, so focus the one that undoes it.
+    if (fromInside) window.setTimeout(() => document.querySelector<HTMLElement>('[data-sidebar-toggle]')?.focus(), 0)
+  }, [sidebarHidden])
+
   // Global shortcuts. Listed for people in ShortcutsDialog; keep the two in step.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -131,6 +142,7 @@ function Workspace({ userId }: { userId: string }) {
         c: () => setCreateStatus('todo'),
         '/': () => searchRef.current?.focus(),
         v: () => changeView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]),
+        s: toggleSidebar,
         '?': () => setShortcutsOpen(true),
         m: () => {
           const el = taskAt(document.activeElement)
@@ -145,7 +157,7 @@ function Workspace({ userId }: { userId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view, changeView, setCreateStatus, openMenuOn])
+  }, [view, changeView, setCreateStatus, openMenuOn, toggleSidebar])
 
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
@@ -155,6 +167,7 @@ function Workspace({ userId }: { userId: string }) {
       const Icon = VIEW_META[v].icon
       return { id: `view-${v}`, label: `Switch to ${VIEW_META[v].label.toLowerCase()}`, icon: <Icon className="size-4" />, hint: i === 0 ? 'V' : undefined, run: () => changeView(v) }
     }),
+    { id: 'sidebar', label: 'Show or hide the sidebar', icon: <PanelLeft className="size-4" />, hint: 'S', run: toggleSidebar },
     {
       id: 'theme',
       label: theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
@@ -191,9 +204,11 @@ function Workspace({ userId }: { userId: string }) {
   return (
     <div className="flex h-full">
       {/* Sidebar: static on desktop, slide-over on mobile */}
-      <aside className="hidden w-[272px] shrink-0 border-r border-line lg:block">
-        <Sidebar {...sidebarProps} />
-      </aside>
+      {!sidebarHidden && (
+        <aside className="hidden w-[272px] shrink-0 border-r border-line lg:block">
+          <Sidebar {...sidebarProps} onHide={toggleSidebar} />
+        </aside>
+      )}
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="animate-fade-in absolute inset-0 bg-[#0a1230]/45" onClick={() => setMenuOpen(false)} />
@@ -216,6 +231,7 @@ function Workspace({ userId }: { userId: string }) {
           summary={tasksQuery.isSuccess ? summarize(allTasks) : 'Loading…'}
           onCreate={() => setCreateStatus('todo')}
           onOpenMenu={() => setMenuOpen(true)}
+          onShowSidebar={sidebarHidden ? toggleSidebar : undefined}
         />
         {isFiltered && visibleTasks.length === 0 && allTasks.length > 0 && (
           <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-xl bg-accent-soft py-2 pr-2 pl-4 text-[13.5px] text-accent-ink sm:mx-6" role="status">

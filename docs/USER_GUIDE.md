@@ -122,6 +122,7 @@ Press `?` in Stride to see these.
 | `C` | New task |
 | `/` | Search |
 | `V` | Next view: board, list, calendar |
+| `S` | Show or hide the sidebar |
 | `?` | Show shortcuts |
 | `Esc` | Close what's open |
 | `Enter` on a card | Open it |

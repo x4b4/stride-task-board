@@ -1,4 +1,4 @@
-import { ListFilter, Menu, Plus, Search, X } from 'lucide-react'
+import { ListFilter, Menu, PanelLeftOpen, Plus, Search, X } from 'lucide-react'
 import { forwardRef, useState, type ReactNode } from 'react'
 import { DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
@@ -24,10 +24,12 @@ interface ToolbarProps {
   summary: string
   onCreate: () => void
   onOpenMenu: () => void
+  /** Only when the sidebar is hidden. */
+  onShowSidebar?: () => void
 }
 
 export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolbar(
-  { workspaceId, filters, onFiltersChange, members, labels, view, onViewChange, summary, onCreate, onOpenMenu },
+  { workspaceId, filters, onFiltersChange, members, labels, view, onViewChange, summary, onCreate, onOpenMenu, onShowSidebar },
   searchRef,
 ) {
   const count = activeFilterCount(filters)
@@ -40,6 +42,11 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
         <IconButton label="Open menu" className="lg:hidden" onClick={onOpenMenu}>
           <Menu className="size-4" />
         </IconButton>
+        {onShowSidebar && (
+          <IconButton label="Show sidebar" className="-ml-2 max-lg:hidden" data-sidebar-toggle onClick={onShowSidebar}>
+            <PanelLeftOpen className="size-4" />
+          </IconButton>
+        )}
         <div className="min-w-0">
           <BoardName />
           <p className="truncate text-[13px] text-ink-3" aria-live="polite">{summary}</p>

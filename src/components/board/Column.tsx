@@ -39,7 +39,7 @@ export function Column({ status, tasks, totalInColumn, filtered, isDragging, lim
   return (
     <section
       aria-label={`${meta.label} column`}
-      className="flex h-full w-[85vw] max-w-[320px] shrink-0 snap-start flex-col sm:w-auto sm:min-w-[250px] sm:max-w-[360px] sm:flex-1"
+      className="flex h-full w-[85vw] max-w-[320px] shrink-0 snap-start flex-col sm:w-auto sm:min-w-[224px] sm:max-w-[360px] sm:flex-1"
     >
       <div
         ref={setNodeRef}

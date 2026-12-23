@@ -11,6 +11,7 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
       ['New task', ['C']],
       ['Search', ['/']],
       ['Next view: board, list, calendar', ['V']],
+      ['Show or hide the sidebar', ['S']],
       ['Show this help', ['?']],
       ['Close what’s open', ['Esc']],
     ],

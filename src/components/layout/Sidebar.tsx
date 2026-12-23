@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, Ellipsis, Keyboard, ListPlus, Moon, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
+import { Download, Ellipsis, Keyboard, ListPlus, Moon, PanelLeftClose, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
@@ -31,9 +31,10 @@ interface SidebarProps {
   onOpenShortcuts: () => void
   onExportTasks?: () => void
   onClose?: () => void
+  onHide?: () => void
 }
 
-export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onOpenShortcuts, onExportTasks, onClose }: SidebarProps) {
+export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onOpenShortcuts, onExportTasks, onClose, onHide }: SidebarProps) {
   const counts = useMemo(() => openCounts(tasks), [tasks])
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -43,6 +44,11 @@ export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList
         {onClose && (
           <IconButton label="Close menu" className="ml-auto" onClick={onClose}>
             <X className="size-4" />
+          </IconButton>
+        )}
+        {onHide && (
+          <IconButton label="Hide sidebar" className="ml-auto" data-sidebar-toggle onClick={onHide}>
+            <PanelLeftClose className="size-4" />
           </IconButton>
         )}
       </div>

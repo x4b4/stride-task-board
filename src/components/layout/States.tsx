@@ -9,7 +9,7 @@ export function BoardSkeleton() {
   return (
     <div className="flex h-full gap-3 overflow-hidden px-4 pb-6 sm:gap-4 sm:px-6" aria-busy="true" aria-label="Loading board">
       {STATUSES.map((s, col) => (
-        <div key={s} className="w-[85vw] max-w-[320px] shrink-0 sm:w-auto sm:min-w-[250px] sm:max-w-[360px] sm:flex-1">
+        <div key={s} className="w-[85vw] max-w-[320px] shrink-0 sm:w-auto sm:min-w-[224px] sm:max-w-[360px] sm:flex-1">
           <div className="flex h-12 items-center gap-2 rounded-t-2xl bg-column px-3.5">
             <div className="skeleton size-3.5 rounded-full" />
             <div className="skeleton h-3 w-20 rounded" />
