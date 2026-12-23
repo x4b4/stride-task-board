@@ -25,10 +25,11 @@ interface SidebarProps {
   onFiltersChange: (f: Filters) => void
   onOpenMenu: () => void
   onOpenShortcuts: () => void
+  onExportTasks?: () => void
   onClose?: () => void
 }
 
-export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onOpenShortcuts, onClose }: SidebarProps) {
+export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onOpenShortcuts, onExportTasks, onClose }: SidebarProps) {
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className="flex h-16 shrink-0 items-center gap-2.5 px-4">
@@ -58,7 +59,7 @@ export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onOpenSho
         <LabelSection filters={filters} onFiltersChange={onFiltersChange} />
       </div>
 
-      <GuestFooter onOpenShortcuts={onOpenShortcuts} />
+      <GuestFooter onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} />
     </div>
   )
 }
@@ -472,7 +473,7 @@ async function downloadBackup() {
   toast.success('Backup saved', { description: 'It’s in your downloads.' })
 }
 
-function GuestFooter({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
+function GuestFooter({ onOpenShortcuts, onExportTasks }: { onOpenShortcuts: () => void; onExportTasks?: () => void }) {
   const { startNewGuest } = useGuestSession()
   const { theme, toggle } = useTheme()
   const qc = useQueryClient()
@@ -515,6 +516,11 @@ function GuestFooter({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
               <MenuButton icon={<Keyboard className="size-4" />} onClick={() => (close(), onOpenShortcuts())}>
                 Keyboard shortcuts
               </MenuButton>
+              {onExportTasks && (
+                <MenuButton icon={<Download className="size-4" />} onClick={() => (close(), onExportTasks())}>
+                  Export tasks (CSV)
+                </MenuButton>
+              )}
               {isDemo && (
                 <>
                   <MenuButton icon={<Download className="size-4" />} onClick={() => (close(), void downloadBackup())}>

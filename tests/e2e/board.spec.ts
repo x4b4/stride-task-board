@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { card, column, expect, test, undo } from './helpers'
@@ -389,3 +390,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await audit('calendar')
   })
 }
+
+test('export uses the current filter and downloads a readable CSV by keyboard', async ({ board }) => {
+  await board.getByLabel('Search tasks').filter({ visible: true }).fill('Weekly digest email')
+  await expect(card(board, 'Design onboarding empty states')).toHaveCount(0)
+  await board.getByLabel('Board options').filter({ visible: true }).press('Enter')
+  const exportButton = board.getByRole('button', { name: 'Export tasks (CSV)' })
+  await board.keyboard.press('Tab')
+  await expect(exportButton).toBeFocused()
+  const [download] = await Promise.all([board.waitForEvent('download'), board.keyboard.press('Enter')])
+  expect(download.suggestedFilename()).toMatch(/^stride-tasks-\d{4}-\d{2}-\d{2}\.csv$/)
+  const csv = await readFile(await download.path(), 'utf8')
+  expect(csv).toContain('"Title","Status","Priority"')
+  expect(csv).toContain('"Weekly digest email","In Review"')
+  expect(csv).not.toContain('Design onboarding empty states')
+})
