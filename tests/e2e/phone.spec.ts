@@ -243,3 +243,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(drawer).toHaveCount(0)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`checklist edit (${colorScheme})`, () => {
+    test.use({ colorScheme, reducedMotion: 'reduce' })
+    test('edit checklist wording on a phone', async ({ board }) => {
+      expect(await board.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(colorScheme === 'dark')
+      await board.getByText('Design onboarding empty states', { exact: true }).tap()
+      const checklist = board.getByRole('region', { name: 'Checklist' })
+      const edit = checklist.getByRole('button', { name: 'Edit “First-run board”' })
+      await expect(edit).toHaveCSS('opacity', '1')
+      await edit.tap()
+      const field = checklist.getByRole('textbox', { name: 'Edit checklist item' })
+      await field.fill('Cancel this')
+      await expect(field).toBeInViewport({ ratio: 1 })
+      expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+      await checklist.getByRole('button', { name: 'Cancel checklist edit' }).tap()
+      await expect(checklist.getByRole('checkbox', { name: 'First-run board' })).toBeChecked()
+      await edit.tap()
+      await field.fill('Check onboarding flow before publishing')
+      await checklist.getByRole('button', { name: 'Save checklist item' }).tap()
+      await expect(checklist.getByRole('checkbox', { name: 'Check onboarding flow before publishing' })).toBeChecked()
+      await expect(checklist.getByText('1 of 3')).toBeVisible()
+      expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    })
+  })
+}

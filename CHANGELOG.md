@@ -4,6 +4,8 @@
 
 ### Added
 
+- Edit checklist wording without removing the item or losing its checkmark.
+
 - The browser's Back button closes an open task, and a reload keeps it open.
 - Start from a ready-made list: a job search, event, trip or software release.
 - Repeating tasks: every day, weekday, week, 2 weeks or month. Finishing one adds the next.
