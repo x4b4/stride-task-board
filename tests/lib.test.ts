@@ -54,6 +54,12 @@ describe('filters', () => {
     expect(matchesFilters(task({ description: 'About onboarding' }), { ...EMPTY_FILTERS, search: 'onboard' })).toBe(true)
     expect(matchesFilters(task(), { ...EMPTY_FILTERS, search: 'nope' })).toBe(false)
   })
+  it('finds search words across title and checklist while respecting the other filters', () => {
+    const t = task({ title: 'Release plan', description: 'Write notes\n- [ ] Check invoice', status: 'in_progress' })
+    expect(matchesFilters(t, { ...EMPTY_FILTERS, search: 'invoice RELEASE notes' })).toBe(true)
+    expect(matchesFilters(t, { ...EMPTY_FILTERS, search: 'invoice release', statuses: ['todo'] })).toBe(false)
+    expect(matchesFilters(t, { ...EMPTY_FILTERS, search: 'release absent' })).toBe(false)
+  })
   it('matches any value in a group but needs every group', () => {
     const t = task({ priority: 'high', label_ids: ['bug'] })
     expect(matchesFilters(t, { ...EMPTY_FILTERS, priorities: ['high', 'low'], labelIds: ['bug'] })).toBe(true)

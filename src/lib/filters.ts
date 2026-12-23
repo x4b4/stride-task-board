@@ -1,4 +1,4 @@
-import { withoutIds } from './checklist'
+import { matchesTaskSearch } from './taskSearch'
 import { getDueState } from './dates'
 import { UNASSIGNED, type DueFilter, type Filters, type Task } from './types'
 
@@ -22,8 +22,7 @@ export function matchesDue(task: Pick<Task, 'due_date' | 'status'>, due: DueFilt
 
 /** Search matches title or description; within a facet any value matches, across facets all must. */
 export function matchesFilters(task: Task, f: Filters, waiting: ReadonlyMap<string, unknown>): boolean {
-  const q = f.search.trim().toLowerCase()
-  if (q && !task.title.toLowerCase().includes(q) && !withoutIds(task.description).toLowerCase().includes(q)) return false
+  if (!matchesTaskSearch(task, f.search)) return false
   if (f.statuses.length && !f.statuses.includes(task.status)) return false
   // Availability is about unfinished work, using dependencies from the whole board.
   if (f.availability.length && (task.status === 'done' || !f.availability.includes(waiting.has(task.id) ? 'waiting' : 'ready'))) return false
