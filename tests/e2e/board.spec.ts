@@ -549,6 +549,25 @@ test('a list can be typed from the command menu, survives closing by accident, a
   await expect(dialog.getByLabel('Your list')).toHaveValue('')
 })
 
+test('a ready-made list fills the box, can be changed, and adds with one undo', async ({ board }) => {
+  await board.keyboard.press('ControlOrMeta+k')
+  await board.keyboard.type('add a list')
+  await board.keyboard.press('Enter')
+  const dialog = board.getByRole('dialog', { name: 'Add a list of tasks' })
+  const ready = dialog.getByRole('group', { name: 'Or start with' })
+  expect((await new AxeBuilder({ page: board }).include('[role=dialog]').analyze()).violations).toEqual([])
+  await ready.getByRole('button', { name: 'Trip' }).press('Enter')
+  await expect(ready).toHaveCount(0)
+  await expect(dialog.getByLabel('Your list')).toBeFocused()
+  await dialog.getByLabel('Your list').press('ControlOrMeta+a')
+  await board.keyboard.press('Backspace')
+  await ready.getByRole('button', { name: 'Event' }).click()
+  await dialog.getByRole('button', { name: 'Add 6 tasks' }).click()
+  await expect(card(board, 'Book the venue')).toBeVisible()
+  await undo(board)
+  await expect(card(board, 'Book the venue')).toHaveCount(0)
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the list window has no accessibility violations (${colorScheme})`, async ({ board }) => {
     await board.emulateMedia({ colorScheme })
