@@ -1,5 +1,6 @@
 import { matchesTaskSearch } from './taskSearch'
 import { getDueState } from './dates'
+import { dueGroup } from './group'
 import { UNASSIGNED, type DueFilter, type Filters, type Task } from './types'
 
 export const activeFilterCount = (f: Filters) =>
@@ -12,9 +13,10 @@ export const toggleIn = <T>(list: T[], value: T): T[] =>
   list.includes(value) ? list.filter((x) => x !== value) : [...list, value]
 
 /** Finished tasks are never "overdue" or "due soon". */
-export function matchesDue(task: Pick<Task, 'due_date' | 'status'>, due: DueFilter): boolean {
+export function matchesDue(task: Pick<Task, 'due_date' | 'status'>, due: DueFilter, now = new Date()): boolean {
   if (!task.due_date) return due === 'none'
-  const state = getDueState(task.due_date, task.status)
+  if (due === 'today' || due === 'week') return dueGroup(task, now) === due
+  const state = getDueState(task.due_date, task.status, now)
   if (due === 'overdue') return state === 'overdue'
   if (due === 'soon') return state === 'today' || state === 'soon'
   return false

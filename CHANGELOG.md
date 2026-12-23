@@ -4,6 +4,8 @@
 
 ### Added
 
+- Filter tasks due today or in the next seven days, in any view.
+
 - Sort the list by title A–Z or oldest tasks first.
 
 - See how many tasks match the current search and filters in the board title.

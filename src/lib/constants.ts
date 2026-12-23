@@ -15,7 +15,9 @@ export const PRIORITY_META: Record<Priority, { label: string; bars: number; colo
 
 export const DUE_META: Record<DueFilter, { label: string; color: string }> = {
   overdue: { label: 'Overdue', color: 'var(--danger)' },
+  today: { label: 'Today', color: 'var(--warning)' },
   soon: { label: 'Due soon', color: 'var(--warning)' },
+  week: { label: 'Next 7 days', color: 'var(--accent)' },
   none: { label: 'No due date', color: 'var(--line-strong)' },
 }
 
