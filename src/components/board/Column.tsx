@@ -10,6 +10,7 @@ import type { NewTask, Status, Task } from '../../lib/types'
 import { QuickAddMatches } from '../task/QuickAddMatches'
 import { StatusIcon } from '../ui/Badges'
 import { IconButton } from '../ui/Button'
+import { ColumnCount } from './ColumnCount'
 import { SortableTaskCard, type CardLookups } from './TaskCard'
 
 interface ColumnProps extends CardLookups {
@@ -18,6 +19,9 @@ interface ColumnProps extends CardLookups {
   totalInColumn: number
   filtered: boolean
   isDragging: boolean
+  limit?: number
+  /** Left out for columns that can't have a limit. */
+  onLimitChange?: (limit?: number) => void
   onOpen: (id: string) => void
   onQuickAdd: (task: NewTask) => void
   onOpenCreate: (status: Status) => void
@@ -25,7 +29,7 @@ interface ColumnProps extends CardLookups {
   onToggleDone: (task: Task) => void
 }
 
-export function Column({ status, tasks, totalInColumn, filtered, isDragging, onOpen, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels }: ColumnProps) {
+export function Column({ status, tasks, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: 'column' } })
   const meta = STATUS_META[status]
   const [adding, setAdding] = useState(false)
@@ -44,10 +48,14 @@ export function Column({ status, tasks, totalInColumn, filtered, isDragging, onO
       >
         <header className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-3.5">
           <span className="h-4 w-1.5 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: meta.color }} aria-hidden />
-          <h2 className="font-display text-[15px] font-bold tracking-[-0.005em] text-ink">{meta.label}</h2>
-          <span className="text-[13px] font-medium text-ink-3 tabular">
-            {filtered && tasks.length !== totalInColumn ? `${tasks.length} of ${totalInColumn}` : tasks.length}
-          </span>
+          <h2 className="-mr-1 font-display text-[15px] font-bold tracking-[-0.005em] text-ink">{meta.label}</h2>
+          {onLimitChange ? (
+            <ColumnCount column={meta.label} shown={tasks.length} total={filtered ? totalInColumn : tasks.length} limit={limit} onLimitChange={onLimitChange} />
+          ) : (
+            <span className="px-1.5 text-[13px] font-medium text-ink-3 tabular">
+              {filtered && tasks.length !== totalInColumn ? `${tasks.length} of ${totalInColumn}` : tasks.length}
+            </span>
+          )}
           <IconButton label={`Add task to ${meta.label}`} className="ml-auto hover:bg-surface" onClick={() => onOpenCreate(status)}>
             <Plus className="size-4" />
           </IconButton>

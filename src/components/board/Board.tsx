@@ -20,6 +20,7 @@ import {
 import { arrayMove } from '@dnd-kit/sortable'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
+import { readColumnLimits, writeColumnLimits } from '../../lib/columnLimits'
 import { between } from '../../lib/position'
 import { STATUSES, type NewTask, type Status, type Task } from '../../lib/types'
 import { Column } from './Column'
@@ -41,6 +42,7 @@ function findColumn(cols: ColumnMap, id: UniqueIdentifier): Status | undefined {
 }
 
 interface BoardProps extends CardLookups {
+  workspaceId: string
   /** Tasks after search/filters — what's rendered. */
   tasks: Task[]
   /** Unfiltered tasks — used for counts. */
@@ -54,7 +56,7 @@ interface BoardProps extends CardLookups {
   onToggleDone: (task: Task) => void
 }
 
-export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels }: BoardProps) {
+export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -67,6 +69,13 @@ export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, o
   useLayoutEffect(() => {
     columnsRef.current = columns
   }, [columns])
+
+  const [limits, setLimits] = useState(() => readColumnLimits(workspaceId))
+  const changeLimit = (status: Status, limit?: number) => {
+    const next = { ...limits, [status]: limit }
+    writeColumnLimits(workspaceId, next)
+    setLimits(next)
+  }
 
   const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks])
   const totals = useMemo(() => {
@@ -235,6 +244,8 @@ export function Board({ tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, o
             totalInColumn={totals[status]}
             filtered={filtered}
             isDragging={activeId !== null}
+            limit={limits[status]}
+            onLimitChange={status === 'done' ? undefined : (limit) => changeLimit(status, limit)}
             onOpen={onOpen}
             onQuickAdd={onQuickAdd}
             onOpenCreate={onOpenCreate}
