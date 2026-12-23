@@ -959,3 +959,27 @@ test('the sidebar counts open tasks and shows the ones nobody has', async ({ boa
   await nobody.click()
   await expect(board.getByText('Weekly digest email')).toBeVisible()
 })
+
+const fits = (page: Page) => column(page, 'Done').evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth)
+
+test('all four columns fit on a laptop', async ({ board }) => {
+  await board.setViewportSize({ width: 1280, height: 720 })
+  await expect.poll(() => fits(board)).toBe(true)
+})
+
+test('the sidebar hides, stays hidden and comes back', async ({ board }) => {
+  await board.setViewportSize({ width: 1024, height: 768 })
+  await board.getByRole('button', { name: 'Hide sidebar' }).click()
+  const show = board.getByRole('button', { name: 'Show sidebar' })
+  await expect(show).toBeFocused()
+  await expect(board.getByRole('region', { name: 'Team' })).toHaveCount(0)
+  await expect.poll(() => fits(board)).toBe(true)
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+  await board.reload()
+  await show.click()
+  await expect(board.getByRole('button', { name: 'Hide sidebar' })).toBeFocused()
+  await board.keyboard.press('s')
+  await expect(show).toBeVisible()
+  await board.keyboard.press('s')
+  await expect(board.getByRole('region', { name: 'Team' })).toBeVisible()
+})

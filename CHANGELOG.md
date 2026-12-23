@@ -4,6 +4,7 @@
 
 ### Added
 
+- Hide the sidebar with its button or `S`, for more room.
 - Tap the three dots to change a task on a phone.
 - Right-click a task, or press `M`, to change it without opening it.
 - The sidebar counts open tasks for each person and label, in red when any is overdue. Nobody shows tasks that still need someone.
@@ -36,6 +37,7 @@
 
 ### Changed
 
+- All four columns fit on a laptop screen without scrolling.
 - Duplicate opens a fresh To do copy with unchecked steps, no old due date and no repeat schedule.
 - Task details show only the latest three routine updates by default, without hiding comments; earlier activity is one tap away.
 - Updated the Stride logo to a clean checklist and blue check, including the app and installed icons.
