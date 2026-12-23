@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '../lib/api'
 import { bulkEdits, countTasks, undoOf, type BulkChange } from '../lib/bulk'
+import { parseDescription } from '../lib/checklist'
 import { formatDue } from '../lib/dates'
 import { topOf } from '../lib/position'
+import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { listedTasks, type ListedTask } from '../lib/taskList'
-import type { Label, NewTask, Status, Task, TaskPatch, TeamMember } from '../lib/types'
+import type { Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
 export const keys = {
   tasks: ['tasks'] as const,
@@ -64,7 +66,48 @@ export function useRealtimeTasks(userId: string) {
 
 // ---------------------------------------------------------------- task writes
 
+/** Repeating tasks finished on this visit, so reopening one can take its next one back. */
+interface Finished {
+  repeat: Repeat
+  next?: Task
+  reopened?: boolean
+}
+const finished = new Map<string, Finished>()
+
+/** Adds the next one of a repeating task once the finished one is saved. */
+function useAddNext() {
+  const qc = useQueryClient()
+  return useCallback(
+    function add(task: Task, entry: Finished, quiet?: boolean) {
+      if (entry.reopened) return // undone before the finished task was even saved
+      const input = nextTask(task, entry.repeat)
+      api.createTask({ ...input, position: topOf(qc.getQueryData<Task[]>(keys.tasks) ?? [], 'todo') }).then(
+        (next) => {
+          if (entry.reopened) return void api.deleteTask(next.id).then(() => qc.invalidateQueries({ queryKey: keys.tasks }))
+          entry.next = next
+          // A live update may have brought it in already.
+          qc.setQueryData<Task[]>(keys.tasks, (cur = []) => (cur.some((t) => t.id === next.id) ? cur : [...cur, next]))
+          void qc.invalidateQueries({ queryKey: keys.tasks })
+          if (!quiet) toast.success(`Next one due ${formatDue(next.due_date!)}`, { description: next.title })
+        },
+        (e) =>
+          toast.error('Couldn’t add the next one', {
+            description: `${task.title}. ${errorText(e)}`,
+            action: { label: 'Try again', onClick: () => add(task, entry) },
+          }),
+      )
+    },
+    [qc],
+  )
+}
+
+/** Whether a next one is still exactly as it was added, apart from its place in the column. */
+const untouched = (next: Task, now: Task | undefined) =>
+  !!now && now.comment_count === 0 && (['title', 'description', 'status', 'priority', 'due_date', 'assignee_ids', 'label_ids'] as const).every((k) => String(now[k]) === String(next[k]))
+
 interface UpdateOptions {
+  /** The caller already says when the next one of a repeating task is due. */
+  quietNext?: boolean
   errorTitle?: string
   /** Updates that share an id share one error message instead of stacking them. */
   errorId?: string
@@ -77,13 +120,18 @@ interface UpdateOptions {
  */
 export function useUpdateTask() {
   const qc = useQueryClient()
+  const addNext = useAddNext()
   // Handlers live on the mutation, not on mutate(): those only run for the latest
   // call and are dropped when the component unmounts, which would lose the
   // rollback for a quick second drag or a save made while closing the drawer.
   const { mutate } = useMutation({
-    mutationFn: (v: { id: string; patch: TaskPatch; previous: Task } & UpdateOptions) =>
+    mutationFn: (v: { id: string; patch: TaskPatch; previous: Task; repeats?: Finished } & UpdateOptions) =>
       api.updateTask(v.id, v.patch, v.previous),
-    onError: (e, { id, patch, previous, errorTitle, errorId }) => {
+    onSuccess: (_d, { previous, repeats, quietNext }) => {
+      if (repeats) addNext(previous, repeats, quietNext)
+    },
+    onError: (e, { id, patch, previous, repeats, errorTitle, errorId }) => {
+      if (repeats) finished.delete(id)
       // Undo only the fields this change touched, so a newer edit survives.
       const undo = Object.fromEntries(Object.keys(patch).map((k) => [k, previous[k as keyof Task]])) as TaskPatch
       qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.map((t) => (t.id === id ? { ...t, ...undo } : t)))
@@ -101,9 +149,36 @@ export function useUpdateTask() {
       const list = qc.getQueryData<Task[]>(keys.tasks)
       const previous = list?.find((t) => t.id === id)
       if (!list || !previous) return
+      let tasks = list
+      let repeats: Finished | undefined
+      if (patch.status === 'done' && previous.status !== 'done') {
+        // The repeat moves on to the next one, so finishing this again doesn't add a second.
+        const { repeat } = parseDescription(previous.description)
+        if (repeat) {
+          repeats = { repeat }
+          finished.set(id, repeats)
+          patch = { ...patch, description: withRepeat(previous.description, undefined) }
+        }
+      } else if (patch.status && patch.status !== 'done' && previous.status === 'done') {
+        const entry = finished.get(id)
+        const { next } = entry ?? {}
+        finished.delete(id)
+        // Take the next one back, unless it has been worked on.
+        if (entry && (!next || untouched(next, list.find((t) => t.id === next.id)))) {
+          entry.reopened = true
+          patch = { ...patch, description: withRepeat(previous.description, entry.repeat) }
+          if (next) {
+            tasks = list.filter((t) => t.id !== next.id)
+            api.deleteTask(next.id).catch((e) => {
+              void qc.invalidateQueries({ queryKey: keys.tasks })
+              toast.error('Couldn’t remove the next one', { description: errorText(e) })
+            })
+          }
+        }
+      }
       void qc.cancelQueries({ queryKey: keys.tasks })
-      qc.setQueryData<Task[]>(keys.tasks, list.map((t) => (t.id === id ? { ...t, ...patch } : t)))
-      mutate({ id, patch, previous, ...opts })
+      qc.setQueryData<Task[]>(keys.tasks, tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)))
+      mutate({ id, patch, previous, repeats, ...opts })
     },
     [qc, mutate],
   )
@@ -135,7 +210,7 @@ export function useBulkUpdate() {
         toast('Nothing to change', { description: `Already ${done}.` })
         return
       }
-      const opts = { errorTitle: 'Some tasks couldn’t be saved', errorId: `bulk-${Date.now()}` }
+      const opts = { errorTitle: 'Some tasks couldn’t be saved', errorId: `bulk-${Date.now()}`, quietNext: true }
       edits.forEach((e) => update(e.task.id, e.patch, opts))
       toast.success(`${countTasks(edits.length)} ${done}`, {
         action: { label: 'Undo', onClick: () => edits.forEach((e) => update(e.task.id, undoOf(e), opts)) },
@@ -152,9 +227,10 @@ export function useToggleDone() {
   return useCallback(
     (task: Task) => {
       const status = task.status === 'done' ? 'todo' : 'done'
-      update(task.id, { status, position: topOf(qc.getQueryData<Task[]>(keys.tasks) ?? [], status) })
+      const repeat = status === 'done' ? parseDescription(task.description).repeat : undefined
+      update(task.id, { status, position: topOf(qc.getQueryData<Task[]>(keys.tasks) ?? [], status) }, { quietNext: true })
       toast.success(status === 'done' ? 'Task completed' : 'Moved back to To Do', {
-        description: task.title,
+        description: repeat ? `${task.title} · Next one due ${formatDue(nextDue(task.due_date, repeat))}` : task.title,
         action: { label: 'Undo', onClick: () => update(task.id, { status: task.status, position: task.position }) },
       })
     },

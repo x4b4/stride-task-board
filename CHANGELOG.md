@@ -4,6 +4,7 @@
 
 ### Added
 
+- Repeating tasks: every day, weekday, week, 2 weeks or month. Finishing one adds the next.
 - Jump to finds tasks by description or checklist text, with the strongest title matches first.
 
 - Fold or unfold list sections by clicking their headings; hidden tasks are not included in bulk selection.
@@ -35,6 +36,7 @@
 
 ### Fixed
 
+- The small text in messages was too dark to read in dark mode.
 - The New task and Filter buttons' accessible names now match their visible text, for people using voice control.
 - The `Ctrl` key hints shown on Windows and Linux were too faint.
 

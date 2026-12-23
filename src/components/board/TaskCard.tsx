@@ -1,10 +1,11 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { AlignLeft, ListChecks, MessageSquare } from 'lucide-react'
+import { AlignLeft, ListChecks, MessageSquare, Repeat as RepeatIcon } from 'lucide-react'
 import { memo, useMemo } from 'react'
 import { parseDescription, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
-import type { Label, Task, TeamMember } from '../../lib/types'
+import { repeatLabel } from '../../lib/repeat'
+import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
 import { AvatarStack } from '../ui/Avatar'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
 
@@ -22,7 +23,7 @@ interface CardBodyProps extends CardLookups {
 export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, onToggleDone }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
-  const { prose, items } = useMemo(() => parseDescription(task.description), [task.description])
+  const { prose, items, repeat } = useMemo(() => parseDescription(task.description), [task.description])
   const done = task.status === 'done'
 
   return (
@@ -47,6 +48,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {/* Normal is the default, so only the exceptions are worth showing. */}
         {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
+        {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 && <ChecklistCount items={items} />}
         {prose && items.length === 0 && <AlignLeft className="size-3.5 text-ink-3" aria-label="Has description" />}
         {task.comment_count > 0 && (
@@ -64,6 +66,15 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
     </>
   )
 })
+
+export function RepeatMark({ repeat }: { repeat: Repeat }) {
+  const text = `Repeats ${repeatLabel(repeat).toLowerCase()}`
+  return (
+    <span role="img" aria-label={text} title={text} className="inline-flex text-ink-3">
+      <RepeatIcon className="size-3.5" />
+    </span>
+  )
+}
 
 export function ChecklistCount({ items }: { items: ChecklistItem[] }) {
   const done = items.filter((i) => i.done).length

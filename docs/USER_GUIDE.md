@@ -57,6 +57,7 @@ Click a card to open it. Changes save as you go; there's no save button.
 - **Title and description:** click the text to edit. `Esc` cancels.
 - **Checklist:** type an item and press `Enter`. The card shows how many are done. Pasting lines like `- [ ] Call Sam` into the description turns them into items.
 - **Due date:** pick a date, or use Today, Tomorrow or In a week.
+- **Repeat:** choose every day, weekday, week, 2 weeks or month. When you finish the task, a new one appears in To Do with the next date and an unticked checklist. Dates you missed are skipped. **Undo**, or reopening the task before you reload, takes the new one back unless you've changed it.
 - **Activity:** all comments and the latest three routine updates, oldest first. Choose **Show earlier updates** to reveal the full history. Web addresses in comments become links.
 - **Duplicate** and **Delete** are at the top right. You have about six seconds to undo a delete.
 

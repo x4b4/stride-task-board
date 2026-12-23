@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import AxeBuilder from '@axe-core/playwright'
 import { column, expect, test } from './helpers'
 
 test('fits the screen, and the menu and tasks open', async ({ board }) => {
@@ -206,5 +207,25 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await result.tap()
     await expect(board.getByRole('dialog', { name: 'Task: Design onboarding empty states' })).toBeVisible()
     await expect(board.getByRole('checkbox', { name: 'Empty columns' })).toBeVisible()
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`repeat (${colorScheme})`, () => {
+    test.use({ colorScheme })
+    test('a task can be set to repeat on a phone', async ({ board }) => {
+      await board.getByText('Weekly digest email').tap()
+      await board.getByRole('button', { name: 'Repeat: Never' }).tap()
+      const month = board.getByRole('button', { name: 'Every month' })
+      await expect(month).toBeInViewport({ ratio: 1 })
+      await month.tap()
+      await expect(board.getByRole('button', { name: 'Repeat: Every month' })).toBeVisible()
+      await board.keyboard.press('Escape')
+      await board.getByRole('button', { name: 'Mark “Weekly digest email” as done' }).tap()
+      await expect(board.getByText(/Next one due/)).toBeVisible()
+      await expect(board.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
+      expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+    })
   })
 }
