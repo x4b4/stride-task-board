@@ -119,3 +119,26 @@ test('a list of tasks can be added on a phone', async ({ board }) => {
   await add.tap()
   await expect(board.getByText('2 tasks added')).toBeVisible()
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('phone saves and reapplies a filter (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme })
+    await board.getByRole('button', { name: /^Filter/ }).tap()
+    await board.getByRole('checkbox', { name: 'In Review', exact: true }).check()
+    await board.getByLabel('Save current search and filters').fill('Review')
+    await board.getByRole('button', { name: 'Save', exact: true }).tap()
+    await expect(board.getByRole('button', { name: 'Review', exact: true })).toBeVisible()
+    await board.reload()
+    await board.getByRole('button', { name: /^Filter/ }).tap()
+    const preset = board.getByRole('button', { name: 'Review', exact: true })
+    await preset.scrollIntoViewIfNeeded()
+    const box = (await preset.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(await board.evaluate(() => innerWidth))
+    await preset.tap()
+    await board.getByRole('button', { name: /^Filter/ }).tap()
+    await expect(board.getByText('Weekly digest email', { exact: true })).toBeVisible()
+    await expect(board.getByText('Design onboarding empty states', { exact: true })).toHaveCount(0)
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}

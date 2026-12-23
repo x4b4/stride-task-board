@@ -10,8 +10,10 @@ import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { Popover } from '../ui/Popover'
+import { SavedFilters } from './SavedFilters'
 
 interface ToolbarProps {
+  workspaceId: string
   filters: Filters
   onFiltersChange: (f: Filters) => void
   members: TeamMember[]
@@ -25,7 +27,7 @@ interface ToolbarProps {
 }
 
 export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolbar(
-  { filters, onFiltersChange, members, labels, view, onViewChange, summary, onCreate, onOpenMenu },
+  { workspaceId, filters, onFiltersChange, members, labels, view, onViewChange, summary, onCreate, onOpenMenu },
   searchRef,
 ) {
   const count = activeFilterCount(filters)
@@ -123,6 +125,7 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
                 ))}
               </FilterGroup>
             )}
+            <SavedFilters workspaceId={workspaceId} filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
             {count > 0 && (
               <button
                 type="button"

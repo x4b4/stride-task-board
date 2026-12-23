@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest'
+import { parseSavedFilters, sameFilters, savedFilterAvailable } from '../src/lib/savedFilters'
+import { EMPTY_FILTERS } from '../src/lib/types'
+
+describe('saved filters', () => {
+  it('round trips a named combination without losing search or facets', () => {
+    const entry = { name: 'This week', filters: { ...EMPTY_FILTERS, search: 'release', statuses: ['todo'], due: ['soon'], priorities: ['high'], labelIds: ['bug'], memberIds: ['mia'] } }
+    expect(parseSavedFilters(JSON.stringify([entry]))).toEqual([entry])
+  })
+  it('skips malformed or empty presets, strips duplicate facet values and names, and caps the list', () => {
+    const valid = (name: string) => ({ name, filters: { ...EMPTY_FILTERS, statuses: ['todo', 'todo'] } })
+    expect(parseSavedFilters('bad json')).toEqual([])
+    const entries = [null, { name: 'Bad', filters: { ...EMPTY_FILTERS, due: ['yesterday'] } }, { name: 'Empty', filters: EMPTY_FILTERS }, valid(' Focus '), valid('focus'), ...Array.from({ length: 12 }, (_, i) => valid('Name ' + i))]
+    const result = parseSavedFilters(JSON.stringify(entries))
+    expect(result).toHaveLength(8)
+    expect(result[0]).toEqual({ name: 'Focus', filters: { ...EMPTY_FILTERS, statuses: ['todo'] } })
+  })
+  it('does not silently broaden a saved filter when a person or label is missing', () => {
+    const filters = { ...EMPTY_FILTERS, memberIds: ['mia', 'unassigned'], labelIds: ['bug'] }
+    expect(savedFilterAvailable(filters, ['mia'], ['bug'])).toBe(true)
+    expect(savedFilterAvailable(filters, [], ['bug'])).toBe(false)
+    expect(savedFilterAvailable(filters, ['mia'], [])).toBe(false)
+    expect(savedFilterAvailable({ ...EMPTY_FILTERS, memberIds: ['unassigned'] }, [], [])).toBe(true)
+  })
+  it('compares selected values regardless of order without ignoring search', () => {
+    const one = { ...EMPTY_FILTERS, labelIds: ['bug', 'feature'] }
+    expect(sameFilters(one, { ...one, labelIds: ['feature', 'bug'] })).toBe(true)
+    expect(sameFilters(one, { ...one, search: 'different' })).toBe(false)
+  })
+})
