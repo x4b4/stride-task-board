@@ -83,7 +83,7 @@ In list view, **Group by** splits the list the way you want to look at it:
 
 Click a group heading to fold or unfold its tasks. It opens again when you change the search, filters or grouping. A task with two people or two labels shows in both groups. **Sort by** orders each group by due date, priority, newest, oldest or title A–Z. Both choices are remembered in this browser. The board itself keeps the order you drag cards into.
 
-"Due soon" means today or in the next two days. Finished tasks are never overdue.
+In Filter, **Today** shows only tasks due today; **Next 7 days** covers tomorrow through seven days from now. **Due soon** means today or in the next two days. These date filters exclude finished tasks.
 
 ## Changing several tasks at once
 

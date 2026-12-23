@@ -72,8 +72,8 @@ export interface Activity {
   created_at: string
 }
 
-export const DUE_FILTERS = ['overdue', 'soon', 'none'] as const
-/** `soon` means due today or within two days; `none` means no due date. */
+export const DUE_FILTERS = ['overdue', 'today', 'soon', 'week', 'none'] as const
+/** `soon` includes today and two more days; `week` means tomorrow through seven days from today. */
 export type DueFilter = (typeof DUE_FILTERS)[number]
 
 export const AVAILABILITY_FILTERS = ['ready', 'waiting'] as const

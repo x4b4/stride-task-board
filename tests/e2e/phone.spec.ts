@@ -400,3 +400,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('planning date filters stay usable on a phone (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.reload()
+    expect(await board.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(colorScheme === 'dark')
+    await board.getByRole('button', { name: /^Filter/ }).tap()
+    const week = board.getByRole('checkbox', { name: 'Next 7 days', exact: true })
+    await week.check()
+    expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+    await board.getByRole('button', { name: /^Filter/ }).tap()
+    await expect(board.getByText('Design onboarding empty states', { exact: true })).toBeVisible()
+    await expect(board.getByText('Interview five people about weekly planning', { exact: true })).toHaveCount(0)
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await board.getByRole('button', { name: 'Remove filter: Next 7 days' }).tap()
+    await expect(board.getByText('Interview five people about weekly planning', { exact: true })).toBeVisible()
+  })
+}

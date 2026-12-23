@@ -18,6 +18,10 @@ describe('saved filters', () => {
     expect(parseSavedFilters(JSON.stringify([{ name: 'Bad', filters: { ...EMPTY_FILTERS, availability: ['blocked'] } }]))).toEqual([])
     expect(sameFilters({ ...EMPTY_FILTERS, availability: ['ready'] }, { ...EMPTY_FILTERS, availability: ['waiting'] })).toBe(false)
   })
+  it('retains the new date filters in saved combinations', () => {
+    const entry = { name: 'Plan ahead', filters: { ...EMPTY_FILTERS, due: ['today', 'week'] } }
+    expect(parseSavedFilters(JSON.stringify([entry]))).toEqual([entry])
+  })
   it('skips malformed or empty presets, strips duplicate facet values and names, and caps the list', () => {
     const valid = (name: string) => ({ name, filters: { ...EMPTY_FILTERS, statuses: ['todo', 'todo'] } })
     expect(parseSavedFilters('bad json')).toEqual([])
