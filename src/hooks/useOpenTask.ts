@@ -36,8 +36,9 @@ export function useOpenTask() {
   useEffect(() => {
     const onPopState = () => {
       leaving.current = false
-      // Titles and descriptions save when they lose focus.
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      // Titles and descriptions save when they lose focus. Focus already back on the board stays.
+      const active = document.activeElement
+      if (active instanceof HTMLElement && active.closest('[role="dialog"]')) active.blur()
       setId(taskFromHash(location.hash))
       const next = waiting.current
       waiting.current = null

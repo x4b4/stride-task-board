@@ -24,7 +24,7 @@ src/
     api.ts             The Backend interface, and which implementation to load
     demoApi.ts         localStorage implementation and the sample board
     supabaseApi.ts     Supabase implementation
-    activityFeed, bulk, calendar, checklist, columnLimits, commandSearch, dates, filters, group, linkify, openCounts, position, quickAdd, repeat, sort, taskLink, taskList, taskSearch, undo, waiting    Pure helpers, covered by tests
+    activityFeed, bulk, calendar, checklist, columnLimits, commandSearch, dates, filters, group, linkify, nextTask, openCounts, position, quickAdd, repeat, sort, taskLink, taskList, taskSearch, undo, waiting    Pure helpers, covered by tests
   components/
     board/             Board (drag and drop), Column, TaskCard, ListView, SelectionBar, CalendarView
     task/              Create form, list of tasks, details panel, checklist, field pickers

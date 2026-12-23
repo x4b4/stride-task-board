@@ -20,10 +20,11 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
   {
     title: 'On a card',
     rows: [
+      ['Go to another card', ['←', '↑', '↓', '→']],
       ['Open it', ['Enter']],
       ['Change it (or right-click)', ['M']],
       ['Pick up or drop it', ['Space']],
-      ['Move it while picked up', ['←', '↑', '↓', '→']],
+      ['Move it once picked up', ['←', '↑', '↓', '→']],
     ],
   },
   {
