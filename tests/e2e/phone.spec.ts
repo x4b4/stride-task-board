@@ -23,6 +23,22 @@ test('fits the screen, and the menu and tasks open', async ({ board }) => {
   }
 })
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('new list sorts fit a phone (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    const sort = board.getByLabel('Sort by')
+    for (const value of ['title', 'oldest']) {
+      await sort.selectOption(value)
+      await expect(sort).toHaveValue(value)
+      await expect(sort).toBeVisible()
+      expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }
+    await board.reload()
+    await expect(sort).toHaveValue('oldest')
+  })
+}
+
 test('calendar lists the month’s busy days on a phone', async ({ board }) => {
   await board.clock.setFixedTime(new Date()) // the day can't change mid-test
   await board.getByRole('button', { name: 'Calendar view' }).tap()
