@@ -138,7 +138,7 @@ Press `?` in Stride to see these.
 
 ## Exporting tasks
 
-Open **Board options** (the three dots at the bottom of the sidebar), then **Export tasks (CSV)**. Search and filter first to narrow the export. Each matching task appears once, even if it is grouped under several people or labels. The file includes titles, status, priority, due dates, people, labels, descriptions (including checklist text) and comment counts. It works on both demo and guest boards, regardless of view. The file is for spreadsheets and reports, not for restoring your board.
+Open **Board options** (the three dots at the bottom of the sidebar), then **Export tasks (CSV)**. Search and filter first to narrow the export. Each matching task appears once, even if it is grouped under several people or labels. The file includes titles, status, priority, due dates, people, labels, descriptions (including checklist text) and comment counts. It works on both demo and guest boards, regardless of view. The file is for spreadsheets and reports, not for restoring your board. In List view, choose **Select**, tick tasks, then **Export CSV** to download only that selection.
 
 ## Backing up
 

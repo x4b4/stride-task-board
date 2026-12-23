@@ -4,6 +4,8 @@
 
 ### Added
 
+- Export just the tasks you select in List view to a CSV spreadsheet.
+
 - Add tasks from a spreadsheet: paste the cells or open a CSV file in **Add a list of tasks**. Reads exports from Stride and other task apps.
 
 - Filter tasks due today or in the next seven days, in any view.

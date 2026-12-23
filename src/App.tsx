@@ -216,6 +216,15 @@ function Workspace({ userId }: { userId: string }) {
   )
   const onQuickAdd = useCallback((task: NewTask) => createTask.mutate(task), [createTask])
 
+  const exportTasks = tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? (tasks: Task[]) => {
+    const url = URL.createObjectURL(new Blob([tasksCsv(tasks, members, labels, allTasks)], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `stride-tasks-${todayISO()}.csv`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } : undefined
+
   const sidebarProps = {
     tasks: allTasks,
     filters,
@@ -223,14 +232,7 @@ function Workspace({ userId }: { userId: string }) {
     onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
-    onExportTasks: tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? () => {
-      const url = URL.createObjectURL(new Blob([tasksCsv(visibleTasks, members, labels, allTasks)], { type: 'text/csv;charset=utf-8' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `stride-tasks-${todayISO()}.csv`
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } : undefined,
+    onExportTasks: exportTasks ? () => exportTasks(visibleTasks) : undefined,
   }
 
   return (
@@ -289,7 +291,7 @@ function Workspace({ userId }: { userId: string }) {
           ) : tasksQuery.isError ? (
             <ErrorState message={tasksQuery.error.message} onRetry={() => void tasksQuery.refetch()} />
           ) : view === 'list' ? (
-            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onToggleDone={toggleDone} onMenu={openTouchMenu} {...lookups} />
+            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onToggleDone={toggleDone} onMenu={openTouchMenu} onExportTasks={exportTasks} {...lookups} />
           ) : view === 'calendar' ? (
             <CalendarView
               tasks={visibleTasks}

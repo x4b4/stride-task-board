@@ -1,4 +1,4 @@
-import { CalendarDays, CircleDashed, Flag, Tag, Trash2, UserPlus, X } from 'lucide-react'
+import { CalendarDays, CircleDashed, Download, Flag, Tag, Trash2, UserPlus, X } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 import type { BulkChange } from '../../lib/bulk'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
@@ -20,12 +20,13 @@ interface SelectionBarProps {
   onSelectAll: (on: boolean) => void
   /** `done` finishes the sentence "3 tasks …", for the confirmation message. */
   onChange: (change: BulkChange, done: string) => void
+  onExport?: () => void
   onDelete: () => void
   onClose: () => void
 }
 
 /** Sits above the list while selecting: how many tasks are ticked and what to do with them. */
-export function SelectionBar({ count, total, members, labels, selectAllRef, onSelectAll, onChange, onDelete, onClose }: SelectionBarProps) {
+export function SelectionBar({ count, total, members, labels, selectAllRef, onSelectAll, onChange, onExport, onDelete, onClose }: SelectionBarProps) {
   const none = count === 0
   const setDue = (due: string | null) => onChange({ due_date: due }, due ? `due ${formatDue(due)}` : 'without a due date')
   return (
@@ -107,6 +108,12 @@ export function SelectionBar({ count, total, members, labels, selectAllRef, onSe
             ))
           }
         </Menu>
+      )}
+      {onExport && (
+        <Button size="sm" variant="ghost" disabled={none} onClick={onExport} title="Export selected tasks to CSV">
+          <Download className="size-3.5" />
+          Export CSV
+        </Button>
       )}
       <Button size="sm" variant="ghost" disabled={none} onClick={onDelete}>
         <Trash2 className="size-3.5" />
