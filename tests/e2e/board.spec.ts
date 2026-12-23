@@ -273,6 +273,35 @@ test('list view sorts, and both choices are remembered', async ({ board }) => {
   await expect(board.getByRole('region', { name: 'To Do' }).getByRole('listitem').last()).toContainText('Interview five people')
 })
 
+test('list can sort by title or work that has waited longest', async ({ board }) => {
+  await board.keyboard.press('v')
+  const sort = board.getByLabel('Sort by')
+  const rows = board.getByRole('region', { name: 'To Do' }).getByRole('listitem')
+  const newTask = async (title: string, at: Date) => {
+    await board.clock.setFixedTime(at)
+    await board.getByRole('button', { name: 'New task', exact: true }).click()
+    await board.getByLabel('Task title').fill(title)
+    await board.getByRole('button', { name: 'Create task' }).click()
+    await expect(board.getByText(title, { exact: true })).toBeVisible()
+  }
+  const start = Date.now()
+  await newTask('Zebra task', new Date(start + 1000))
+  await newTask('Alpha task', new Date(start + 2000))
+  await sort.focus()
+  await sort.press('End')
+  await expect(sort).toHaveValue('title')
+  await expect(rows.first()).toContainText('Alpha task')
+  await expect(rows.last()).toContainText('Zebra task')
+  await sort.press('ArrowUp')
+  await expect(sort).toHaveValue('oldest')
+  await expect(rows.first()).toContainText('Design onboarding empty states')
+  await expect(rows.nth(3)).toContainText('Zebra task')
+  await expect(rows.last()).toContainText('Alpha task')
+  await board.reload()
+  await expect(sort).toHaveValue('oldest')
+  await expect(rows.last()).toContainText('Alpha task')
+})
+
 test('the list groups by due date or person, and a shared task is only counted once', async ({ board }) => {
   await board.keyboard.press('v')
   await board.getByLabel('Group by').selectOption('due')

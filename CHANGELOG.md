@@ -4,6 +4,8 @@
 
 ### Added
 
+- Sort the list by title A–Z or oldest tasks first.
+
 - See how many tasks match the current search and filters in the board title.
 
 - Move between tasks with the arrow keys. Closing a task keeps your place.

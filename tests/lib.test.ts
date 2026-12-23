@@ -162,8 +162,19 @@ describe('sorting', () => {
     task({ id: 'b', position: 2, due_date: '2026-02-01', created_at: '2026-01-03' }),
     task({ id: 'c', position: 3, due_date: '2026-01-15', priority: 'high', created_at: '2026-01-02' }),
   ]
-  it.each([['board', 'abc'], ['due', 'cba'], ['priority', 'cba'], ['newest', 'bca']] as const)('by %s', (sort, order) =>
+  it.each([['board', 'abc'], ['due', 'cba'], ['priority', 'cba'], ['newest', 'bca'], ['oldest', 'acb']] as const)('by %s', (sort, order) =>
     expect(sortTasks(tasks, sort).map((t) => t.id).join('')).toBe(order))
+
+  it('sorts by title without case sensitivity, using natural numbers and board order on ties', () => {
+    const input = [
+      task({ id: 'a', title: 'Task 10', position: 1 }),
+      task({ id: 'b', title: 'task 2', position: 4 }),
+      task({ id: 'c', title: 'Task 2', position: 2 }),
+      task({ id: 'd', title: 'Alpha', position: 3 }),
+    ]
+    expect(sortTasks(input, 'title').map((t) => t.id)).toEqual(['d', 'c', 'b', 'a'])
+    expect(input.map((t) => t.id)).toEqual(['a', 'b', 'c', 'd'])
+  })
 })
 
 describe('calendar', () => {
