@@ -1,17 +1,20 @@
 import { CalendarDays, X } from 'lucide-react'
+import { cn } from '../../lib/cn'
 import { PRIORITY_META } from '../../lib/constants'
 import { formatDue } from '../../lib/dates'
 import type { QuickAddMatch } from '../../lib/quickAdd'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 
-/** What quick add picked up from the text. Clicking one puts its words back in the title. */
-export function QuickAddMatches({ matches, label, onKeep }: { matches: QuickAddMatch[]; label: string; onKeep: (raw: string) => void }) {
+/** What was picked up from the text. With `onKeep`, clicking one puts its words back in the title. */
+export function QuickAddMatches({ matches, label, onKeep }: { matches: QuickAddMatch[]; label: string; onKeep?: (raw: string) => void }) {
   return (
     <ul className="flex flex-wrap gap-1" aria-label={label}>
       {matches.map((m) => (
         <li key={m.raw} className="max-w-full">
-          <button
+          {!onKeep ? (
+            <span className={CHIP}><Chip match={m} /></span>
+          ) : <button
             type="button"
             // Keep the cursor in the text box, so typing carries on.
             onMouseDown={(e) => e.preventDefault()}
@@ -21,18 +24,28 @@ export function QuickAddMatches({ matches, label, onKeep }: { matches: QuickAddM
               onKeep(m.raw)
             }}
             title={`Keep “${m.raw}” in the title instead`}
-            className="inline-flex h-6 max-w-full items-center gap-1.5 rounded-md bg-surface-2 px-1.5 text-[12px] font-medium text-ink-2 hover:text-ink pointer-coarse:h-8"
+            className={cn(CHIP, 'hover:text-ink pointer-coarse:h-8')}
           >
-            <span className="inline-flex shrink-0" aria-hidden>
-              <MatchIcon match={m} />
-            </span>
-            <span className="truncate">{describe(m)}</span>
+            <Chip match={m} />
             <span className="sr-only">. Keep “{m.raw}” in the title instead</span>
             <X className="size-3 shrink-0" aria-hidden />
-          </button>
+          </button>}
         </li>
       ))}
     </ul>
+  )
+}
+
+const CHIP = 'inline-flex h-6 max-w-full items-center gap-1.5 rounded-md bg-surface-2 px-1.5 text-[12px] font-medium text-ink-2'
+
+function Chip({ match }: { match: QuickAddMatch }) {
+  return (
+    <>
+      <span className="inline-flex shrink-0" aria-hidden>
+        <MatchIcon match={match} />
+      </span>
+      <span className="truncate">{describe(match)}</span>
+    </>
   )
 }
 

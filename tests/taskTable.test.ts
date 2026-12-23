@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { listedTasks } from '../src/lib/taskList'
+import { parseTaskTable } from '../src/lib/taskTable'
+import { tasksCsv } from '../src/lib/taskCsv'
+import type { Task } from '../src/lib/types'
+
+const named = (id: string, name: string) => ({ id, name, color: '#000000', created_at: '' })
+const labels = [named('bug', 'Bug'), named('ux', 'User research')]
+const members = [named('ava', 'Ava Chen'), named('leo', 'Leo Park')]
+const read = (text: string, locale = 'en-US') => parseTaskTable(text, { labels, members, locale })
+const made = (text: string, locale?: string) => listedTasks(read(text, locale)!.tasks, 'todo', [])
+
+describe('reading a spreadsheet of tasks', () => {
+  it.each(['Buy milk, eggs and bread\nCall Sam', 'Task, notes and a pen\nCall Sam', 'Title,Status', 'One\nTwo', '', 'Name, email\nSam, s@example.com'])('leaves an ordinary list alone: %j', (text) => {
+    expect(read(text)).toBeNull()
+  })
+  it('reads pasted cells into every field', () => {
+    expect(made('Task\tStatus\tPriority\tDue\tOwner\tTags\tNotes\nFix login\tDoing\tUrgent\t12/25/2026\tava\tbug; user research\tSee log\nPlan\t\tMedium\t\t\t\t')).toMatchObject([
+      { title: 'Fix login', status: 'in_progress', priority: 'high', due_date: '2026-12-25', assignee_ids: ['ava'], label_ids: ['bug', 'ux'], description: 'See log' },
+      { title: 'Plan', status: 'todo', priority: 'normal', due_date: null, description: null },
+    ])
+  })
+  it('reads quoted commas, quotes and new lines, and keeps each row whole for a retry', () => {
+    const table = read('\uFEFFTitle,Description\r\n"Ship, ""v2""","One\r\nTwo"\r\n,no title\r\nNext,\r\n')!
+    expect(table.tasks.map((t) => [t.title, t.notes])).toEqual([['Ship, "v2"', 'One\nTwo'], ['Next', '']])
+    const again = read([table.header, table.tasks[0].source].join('\n'))!
+    expect(again.tasks).toEqual([table.tasks[0]])
+  })
+  it('brings back Stride’s own export', () => {
+    const task: Task = {
+      id: 'a', user_id: 'u', title: '=Sum of parts', description: 'Notes\n\n- [x] One\n- [ ] Two\n\nRepeats every week', status: 'in_review', priority: 'low',
+      due_date: '2027-01-02', position: 1, created_at: '', updated_at: '', assignee_ids: ['ava', 'leo'], label_ids: ['ux'], comment_count: 2,
+    }
+    const { title, description, status, priority, due_date, assignee_ids, label_ids } = task
+    expect(made(tasksCsv([task], members, labels))).toEqual([{ title, description, status, priority, due_date, assignee_ids, label_ids, position: expect.any(Number) }])
+  })
+  it('works out which number is the day', () => {
+    const due = (dates: string[], locale?: string) => made(['Title;Due', ...dates.map((d) => `x;${d}`)].join('\n'), locale).map((t) => t.due_date)
+    expect(due(['3/4/2026'], 'en-US')).toEqual(['2026-03-04'])
+    expect(due(['3/4/2026'], 'en-GB')).toEqual(['2026-04-03'])
+    expect(due(['3/4/2026', '25/4/26'], 'en-US')).toEqual(['2026-04-03', '2026-04-25'])
+    expect(due(['3.4.2026', '4.25.2026'], 'en-GB')).toEqual(['2026-03-04', '2026-04-25'])
+    expect(due(['2026-12-25T10:00:00Z', 'Dec 5, 2026', '5 December 2026', 'December 5th, 2026'])).toEqual(['2026-12-25', '2026-12-05', '2026-12-05', '2026-12-05'])
+  })
+  it('says what it left out instead of guessing', () => {
+    const table = read('Title,Status,Assignee,Labels,Due\nA,Icebox,Sam,"Bug,Sales",someday\nB,Done,Sam,,2/30/2026')!
+    expect(table.leftOut).toEqual(['someday', 'Sales', 'Sam', 'Icebox', '2/30/2026'])
+    expect(listedTasks(table.tasks, 'in_review', []).map((t) => [t.status, t.label_ids])).toEqual([['in_review', ['bug']], ['done', []]])
+  })
+  it('keeps the whole of a long title', () => {
+    const long = `${'word '.repeat(60)}end`
+    const [task] = made(`Title,Notes\n${long},Extra`)
+    expect(task.title.length).toBeLessThanOrEqual(200)
+    expect(task.description).toBe(`${long}\n\nExtra`)
+  })
+})

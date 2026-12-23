@@ -4,6 +4,8 @@
 
 ### Added
 
+- Add tasks from a spreadsheet: paste the cells or open a CSV file in **Add a list of tasks**. Reads exports from Stride and other task apps.
+
 - Filter tasks due today or in the next seven days, in any view.
 
 - Sort the list by title A–Z or oldest tasks first.
