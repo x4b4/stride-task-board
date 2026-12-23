@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseDescription, serializeDescription, withoutIds } from '../src/lib/checklist'
 import { searchCommandTasks } from '../src/lib/commandSearch'
-import { matchesFilters } from '../src/lib/filters'
+import { activeFilterCount, isFiltering, matchesFilters } from '../src/lib/filters'
 import { nextTask, withRepeat } from '../src/lib/repeat'
 import { tasksCsv } from '../src/lib/taskCsv'
-import { EMPTY_FILTERS, type Status, type Task } from '../src/lib/types'
+import { EMPTY_FILTERS, type Filters, type Status, type Task } from '../src/lib/types'
 import { heldUpBy, readyAfter, waitChoices, waitingTasks, withWaiting } from '../src/lib/waiting'
 
 const task = (id: string, on: string[] = [], status: Status = 'todo') =>
@@ -35,6 +35,23 @@ describe('which tasks wait', () => {
     expect([...waiting.keys()]).toEqual(['c'])
     expect(ids(waiting.get('c'))).toEqual(['a'])
   })
+  it('filters ready and waiting work using all open dependencies, not just the visible tasks', () => {
+    const all = [task('a'), task('b', [], 'done'), task('c', ['a', 'b', 'gone']), task('d', ['b']), task('e', ['a'], 'done')]
+    const waiting = waitingTasks(all)
+    const ready: Filters = { ...EMPTY_FILTERS, availability: ['ready'] }
+    const held: Filters = { ...EMPTY_FILTERS, availability: ['waiting'] }
+    expect(ids(all.filter((t) => matchesFilters(t, ready, waiting)))).toEqual(['a', 'd'])
+    expect(ids(all.filter((t) => matchesFilters(t, held, waiting)))).toEqual(['c'])
+    expect(ids(all.filter((t) => matchesFilters(t, { ...EMPTY_FILTERS, availability: ['ready', 'waiting'] }, waiting)))).toEqual(['a', 'c', 'd'])
+    // Searching for a dependent must not make its hidden blocker disappear.
+    expect(matchesFilters(all[2], { ...EMPTY_FILTERS, search: 'Task c', availability: ['ready'] }, waiting)).toBe(false)
+    expect(matchesFilters(all[2], { ...EMPTY_FILTERS, search: 'Task c', availability: ['waiting'] }, waiting)).toBe(true)
+    const finished = waitingTasks(all.map((t) => t.id === 'a' ? { ...t, status: 'done' as const } : t))
+    expect(matchesFilters(all[2], { ...EMPTY_FILTERS, availability: ['ready'] }, finished)).toBe(true)
+    expect(matchesFilters(all[2], { ...EMPTY_FILTERS, availability: ['waiting'] }, finished)).toBe(false)
+    expect(activeFilterCount({ ...EMPTY_FILTERS, availability: ['waiting'] })).toBe(1)
+    expect(isFiltering({ ...EMPTY_FILTERS, availability: ['ready'] })).toBe(true)
+  })
   it('never offers a choice that would go in a circle', () => {
     const all = [task('a'), task('b', ['a']), task('c', ['b']), task('d'), task('e', [], 'done')]
     const waiting = waitingTasks(all)
@@ -50,7 +67,7 @@ describe('which tasks wait', () => {
 
 it('ids stay out of search and the spreadsheet', () => {
   const all = [task('abc'), task('x', ['abc', 'gone'])]
-  expect(all.filter((t) => matchesFilters(t, { ...EMPTY_FILTERS, search: '#abc' }))).toEqual([])
+  expect(all.filter((t) => matchesFilters(t, { ...EMPTY_FILTERS, search: '#abc' }, waitingTasks(all)))).toEqual([])
   expect(searchCommandTasks([all[1]], '#abc')).toEqual([])
   expect(withoutIds(all[1].description)).toBe('Notes')
   const csv = tasksCsv([all[1]], [], [], all)

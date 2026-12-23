@@ -76,16 +76,20 @@ export const DUE_FILTERS = ['overdue', 'soon', 'none'] as const
 /** `soon` means due today or within two days; `none` means no due date. */
 export type DueFilter = (typeof DUE_FILTERS)[number]
 
+export const AVAILABILITY_FILTERS = ['ready', 'waiting'] as const
+export type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number]
+
 /** Stands in for a member id in filters to match tasks nobody is assigned to. */
 export const UNASSIGNED = 'unassigned'
 
 export interface Filters {
   search: string
   statuses: Status[]
+  availability: AvailabilityFilter[]
   due: DueFilter[]
   priorities: Priority[]
   labelIds: string[]
   memberIds: string[]
 }
 
-export const EMPTY_FILTERS: Filters = { search: '', statuses: [], due: [], priorities: [], labelIds: [], memberIds: [] }
+export const EMPTY_FILTERS: Filters = { search: '', statuses: [], availability: [], due: [], priorities: [], labelIds: [], memberIds: [] }

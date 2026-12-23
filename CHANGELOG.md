@@ -4,6 +4,7 @@
 
 ### Added
 
+- Filter for work that's ready or waiting on another task.
 - Hide the sidebar with its button or `S`, for more room.
 - Tap the three dots to change a task on a phone.
 - Right-click a task, or press `M`, to change it without opening it.

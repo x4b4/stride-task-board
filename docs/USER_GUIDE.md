@@ -69,7 +69,7 @@ Right-click a task in any view, or focus it and press `M`. Set its status, prior
 ## Finding tasks
 
 - **Search** looks in titles and descriptions.
-- **Filter** narrows by status, due date, priority, label or person, including tasks nobody is assigned to. Choices in the same group widen the results; choices in different groups narrow them. For example, select To Do, In Progress and In Review to focus on unfinished work. Remove a status chip or clear the filters to show everything.
+- **Filter** narrows by status, availability, due date, priority, label or person, including tasks nobody is assigned to. Choices in the same group widen the results; choices in different groups narrow them. For example, select To Do, In Progress and In Review to focus on unfinished work. Ready shows unfinished tasks with no open dependencies; Waiting shows tasks waiting on others. Remove a chip or clear the filters to show everything.
 - **Sidebar shortcuts:** click Overdue, Due soon, a teammate, Nobody or a label to filter by it. The numbers are open tasks, red when any is overdue.
 - **Jump to** (`⌘K` / `Ctrl+K`) searches task titles, descriptions and checklists, even when a task is hidden by a filter. The best title matches come first.
 - **Saved filters:** set your search and filters, open Filter, name the combination in **Saved filters**, and click Save. Choose it later to replace the current search and filters. You can save up to eight per workspace in this browser. Remove one using its × button; if its person or label was deleted, the saved filter is unavailable rather than showing unintended tasks. Starting over clears these preferences, and backups do not include them.

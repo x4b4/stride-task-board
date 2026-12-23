@@ -97,7 +97,8 @@ function Workspace({ userId }: { userId: string }) {
   const searchRef = useRef<HTMLInputElement>(null)
 
   const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
-  const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters)), [allTasks, filters])
+  const waiting = useMemo(() => waitingTasks(allTasks), [allTasks])
+  const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters, waiting)), [allTasks, filters, waiting])
   const isFiltered = isFiltering(filters)
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const menuTask = taskMenu ? allTasks.find((t) => t.id === taskMenu.id) : undefined
@@ -108,8 +109,8 @@ function Workspace({ userId }: { userId: string }) {
   }, [missing, closeTask])
 
   const lookups = useMemo(
-    () => ({ members: new Map(members.map((m) => [m.id, m])), labels: new Map(labels.map((l) => [l.id, l])), waiting: waitingTasks(allTasks) }),
-    [members, labels, allTasks],
+    () => ({ members: new Map(members.map((m) => [m.id, m])), labels: new Map(labels.map((l) => [l.id, l])), waiting }),
+    [members, labels, waiting],
   )
 
   const changeView = useCallback((next: View) => {
