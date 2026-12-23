@@ -76,7 +76,7 @@ Calendar view shows the month, with each task on its due date. Search and filter
 - **Busy days** show the first three tasks. **More** shows the rest.
 - **Without a due date** at the top right lists the tasks that can't be on the calendar.
 
-On a phone it's a list of the days that have something due.
+On a phone it's a list of the days that have something due. Tap **Show all days** to plan something on an empty date, including a future month.
 
 ## People and labels
 

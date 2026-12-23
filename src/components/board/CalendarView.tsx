@@ -24,12 +24,13 @@ interface CalendarViewProps {
 /** Tasks by due date: a month grid on wide screens, and a list of the month's busy days on phones. */
 export function CalendarView({ tasks, onOpen, onReschedule, onAdd, onShowUndated }: CalendarViewProps) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
+  const [showAllDays, setShowAllDays] = useState(false)
   const [dragged, setDragged] = useState<Task | null>(null)
   const weeks = useMemo(() => monthWeeks(month, localWeekStart(navigator.language)), [month])
   const byDay = useMemo(() => tasksByDay(tasks), [tasks])
   const undated = tasks.filter((t) => !t.due_date).length
   const today = todayISO()
-  const listed = weeks.flat().filter((d) => d.inMonth && (byDay.has(d.iso) || d.iso === today))
+  const listed = weeks.flat().filter((d) => d.inMonth && (showAllDays || byDay.has(d.iso) || d.iso === today))
 
   // The same feel as the board: a few px before a mouse drag, press-and-hold on touch.
   // There's no keyboard drag here; the date can be changed in the task itself.
@@ -58,6 +59,13 @@ export function CalendarView({ tasks, onOpen, onReschedule, onAdd, onShowUndated
             {undated} without a due date
           </button>
         )}
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pb-2 sm:hidden">
+        <p className="text-[13px] text-ink-3">{showAllDays ? 'Every day this month' : 'Days with tasks'}</p>
+        <Button size="sm" variant={showAllDays ? 'secondary' : 'ghost'} onClick={() => setShowAllDays((value) => !value)} aria-pressed={showAllDays}>
+          Show all days
+        </Button>
       </div>
 
       <DndContext
@@ -117,7 +125,7 @@ export function CalendarView({ tasks, onOpen, onReschedule, onAdd, onShowUndated
                   ))}
                 </ul>
               ) : (
-                <p className="text-[13px] text-ink-3">Nothing due today.</p>
+                <p className="text-[13px] text-ink-3">{d.iso === today ? 'Nothing due today.' : 'Nothing due.'}</p>
               )}
             </section>
           )

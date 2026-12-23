@@ -4,6 +4,8 @@
 
 ### Added
 
+- On a phone, show all calendar days to plan tasks on empty days as well as busy ones.
+
 - Select several tasks in list view to move, reprioritize, reschedule, label, assign or delete them together, with one undo.
 - Quick add understands dates, labels, people and priority: “Fix login #bug @mia !high friday”. It shows what it picked up before you add the task.
 - Calendar view: see the month by due date, drag a task to another day, or add one to a day. On phones it lists the days that have something due.
