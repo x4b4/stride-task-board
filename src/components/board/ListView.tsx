@@ -21,10 +21,11 @@ interface ListViewProps extends CardLookups {
   onOpen: (id: string) => void
   onMenu: OpenTaskMenu
   onToggleDone: (task: Task) => void
+  onExportTasks?: (tasks: Task[]) => void
 }
 
 /** The same tasks as compact rows, in groups, for scanning a long board. */
-export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, members, labels, waiting }: ListViewProps) {
+export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExportTasks, members, labels, waiting }: ListViewProps) {
   const [sort, setSort] = useState<Sort>(() => {
     const saved = prefs.get(SORT_KEY)
     return saved && saved in SORTS ? (saved as Sort) : 'board'
@@ -112,6 +113,7 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, members
           selectAllRef={selectAllRef}
           onSelectAll={(on) => setTicked(new Set(on ? shown.map((t) => t.id) : []))}
           onChange={(change, done) => bulkUpdate(selected, change, done)}
+          onExport={onExportTasks ? () => onExportTasks(selected) : undefined}
           onDelete={() => (deleteTasks(selected), setTicked(null))}
           onClose={() => setTicked(null)}
         />

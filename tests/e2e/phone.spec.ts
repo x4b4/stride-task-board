@@ -141,6 +141,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('phone exports selected tasks (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    await board.getByRole('button', { name: 'Select', exact: true }).tap()
+    const button = board.getByRole('button', { name: 'Export CSV', exact: true })
+    await expect(button).toBeDisabled()
+    // The row label deliberately covers the whole row as a larger touch target.
+    await board.getByText('Design onboarding empty states', { exact: true }).tap()
+    await expect(board.getByRole('checkbox', { name: 'Design onboarding empty states' })).toBeChecked()
+    await expect(button).toBeInViewport()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const [download] = await Promise.all([board.waitForEvent('download'), button.tap()])
+    const csv = await readFile(await download.path(), 'utf8')
+    expect(csv).toContain('Design onboarding empty states')
+    expect(csv).not.toContain('Weekly digest email')
+    await expect(board.getByText('1 selected')).toBeVisible()
+  })
+}
+
 test('a list of tasks can be added on a phone', async ({ board }) => {
   await board.getByRole('button', { name: 'Open menu' }).tap()
   await board.getByRole('button', { name: 'Board options' }).tap()

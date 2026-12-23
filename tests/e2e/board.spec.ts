@@ -598,6 +598,43 @@ test('export uses the current filter and downloads a readable CSV by keyboard', 
   expect(csv).not.toContain('Design onboarding empty states')
 })
 
+test('export only visible selected tasks, with each task once and readable dependencies', async ({ board }) => {
+  await board.getByRole('button', { name: 'List view' }).click()
+  await board.getByLabel('Group by').selectOption('person')
+  await board.getByRole('button', { name: 'Select', exact: true }).click()
+  const button = board.getByRole('button', { name: 'Export CSV', exact: true })
+  await expect(button).toBeDisabled()
+
+  const shortcut = 'Keyboard shortcuts for the whole board'
+  await board.getByRole('region', { name: 'Ava Chen' }).getByRole('checkbox', { name: shortcut }).press('Space')
+  await expect(board.getByRole('region', { name: 'Leo Park' }).getByRole('checkbox', { name: shortcut })).toBeChecked()
+  const nobody = board.getByRole('region', { name: 'Nobody assigned' })
+  await nobody.getByRole('checkbox', { name: 'Let people reorder labels' }).press('Space')
+  await expect(board.getByText('2 selected')).toBeVisible()
+
+  const exportSelection = async () => {
+    const [download] = await Promise.all([board.waitForEvent('download'), button.press('Enter')])
+    expect(download.suggestedFilename()).toMatch(/^stride-tasks-\d{4}-\d{2}-\d{2}\.csv$/)
+    return readFile(await download.path(), 'utf8')
+  }
+  let csv = await exportSelection()
+  expect(csv.match(/"Keyboard shortcuts for the whole board","In Progress"/g)).toHaveLength(1)
+  expect(csv).toContain('"Let people reorder labels","To Do"')
+  expect(csv).toContain('Waiting on Fix drag flicker in Safari')
+  expect(csv).not.toContain('"Fix drag flicker in Safari","In Progress"')
+  expect(csv).not.toContain('Weekly digest email')
+  await expect(board.getByText('2 selected')).toBeVisible()
+
+  // Folding a section removes its uniquely shown selection.
+  await nobody.getByRole('button', { name: /^Nobody assigned/ }).press('Enter')
+  await expect(board.getByText('1 selected')).toBeVisible()
+  csv = await exportSelection()
+  expect(csv).toContain('"Keyboard shortcuts for the whole board","In Progress"')
+  expect(csv).not.toContain('Let people reorder labels')
+  await board.getByLabel('Search tasks').filter({ visible: true }).fill('Weekly digest email')
+  await expect(button).toBeDisabled()
+})
+
 const paste = (board: Page, text: string) =>
   board.evaluate((value) => {
     const data = new DataTransfer()
