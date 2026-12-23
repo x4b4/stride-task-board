@@ -13,6 +13,7 @@ import { CreateTaskModal } from './components/task/CreateTaskModal'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { Button } from './components/ui/Button'
 import { useCreateTask, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
+import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
 import { todayISO } from './lib/dates'
@@ -68,13 +69,18 @@ function Workspace({ userId }: { userId: string }) {
   const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
   const [listing, setListing] = useState<{ status: Status; text?: string } | null>(null)
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
-  const [openTaskId, setOpenTaskId] = useState<string | null>(null)
+  const [openTaskId, setOpenTaskId, closeTask] = useOpenTask()
   const searchRef = useRef<HTMLInputElement>(null)
 
   const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
   const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters)), [allTasks, filters])
   const isFiltered = isFiltering(filters)
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
+  // Deleted elsewhere, or an old link.
+  const missing = tasksQuery.isSuccess && !!openTaskId && !openTask
+  useEffect(() => {
+    if (missing) closeTask()
+  }, [missing, closeTask])
 
   const lookups = useMemo(
     () => ({ members: new Map(members.map((m) => [m.id, m])), labels: new Map(labels.map((l) => [l.id, l])) }),
@@ -229,7 +235,7 @@ function Workspace({ userId }: { userId: string }) {
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} onClose={() => setCreating(null)} />}
       {listing && <AddListModal initialStatus={listing.status} initialText={listing.text} onClose={() => setListing(null)} />}
-      {openTask && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={() => setOpenTaskId(null)} onOpen={setOpenTaskId} />}
+      {openTask && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} />}
     </div>
   )
 }
