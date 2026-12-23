@@ -2,7 +2,7 @@
 
 <img src="brand/stride-mark.svg" alt="The Stride mark" width="96">
 
-The mark is two interlocking steps that form an S. The slant leans forward, and the lower step is the one that's just landed.
+The mark is a short checklist and a blue check: a simple way to show planned work turning into finished work. It sits on a deep navy tile.
 
 ## Files
 
@@ -19,13 +19,16 @@ The word is drawn as shapes, so no font is needed. Keep space around the logo of
 
 | Name | Hex | Role |
 | --- | --- | --- |
-| Cobalt | `#2B50E2` | Main actions, the mark |
+| Cobalt | `#2B50E2` | Main actions |
+| Icon navy | `#07133F` | Logo tile |
+| Icon white | `#F8FAFC` | Checklist lines |
+| Electric blue | `#0794F6` | Logo check |
 | Volt | `#D5F74A` | Progress. Only on Cobalt or Navy, never as text on white |
 | Navy | `#14204F` | The progress panel |
 | Ink | `#10172B` | Text |
 | Mist | `#F3F5FA` | Background |
 
-The slanted bar from the mark repeats in column headings and the progress track. Dark mode has its own values, in `src/index.css`.
+The slanted bars in column headings and the progress track preserve the board’s visual rhythm. Dark mode has its own values, in `src/index.css`.
 
 ## Type
 
