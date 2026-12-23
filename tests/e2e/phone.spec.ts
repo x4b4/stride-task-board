@@ -106,3 +106,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(csv).toContain('Design onboarding empty states')
   })
 }
+
+test('a list of tasks can be added on a phone', async ({ board }) => {
+  await board.getByRole('button', { name: 'Open menu' }).tap()
+  await board.getByRole('button', { name: 'Board options' }).tap()
+  await board.getByRole('button', { name: 'Add a list of tasks' }).tap()
+  const dialog = board.getByRole('dialog', { name: 'Add a list of tasks' })
+  await dialog.getByLabel('Your list').fill('- Milk #bug @mia !high tomorrow\n- Bread\n  - Rye')
+  const add = dialog.getByRole('button', { name: 'Add 2 tasks' })
+  await expect(add).toBeInViewport()
+  expect(await board.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await add.tap()
+  await expect(board.getByText('2 tasks added')).toBeVisible()
+})
