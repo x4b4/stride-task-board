@@ -36,6 +36,23 @@ test('calendar lists the month’s busy days on a phone', async ({ board }) => {
   expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('match count fits a phone (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme })
+    const summary = board.locator('main p[aria-live="polite"]').first()
+    const search = board.getByLabel('Search tasks').filter({ visible: true })
+    await search.fill('digest email')
+    await expect(summary).toHaveText('1 match · 8 total')
+    await expect(summary).toBeVisible()
+    expect(await summary.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await search.fill('no exact match for this')
+    await expect(summary).toHaveText('0 matches · 8 total')
+    await board.getByRole('button', { name: 'Show everything' }).tap()
+    await expect(summary).toHaveText('6 open, 1 overdue')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
 test('status filter is usable on a phone', async ({ board }) => {
   await board.getByRole('button', { name: /^Filter/ }).tap()
   await board.getByRole('checkbox', { name: 'In Review', exact: true }).check()

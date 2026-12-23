@@ -226,6 +226,25 @@ test('search, filter and clear', async ({ board }) => {
   await expect(board.getByRole('group', { name: 'Press Enter' })).toHaveCount(8)
 })
 
+test('match count follows search and filters across views', async ({ board }) => {
+  const summary = board.locator('main p[aria-live="polite"]').first()
+  await expect(summary).toHaveText('6 open, 1 overdue')
+  await board.keyboard.press('/')
+  await board.keyboard.type('digest email')
+  await expect(summary).toHaveText('1 match · 8 total')
+  await board.getByRole('button', { name: 'Filter' }).click()
+  await board.getByRole('checkbox', { name: 'To Do', exact: true }).check()
+  await expect(summary).toHaveText('0 matches · 8 total')
+  await board.keyboard.press('Escape')
+  await board.getByRole('button', { name: 'Remove filter: To Do' }).click()
+  for (const view of ['List view', 'Calendar view']) {
+    await board.getByRole('button', { name: view }).click()
+    await expect(summary).toHaveText('1 match · 8 total')
+  }
+  await board.getByRole('button', { name: 'Clear search' }).click()
+  await expect(summary).toHaveText('6 open, 1 overdue')
+})
+
 test('status filters work with the keyboard, combine, and carry to list view', async ({ board }) => {
   await board.getByRole('button', { name: /^Filter/ }).focus()
   await board.keyboard.press('Enter')

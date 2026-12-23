@@ -260,7 +260,7 @@ function Workspace({ userId }: { userId: string }) {
           labels={labels}
           view={view}
           onViewChange={changeView}
-          summary={tasksQuery.isSuccess ? summarize(allTasks) : 'Loading…'}
+          summary={tasksQuery.isSuccess ? (isFiltered ? `${visibleTasks.length} ${visibleTasks.length === 1 ? 'match' : 'matches'} · ${allTasks.length} total` : summarize(allTasks)) : 'Loading…'}
           onCreate={() => setCreateStatus('todo')}
           onOpenMenu={() => setMenuOpen(true)}
           onShowSidebar={sidebarHidden ? toggleSidebar : undefined}
