@@ -27,8 +27,12 @@ export function TaskDetailDrawer({ task, onClose, onOpen }: { task: Task; onClos
   const { prose, items, repeat } = parseDescription(task.description)
   const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat) => {
     const description = serializeDescription(nextProse, nextItems, nextRepeat)
-    if ((description?.length ?? 0) > 5000) return void toast.error('That’s too long', { description: 'The description and checklist share a 5,000 character limit.' })
+    if ((description?.length ?? 0) > 5000) {
+      toast.error('That’s too long', { description: 'The description and checklist share a 5,000 character limit.' })
+      return false
+    }
     update(task.id, { description })
+    return true
   }
 
   const setRepeat = (next: Repeat | undefined) => {
