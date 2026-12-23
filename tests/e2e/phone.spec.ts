@@ -15,6 +15,10 @@ test('fits the screen, and the menu and tasks open', async ({ board }) => {
   await board.getByRole('button', { name: 'List view' }).tap()
   await expect(board.getByLabel('Sort by')).toBeVisible()
   expect(await fits()).toBe(true)
+  for (const by of ['due', 'person', 'label']) {
+    await board.getByLabel('Group by').selectOption(by)
+    expect(await fits(), by).toBe(true)
+  }
 })
 
 test('calendar lists the month’s busy days on a phone', async ({ board }) => {

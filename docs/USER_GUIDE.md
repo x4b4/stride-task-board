@@ -53,7 +53,14 @@ Click a card to open it. Changes save as you go; there's no save button.
 - **Sidebar shortcuts:** click Overdue, Due soon, a teammate or a label to filter by it.
 - **Jump to** (`⌘K` / `Ctrl+K`) opens any task, even one hidden by a filter.
 
-In list view, **Sort by** orders each group by due date, priority or newest. The board itself keeps the order you drag cards into.
+In list view, **Group by** splits the list the way you want to look at it:
+
+- **Status**, the same as the board's columns
+- **Due date:** Overdue, Today, Next 7 days, Later, No due date and Finished
+- **Person**, to see who has what and what nobody has picked up
+- **Priority** or **Label**
+
+A task with two people or two labels shows in both groups. **Sort by** orders each group by due date, priority or newest. Both choices are remembered in this browser. The board itself keeps the order you drag cards into.
 
 "Due soon" means today or in the next two days. Finished tasks are never overdue.
 

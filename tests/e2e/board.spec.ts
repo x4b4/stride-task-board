@@ -192,6 +192,29 @@ test('list view sorts, and both choices are remembered', async ({ board }) => {
   await expect(board.getByRole('region', { name: 'To Do' }).getByRole('listitem').last()).toContainText('Interview five people')
 })
 
+test('the list groups by due date or person, and a shared task is only counted once', async ({ board }) => {
+  await board.keyboard.press('v')
+  await board.getByLabel('Group by').selectOption('due')
+  await expect(board.getByRole('region', { name: 'Finished' }).getByRole('listitem')).not.toHaveCount(0)
+  await expect(board.getByRole('region', { name: 'To Do' })).toHaveCount(0)
+  await board.reload()
+  await expect(board.getByLabel('Group by')).toHaveValue('due')
+
+  await board.getByLabel('Group by').selectOption('person')
+  await board.getByText('Weekly digest email').first().click()
+  await board.getByRole('dialog').getByRole('button', { name: 'Mia Lopez' }).click()
+  await board.getByRole('dialog').getByRole('button', { name: 'Leo Park' }).click()
+  await board.keyboard.press('Escape')
+  const rows = board.getByRole('listitem').filter({ hasText: 'Weekly digest email' })
+  expect(await rows.count()).toBeGreaterThan(1)
+  await board.getByRole('button', { name: 'Select', exact: true }).click()
+  await rows.first().getByRole('checkbox').press('Space')
+  await expect(rows.last().getByRole('checkbox')).toBeChecked()
+  await expect(board.getByText('1 selected')).toBeVisible()
+  await board.getByLabel('Select all').check()
+  await expect(board.getByText('8 selected')).toBeVisible()
+})
+
 // The sample's dates follow today, so these pin the clock to the middle of a month.
 test.describe('calendar view', () => {
   test.beforeEach(async ({ page }) => {
@@ -353,6 +376,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape')
     await page.keyboard.press('v')
     await audit('list')
+    await page.getByLabel('Group by').selectOption('due')
+    await audit('list grouped by due date')
     await page.getByRole('button', { name: 'Select', exact: true }).click()
     await page.getByLabel('Select all').check()
     await page.getByRole('button', { name: 'Due date' }).click()

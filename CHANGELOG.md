@@ -4,6 +4,7 @@
 
 ### Added
 
+- Group the list view by due date, person, priority or label, not just status. Due date shows what's overdue, due today and coming up in the next 7 days.
 - On a phone, show all calendar days to plan tasks on empty days as well as busy ones.
 
 - Select several tasks in list view to move, reprioritize, reschedule, label, assign or delete them together, with one undo.

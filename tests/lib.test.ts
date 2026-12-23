@@ -4,6 +4,7 @@ import { localWeekStart, monthWeeks, shiftMonth, tasksByDay } from '../src/lib/c
 import { parseDescription, serializeDescription } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters, toggleIn } from '../src/lib/filters'
+import { groupTasks, type Grouping } from '../src/lib/group'
 import { between, GAP, topOf } from '../src/lib/position'
 import { linkify } from '../src/lib/linkify'
 import { parseQuickAdd, quickAddFields } from '../src/lib/quickAdd'
@@ -94,6 +95,55 @@ describe('positions', () => {
     const tasks = [task({ position: 500 }), task({ position: 100, status: 'done' })]
     expect(topOf(tasks, 'todo')).toBe(500 - GAP)
     expect(topOf(tasks, 'in_review')).toBe(GAP)
+  })
+})
+
+describe('grouping the list', () => {
+  const now = new Date(2026, 5, 10, 23, 30)
+  const person = (id: string, name: string) => ({ id, name, color: '#2B6BE4', created_at: '' })
+  const members = new Map(['z:Ana', 'a:Zoe'].map((x) => x.split(':')).map(([id, name]) => [id, person(id, name)]))
+  const labels = new Map([['bug', person('bug', 'Bug')]])
+  const show = (tasks: Task[], by: Grouping, sort: Parameters<typeof groupTasks>[2] = 'board') =>
+    groupTasks(tasks, by, sort, { members, labels }, now).map((g) => `${g.name}: ${g.tasks.map((t) => t.id).join(' ')}`)
+
+  it('sorts due dates into calendar days, soonest first, and never calls finished work overdue', () => {
+    const due = (id: string, due_date: string | null, over: Partial<Task> = {}) => task({ id, due_date, ...over })
+    const tasks = [
+      due('later', '2026-06-18'), due('week2', '2026-06-17'), due('week1', '2026-06-11'), due('today', '2026-06-10'),
+      due('late', '2026-06-09', { position: 1 }), due('older', '2025-12-31', { position: 9 }), due('never', null), due('finished', '2026-06-01', { status: 'done' }),
+    ]
+    const groups = ['Overdue: older late', 'Today: today', 'Next 7 days: week1 week2', 'Later: later', 'No due date: never', 'Finished: finished']
+    expect(show(tasks, 'due')).toEqual(groups)
+    expect(show([tasks[6]], 'due')).toEqual(['No due date: never'])
+  })
+  it('puts a shared task under each person, by name, and finished tasks last', () => {
+    const tasks = [
+      task({ id: 'both', assignee_ids: ['z', 'a'], status: 'done', position: 1 }),
+      task({ id: 'zoe', assignee_ids: ['a'], position: 5 }),
+      task({ id: 'nobody' }),
+      task({ id: 'removed', assignee_ids: ['gone'], status: 'in_progress' }),
+    ]
+    expect(show(tasks, 'person')).toEqual(['Ana: both', 'Zoe: zoe both', 'Nobody assigned: nobody removed'])
+    expect(show(tasks, 'person', 'newest')[1]).toBe('Zoe: zoe both')
+  })
+  it('follows the board column by column inside a priority or label', () => {
+    const tasks = [
+      task({ id: 'review', status: 'in_review', position: 1, priority: 'high', label_ids: ['bug'] }),
+      task({ id: 'todo2', position: 9, priority: 'high' }),
+      task({ id: 'todo1', position: 2, priority: 'high', label_ids: ['bug'] }),
+      task({ id: 'low', priority: 'low' }),
+    ]
+    expect(show(tasks, 'priority')).toEqual(['High: todo1 todo2 review', 'Low: low'])
+    expect(show(tasks, 'label')[0]).toBe('Bug: todo1 review')
+  })
+  it('loses no task, whichever way it groups', () => {
+    const tasks = Array.from({ length: 40 }, (_, i) =>
+      task({ id: `t${i}`, status: (['todo', 'done', 'in_review', 'in_progress'] as const)[i % 4], priority: (['high', 'low', 'normal'] as const)[i % 3], due_date: i % 5 ? `2026-06-${10 + (i % 15)}` : null, assignee_ids: i % 2 ? ['z', 'a'] : [], label_ids: i % 3 ? [] : ['bug'] }),
+    )
+    for (const by of ['status', 'due', 'person', 'priority', 'label'] as const) {
+      const ids = groupTasks(tasks, by, 'priority', { members, labels }, now).flatMap((g) => g.tasks.map((t) => t.id))
+      expect(new Set(ids).size, by).toBe(40)
+    }
   })
 })
 

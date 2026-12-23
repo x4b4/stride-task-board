@@ -2,12 +2,12 @@ import { ListChecks, MessageSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
 import { rangeBetween } from '../../lib/bulk'
-import { STATUS_META } from '../../lib/constants'
 import { parseDescription } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
-import { sortTasks, SORTS, type Sort } from '../../lib/sort'
-import { prefs, SORT_KEY } from '../../lib/storage'
-import { STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
+import { GROUPINGS, groupTasks, type Grouping } from '../../lib/group'
+import { SORTS, type Sort } from '../../lib/sort'
+import { GROUP_KEY, prefs, SORT_KEY } from '../../lib/storage'
+import { type Label, type Task, type TeamMember } from '../../lib/types'
 import { AvatarStack } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
@@ -20,16 +20,19 @@ interface ListViewProps extends CardLookups {
   onToggleDone: (task: Task) => void
 }
 
-/** The same tasks as compact rows, grouped by status, for scanning a long board. */
+/** The same tasks as compact rows, in groups, for scanning a long board. */
 export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListViewProps) {
   const [sort, setSort] = useState<Sort>(() => {
     const saved = prefs.get(SORT_KEY)
     return saved && saved in SORTS ? (saved as Sort) : 'board'
   })
-  const groups = STATUSES.map((status) => ({
-    status,
-    tasks: sortTasks(tasks.filter((t) => t.status === status), sort),
-  })).filter((g) => g.tasks.length > 0)
+  const [by, setBy] = useState<Grouping>(() => {
+    const saved = prefs.get(GROUP_KEY)
+    return saved && Object.hasOwn(GROUPINGS, saved) ? (saved as Grouping) : 'status'
+  })
+  const groups = groupTasks(tasks, by, sort, { members, labels })
+  // A task can be in two groups (two people, say), so a row is a group and a task.
+  const rows = groups.flatMap((g) => g.tasks.map((task) => ({ key: `${g.key}:${task.id}`, task })))
 
   // Ids of ticked tasks, or null when not selecting. Only the ones on screen count,
   // so a filter can never leave you changing tasks you can't see.
@@ -38,7 +41,7 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
   const selectAllRef = useRef<HTMLInputElement>(null)
   const selectButtonRef = useRef<HTMLButtonElement>(null)
   const selecting = ticked !== null
-  const shown = groups.flatMap((g) => g.tasks)
+  const shown = [...new Map(rows.map((r) => [r.task.id, r.task])).values()]
   const selected = shown.filter((t) => ticked?.has(t.id))
   const bulkUpdate = useBulkUpdate()
   const deleteTasks = useDeleteTasks()
@@ -63,10 +66,11 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
     if (selectAllRef.current) selectAllRef.current.indeterminate = partly
   }, [partly, selecting])
 
-  const tick = (id: string, range: boolean) => {
+  const tick = (row: string, id: string, range: boolean) => {
     const on = !ticked?.has(id)
-    const ids = range ? rangeBetween(shown.map((t) => t.id), lastTicked.current, id) : [id]
-    lastTicked.current = id
+    const between = new Set(range ? rangeBetween(rows.map((r) => r.key), lastTicked.current, row) : [row])
+    const ids = rows.filter((r) => between.has(r.key)).map((r) => r.task.id)
+    lastTicked.current = row
     setTicked((cur) => {
       const next = new Set(cur)
       ids.forEach((x) => (on ? next.add(x) : next.delete(x)))
@@ -93,41 +97,44 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
           onClose={() => setTicked(null)}
         />
       )}
-      <div className="float-right flex h-9 items-center gap-3">
-        {!selecting && (
-          <Button ref={selectButtonRef} size="sm" variant="ghost" onClick={() => ((lastTicked.current = null), setTicked(new Set()))}>
-            <ListChecks className="size-4" />
-            Select
-          </Button>
-        )}
-        <label className="flex items-center gap-2 text-[13px] text-ink-3">
-          Sort by
-          <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as Sort)
-              prefs.set(SORT_KEY, e.target.value)
-            }}
-            className="h-8 rounded-lg bg-surface px-2 text-[13px] font-medium text-ink shadow-card"
-          >
-            {Object.entries(SORTS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+      {/* On a phone these get a row of their own, and Select sits beside the first heading. */}
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1 max-sm:mb-1 sm:float-right">
+        <Choice
+          name="Group by"
+          value={by}
+          options={GROUPINGS}
+          onChange={(value) => {
+            setBy(value)
+            prefs.set(GROUP_KEY, value)
+            lastTicked.current = null
+          }}
+        />
+        <Choice
+          name="Sort by"
+          value={sort}
+          options={SORTS}
+          onChange={(value) => {
+            setSort(value)
+            prefs.set(SORT_KEY, value)
+          }}
+        />
       </div>
+      {!selecting && (
+        <Button ref={selectButtonRef} size="sm" variant="ghost" className="float-right mt-0.5 sm:mr-3" onClick={() => ((lastTicked.current = null), setTicked(new Set()))}>
+          <ListChecks className="size-4" />
+          Select
+        </Button>
+      )}
       {groups.map((g) => (
-        <section key={g.status} aria-label={STATUS_META[g.status].label} className="mb-5">
+        <section key={g.key} aria-label={g.name} className="mb-5">
           <h2 className="flex h-9 items-center gap-2 font-display text-[15px] font-bold">
-            <span className="h-4 w-1.5 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: STATUS_META[g.status].color }} aria-hidden />
-            {STATUS_META[g.status].label}
+            <span className="h-4 w-1.5 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: g.color }} aria-hidden />
+            <span className="min-w-0 truncate">{g.name}</span>
             <span className="font-sans text-[13px] font-medium text-ink-3 tabular">{g.tasks.length}</span>
           </h2>
           <ul className="overflow-hidden rounded-2xl bg-surface shadow-card">
             {g.tasks.map((task) => (
-              <Row key={task.id} task={task} onOpen={onOpen} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} />
+              <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} />
             ))}
           </ul>
         </section>
@@ -136,16 +143,44 @@ export function ListView({ tasks, onOpen, onToggleDone, members, labels }: ListV
   )
 }
 
+interface ChoiceProps<T extends string> {
+  name: string
+  value: T
+  options: Record<T, string>
+  onChange: (value: T) => void
+}
+
+function Choice<T extends string>({ name, value, options, onChange }: ChoiceProps<T>) {
+  return (
+    <label className="flex items-center gap-2 text-[13px] whitespace-nowrap text-ink-3">
+      {name}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="h-8 rounded-lg bg-surface px-2 text-[13px] font-medium text-ink shadow-card"
+      >
+        {(Object.entries(options) as [T, string][]).map(([key, label]) => (
+          <option key={key} value={key}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 interface RowProps extends CardLookups {
+  /** Its place in the list. Unlike the task's id, no two rows share it. */
+  row: string
   task: Task
   onOpen: (id: string) => void
   onToggleDone: (t: Task) => void
   /** null when not selecting. */
   ticked: boolean | null
-  onTick: (id: string, range: boolean) => void
+  onTick: (row: string, id: string, range: boolean) => void
 }
 
-function Row({ task, onOpen, onToggleDone, ticked, onTick, members, labels }: RowProps) {
+function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels }: RowProps) {
   const { items } = parseDescription(task.description)
   const done = task.status === 'done'
   // The ::after covers the row, so all of it is clickable but it's still one real control.
@@ -153,7 +188,7 @@ function Row({ task, onOpen, onToggleDone, ticked, onTick, members, labels }: Ro
     'min-w-0 flex-1 basis-40 text-left text-[14px] font-medium after:absolute after:inset-0',
     done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink',
   )
-  const boxId = `select-${task.id}`
+  const boxId = `select-${row}`
   return (
     <li
       className={cn(
@@ -170,7 +205,7 @@ function Row({ task, onOpen, onToggleDone, ticked, onTick, members, labels }: Ro
           id={boxId}
           type="checkbox"
           checked={ticked}
-          onChange={(e) => onTick(task.id, (e.nativeEvent as MouseEvent).shiftKey === true)}
+          onChange={(e) => onTick(row, task.id, (e.nativeEvent as MouseEvent).shiftKey === true)}
           className="mx-px size-4 shrink-0 accent-[var(--accent)]"
         />
       )}
