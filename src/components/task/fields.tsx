@@ -1,11 +1,11 @@
-import { Check, ChevronDown, Repeat as RepeatIcon, X } from 'lucide-react'
-import { useRef, type ReactNode } from 'react'
+import { Check, ChevronDown, Plus, Repeat as RepeatIcon, X } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
 import { repeatLabel } from '../../lib/repeat'
-import { PRIORITIES, REPEATS, STATUSES, type Label, type Priority, type Repeat, type Status, type TeamMember } from '../../lib/types'
+import { PRIORITIES, REPEATS, STATUSES, type Label, type Priority, type Repeat, type Status, type Task, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Popover } from '../ui/Popover'
@@ -77,6 +77,73 @@ export function RepeatPicker({ value, onChange }: { value: Repeat | undefined; o
         ))
       }
     </Popover>
+  )
+}
+
+/** Another task, by name. Click to open it. */
+export function TaskChip({ task, onOpen, onRemove }: { task: Task; onOpen: (id: string) => void; onRemove?: () => void }) {
+  return (
+    <span className="inline-flex h-8 max-w-full items-center rounded-lg bg-surface-2 text-[13px] font-medium text-ink">
+      <button type="button" onClick={() => onOpen(task.id)} className="inline-flex h-full min-w-0 items-center gap-1.5 rounded-lg px-2 hover:underline">
+        <StatusIcon status={task.status} />
+        <span className="truncate">{task.title}</span>
+      </button>
+      {onRemove && (
+        <button type="button" onClick={onRemove} aria-label={`Stop waiting on ${task.title}`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:text-ink">
+          <X className="size-3.5" />
+        </button>
+      )}
+    </span>
+  )
+}
+
+export function WaitPicker({ value, choices, onOpen, onChange }: { value: Task[]; choices: Task[]; onOpen: (id: string) => void; onChange: (ids: string[]) => void }) {
+  const [query, setQuery] = useState('')
+  const found = choices.filter((t) => t.title.toLowerCase().includes(query.trim().toLowerCase()))
+  const ids = value.map((t) => t.id)
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {value.map((t) => (
+        <TaskChip key={t.id} task={t} onOpen={onOpen} onRemove={() => onChange(ids.filter((id) => id !== t.id))} />
+      ))}
+      <Popover
+        className="w-72 max-w-[calc(100vw-24px)]"
+        trigger={({ open, toggle }) => (
+          <button type="button" onClick={() => (setQuery(''), toggle())} aria-expanded={open} aria-label={value.length > 0 ? 'Wait on another task' : 'Waiting on: Nothing'} className={cn(pillTrigger, 'text-ink-3')}>
+            {value.length > 0 ? <Plus className="size-3.5" /> : <>Nothing<ChevronDown className="size-3.5" /></>}
+          </button>
+        )}
+      >
+        {(close) => {
+          const pick = (t: Task) => (onChange([...ids, t.id]), close())
+          return (
+            <>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault()
+                  if (found[0]) pick(found[0])
+                }}
+                placeholder="Find a task"
+                aria-label="Find a task"
+                className="mb-1 h-9 w-full rounded-lg bg-surface-2 px-2.5 text-[13.5px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
+              />
+              <div className="scrollbar-thin max-h-56 overflow-y-auto">
+                {found.map((t) => (
+                  <MenuItem key={t.id} onClick={() => pick(t)}>
+                    <StatusIcon status={t.status} />
+                    <span className="truncate">{t.title}</span>
+                  </MenuItem>
+                ))}
+                {found.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-3">No open tasks found.</p>}
+              </div>
+            </>
+          )
+        }}
+      </Popover>
+    </div>
   )
 }
 

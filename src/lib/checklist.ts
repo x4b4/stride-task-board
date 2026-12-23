@@ -4,7 +4,8 @@ import { REPEATS, type Repeat } from './types'
  * Checklists live inside the task description as Markdown task items
  * (`- [ ] Write tests`), so they need no extra table and stay readable anywhere
  * the description is shown. The UI edits the prose and the items separately.
- * A repeating task has a line of its own, `Repeats every week`, for the same reason.
+ * A repeating task has a line of its own, `Repeats every week`, for the same reason,
+ * and one that waits on others has `Waiting on #<id>, #<id>`.
  */
 export interface ChecklistItem {
   text: string
@@ -13,25 +14,44 @@ export interface ChecklistItem {
 
 const ITEM = /^\s*[-*] \[([ xX])\] (.*)$/
 const REPEAT = /^Repeats every (.+)$/i
+const WAITING = /^Waiting on (#[\w-]+(?:, #[\w-]+)*)$/
+const waitsOf = (line: string) => WAITING.exec(line.trim())?.[1].split(', ').map((id) => id.slice(1))
 const repeatOf = (line: string) => REPEATS.find((r) => r === REPEAT.exec(line.trim())?.[1].toLowerCase())
 
-export function parseDescription(description: string | null): { prose: string; items: ChecklistItem[]; repeat?: Repeat } {
+export function parseDescription(description: string | null): { prose: string; items: ChecklistItem[]; repeat?: Repeat; waitsOn?: string[] } {
   const prose: string[] = []
   const items: ChecklistItem[] = []
   let repeat: Repeat | undefined
+  let waitsOn: string[] | undefined
   for (const line of (description ?? '').split('\n')) {
     const m = ITEM.exec(line)
     const every = repeatOf(line)
+    const waits = waitsOf(line)
     if (m) items.push({ done: m[1] !== ' ', text: m[2].trim() })
     else if (every) repeat = every
+    else if (waits) waitsOn = [...new Set([...(waitsOn ?? []), ...waits])]
     else prose.push(line)
   }
-  return { prose: prose.join('\n').trim(), items, repeat }
+  return { prose: prose.join('\n').trim(), items, repeat, waitsOn }
 }
 
-export function serializeDescription(prose: string, items: ChecklistItem[], repeat?: Repeat): string | null {
+export function serializeDescription(prose: string, items: ChecklistItem[], repeat?: Repeat, waitsOn: string[] = []): string | null {
   const list = items.map((i) => `- [${i.done ? 'x' : ' '}] ${i.text}`).join('\n')
-  return [prose.trim(), list, repeat && `Repeats every ${repeat}`].filter(Boolean).join('\n\n') || null
+  const waits = waitsOn.length > 0 && `Waiting on ${waitsOn.map((id) => `#${id}`).join(', ')}`
+  return [prose.trim(), list, repeat && `Repeats every ${repeat}`, waits].filter(Boolean).join('\n\n') || null
+}
+
+/** The description with task ids replaced by titles, or left out, for places people read or search. */
+export function withoutIds(description: string | null, titleOf?: (id: string) => string | undefined): string {
+  const lines = (description ?? '').split('\n')
+  if (!lines.some(waitsOf)) return description ?? ''
+  const readable = lines.flatMap((line) => {
+    const waits = waitsOf(line)
+    if (!waits) return [line]
+    const titles = waits.map((id) => titleOf?.(id)).filter(Boolean)
+    return titles.length > 0 ? [`Waiting on ${titles.join('; ')}`] : []
+  })
+  return readable.join('\n').trim()
 }
 
 /** Reset checked items and remove recognized repeat lines without expanding or changing the prose. */

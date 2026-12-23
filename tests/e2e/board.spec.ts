@@ -862,3 +862,33 @@ test('edit a checklist item in place with the keyboard and keep its checkmark', 
   await expect(panel.getByRole('button', { name: 'Repeat: Every week' })).toBeVisible()
   await expect(panel.getByLabel('Add a description…')).toHaveValue('Illustrations and copy for the first-run board.')
 })
+
+test('a task waits on another until that one is done', async ({ board }) => {
+  const title = 'Design onboarding empty states'
+  const first = 'Weekly digest email'
+  await card(board, title).click()
+  const drawer = board.getByRole('dialog')
+  await drawer.getByRole('button', { name: 'Waiting on: Nothing' }).click()
+  await drawer.getByLabel('Find a task').fill('digest')
+  await board.keyboard.press('Enter')
+  await expect(drawer.getByRole('button', { name: `Stop waiting on ${first}` })).toBeVisible()
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+
+  // The other task shows it from its side, and can't be made to wait in return.
+  await drawer.getByRole('button', { name: first, exact: true }).click()
+  await expect(drawer.getByText('Holding up')).toBeVisible()
+  await drawer.getByRole('button', { name: 'Waiting on: Nothing' }).click()
+  await drawer.getByLabel('Find a task').fill('onboarding')
+  await expect(drawer.getByText('No open tasks found.')).toBeVisible()
+  await board.keyboard.press('Escape')
+  await board.keyboard.press('Escape')
+
+  await expect(card(board, title)).toContainText('Waiting')
+  await board.reload()
+  await expect(card(board, title)).toContainText('Waiting')
+  await card(board, first).getByRole('button', { name: /done/i }).click()
+  await expect(board.getByText(`Ready to start: ${title}`)).toBeVisible()
+  await expect(card(board, title)).not.toContainText('Waiting')
+  await undo(board)
+  await expect(card(board, title)).toContainText('Waiting')
+})

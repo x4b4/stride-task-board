@@ -58,6 +58,7 @@ Click a card to open it. Changes save as you go; there's no save button. The bro
 - **Checklist:** type an item and press `Enter`. Use the pencil to edit an item in place. The card shows how many are done. Pasting lines like `- [ ] Call Sam` into the description turns them into items.
 - **Due date:** pick a date, or use Today, Tomorrow or In a week.
 - **Repeat:** choose every day, weekday, week, 2 weeks or month. When you finish the task, a new one appears in To Do with the next date and an unticked checklist. Dates you missed are skipped. **Undo**, or reopening the task before you reload, takes the new one back unless you've changed it.
+- **Waiting on:** pick the tasks that must be finished first. The card says Waiting until they're done. **Holding up** lists the tasks waiting on this one.
 - **Activity:** all comments and the latest three routine updates, oldest first. Choose **Show earlier updates** to reveal the full history. Web addresses in comments become links.
 - **Duplicate** opens a fresh To do copy with unchecked steps, no due date or repeat schedule. **Delete** gives you about six seconds to undo.
 

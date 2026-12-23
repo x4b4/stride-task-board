@@ -1,3 +1,4 @@
+import { withoutIds } from './checklist'
 import { PRIORITY_META, STATUS_META } from './constants'
 import type { Label, Task, TeamMember } from './types'
 
@@ -7,8 +8,9 @@ function cell(value: string): string {
   return '"' + safe.replaceAll('"', '""') + '"'
 }
 
-/** A portable snapshot of matching tasks, not a restorable workspace backup. */
-export function tasksCsv(tasks: Task[], members: TeamMember[], labels: Label[]): string {
+/** A portable snapshot of matching tasks, not a restorable workspace backup. `all` names tasks others wait on. */
+export function tasksCsv(tasks: Task[], members: TeamMember[], labels: Label[], all = tasks): string {
+  const titles = new Map(all.map((t) => [t.id, t.title]))
   const memberNames = new Map(members.map((m) => [m.id, m.name]))
   const labelNames = new Map(labels.map((l) => [l.id, l.name]))
   const names = (ids: string[], map: Map<string, string>) => ids.map((id) => map.get(id) ?? '').filter(Boolean).join('; ')
@@ -16,7 +18,7 @@ export function tasksCsv(tasks: Task[], members: TeamMember[], labels: Label[]):
     ['Title', 'Status', 'Priority', 'Due date', 'Assignees', 'Labels', 'Description', 'Comment count'],
     ...[...new Map(tasks.map((t) => [t.id, t])).values()].map((t) => [
       t.title, STATUS_META[t.status].label, PRIORITY_META[t.priority].label, t.due_date ?? '',
-      names(t.assignee_ids, memberNames), names(t.label_ids, labelNames), t.description ?? '', String(t.comment_count),
+      names(t.assignee_ids, memberNames), names(t.label_ids, labelNames), withoutIds(t.description, (id) => titles.get(id)), String(t.comment_count),
     ]),
   ]
   return '\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'

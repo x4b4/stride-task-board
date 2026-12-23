@@ -1,3 +1,4 @@
+import { withoutIds } from './checklist'
 import type { Task } from './types'
 
 type SearchTask = Pick<Task, 'title' | 'description'>
@@ -13,7 +14,7 @@ export function searchCommandTasks<T extends SearchTask>(tasks: readonly T[], qu
   return tasks
     .flatMap((task) => {
       const title = normalized(task.title)
-      const description = normalized(task.description ?? '')
+      const description = normalized(withoutIds(task.description))
       const rank = title === q ? 0
         : title.startsWith(q) ? 1
           : title.includes(q) ? 2

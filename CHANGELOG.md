@@ -4,6 +4,7 @@
 
 ### Added
 
+- Make a task wait on another. It's marked Waiting until the other one is done, and finishing that one says what's ready to start.
 - Edit checklist wording without removing the item or losing its checkmark.
 
 - The browser's Back button closes an open task, and a reload keeps it open.

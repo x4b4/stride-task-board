@@ -19,6 +19,7 @@ import { useTheme } from './hooks/useTheme'
 import { todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
+import { waitingTasks } from './lib/waiting'
 import { prefs, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
 import { VIEW_META, VIEWS, type View } from './lib/views'
@@ -83,8 +84,8 @@ function Workspace({ userId }: { userId: string }) {
   }, [missing, closeTask])
 
   const lookups = useMemo(
-    () => ({ members: new Map(members.map((m) => [m.id, m])), labels: new Map(labels.map((l) => [l.id, l])) }),
-    [members, labels],
+    () => ({ members: new Map(members.map((m) => [m.id, m])), labels: new Map(labels.map((l) => [l.id, l])), waiting: waitingTasks(allTasks) }),
+    [members, labels, allTasks],
   )
 
   const changeView = useCallback((next: View) => {
@@ -150,7 +151,7 @@ function Workspace({ userId }: { userId: string }) {
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
     onExportTasks: tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? () => {
-      const url = URL.createObjectURL(new Blob([tasksCsv(visibleTasks, members, labels)], { type: 'text/csv;charset=utf-8' }))
+      const url = URL.createObjectURL(new Blob([tasksCsv(visibleTasks, members, labels, allTasks)], { type: 'text/csv;charset=utf-8' }))
       const link = document.createElement('a')
       link.href = url
       link.download = `stride-tasks-${todayISO()}.csv`
