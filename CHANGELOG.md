@@ -4,6 +4,7 @@
 
 ### Added
 
+- Tap the three dots to change a task on a phone.
 - Right-click a task, or press `M`, to change it without opening it.
 - The sidebar counts open tasks for each person and label, in red when any is overdue. Nobody shows tasks that still need someone.
 - Make a task wait on another. It's marked Waiting until the other one is done, and finishing that one says what's ready to start.

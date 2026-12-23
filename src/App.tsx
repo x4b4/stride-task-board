@@ -75,16 +75,23 @@ function Workspace({ userId }: { userId: string }) {
   const [listing, setListing] = useState<{ status: Status; text?: string } | null>(null)
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
   const [openTaskId, setOpenTaskId, closeTask] = useOpenTask()
-  const [taskMenu, setTaskMenu] = useState<{ id: string; at: Point } | null>(null)
+  const [taskMenu, setTaskMenu] = useState<{ id: string; at: Point; fromButton?: boolean } | null>(null)
   const openMenuOn = useCallback((el: HTMLElement | undefined, at: Point) => setTaskMenu(el ? { id: el.dataset.task!, at } : null), [])
+  const openTouchMenu = useCallback((id: string, at: Point) => setTaskMenu({ id, at, fromButton: true }), [])
   const closeTaskMenu = useCallback(() => {
     setTaskMenu(null)
     // The task may have moved to another column, so find it again once it has.
     const id = taskMenu?.id
-    if (id) requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)
-      ;(el?.querySelector<HTMLElement>('[data-open]') ?? el)?.focus({ preventScroll: true })
-    })
+    if (!id) return
+    const restore = () => {
+      const el = [...document.querySelectorAll<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)].find((node) => node.getClientRects().length > 0)
+      const button = taskMenu?.fromButton ? el?.querySelector<HTMLElement>('[data-task-menu]') : undefined
+      ;(button ?? el?.querySelector<HTMLElement>('[data-open]') ?? el)?.focus({ preventScroll: true })
+    }
+    // A phone may defer paint callbacks. Restore focus once the menu is gone
+    // even if WebKit does not deliver another animation frame.
+    if (taskMenu?.fromButton) window.setTimeout(restore, 0)
+    else requestAnimationFrame(restore)
   }, [taskMenu])
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -233,11 +240,12 @@ function Workspace({ userId }: { userId: string }) {
           ) : tasksQuery.isError ? (
             <ErrorState message={tasksQuery.error.message} onRetry={() => void tasksQuery.refetch()} />
           ) : view === 'list' ? (
-            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onToggleDone={toggleDone} {...lookups} />
+            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onToggleDone={toggleDone} onMenu={openTouchMenu} {...lookups} />
           ) : view === 'calendar' ? (
             <CalendarView
               tasks={visibleTasks}
               onOpen={setOpenTaskId}
+              onMenu={openTouchMenu}
               onReschedule={reschedule}
               onAdd={(due) => setCreating({ status: 'todo', due })}
               onShowUndated={() => (setFilters({ ...filters, due: ['none'] }), changeView('list'))}
@@ -249,6 +257,7 @@ function Workspace({ userId }: { userId: string }) {
               allTasks={allTasks}
               filtered={isFiltered}
               onOpen={setOpenTaskId}
+              onMenu={openTouchMenu}
               onMove={onMove}
               onQuickAdd={onQuickAdd}
               onOpenCreate={setCreateStatus}

@@ -6,6 +6,7 @@ import { parseDescription, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { repeatLabel } from '../../lib/repeat'
 import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
+import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
 
@@ -19,10 +20,11 @@ export interface CardLookups {
 interface CardBodyProps extends CardLookups {
   task: Task
   onToggleDone?: (task: Task) => void
+  onMenu?: OpenTaskMenu
 }
 
 /** Pure presentational card — reused by the sortable item and the drag overlay. */
-export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, onToggleDone }: CardBodyProps) {
+export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, onToggleDone, onMenu }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
   const { prose, items, repeat } = useMemo(() => parseDescription(task.description), [task.description])
@@ -38,6 +40,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         <p className={cn('min-w-0 flex-1 text-[14px] leading-snug font-medium break-words', done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink')}>
           {task.title}
         </p>
+        {onMenu && <TouchTaskMenuButton task={task} onMenu={onMenu} />}
       </div>
       {taskLabels.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-1">
@@ -107,7 +110,7 @@ export function ChecklistCount({ items }: { items: ChecklistItem[] }) {
 
 const cardChrome = 'block w-full shrink-0 rounded-xl bg-surface p-3 text-left shadow-card'
 
-export function SortableTaskCard({ task, onOpen, ...lookups }: CardBodyProps & { onOpen: (id: string) => void }) {
+export function SortableTaskCard({ task, onOpen, onMenu, ...lookups }: CardBodyProps & { onOpen: (id: string) => void; onMenu: OpenTaskMenu }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: 'task', status: task.status },
@@ -134,7 +137,7 @@ export function SortableTaskCard({ task, onOpen, ...lookups }: CardBodyProps & {
         isDragging && 'opacity-40 shadow-none outline-1 outline-dashed outline-accent',
       )}
     >
-      <TaskCardBody task={task} {...lookups} />
+      <TaskCardBody task={task} {...lookups} onMenu={onMenu} />
     </div>
   )
 }

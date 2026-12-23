@@ -269,3 +269,43 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`task menu (${colorScheme})`, () => {
+    test.use({ colorScheme, reducedMotion: 'reduce' })
+    test('tap three dots in board, list and calendar without opening details', async ({ board }) => {
+      const title = 'Design onboarding empty states'
+      const change = board.getByRole('button', { name: `Change “${title}”` }).filter({ visible: true })
+      const menu = board.getByRole('dialog', { name: `Change “${title}”` })
+      await change.tap()
+      await expect(menu).toBeVisible()
+      await expect(board.getByRole('dialog', { name: `Task: ${title}` })).toHaveCount(0)
+      const box = (await menu.boundingBox())!
+      const viewport = board.viewportSize()!
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+      await board.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+      await expect(change).toBeFocused()
+      await change.press('Enter')
+      await expect(menu).toBeVisible()
+      await menu.getByRole('button', { name: 'High priority' }).tap()
+      await expect(menu).toHaveCount(0)
+      await board.getByRole('button', { name: 'List view' }).tap()
+      await change.tap()
+      await expect(menu.getByRole('button', { name: 'High priority' })).toHaveAttribute('aria-pressed', 'true')
+      await menu.getByRole('button', { name: 'Today' }).tap()
+      await expect(menu).toHaveCount(0)
+      await board.getByRole('button', { name: 'Calendar view' }).tap()
+      await change.tap()
+      await expect(menu.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-pressed', 'true')
+      expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+      await board.keyboard.press('Escape')
+      await expect(change).toBeFocused()
+      await board.getByRole('button', { name: new RegExp('^' + title) }).filter({ visible: true }).tap()
+      await expect(board.getByRole('dialog', { name: `Task: ${title}` })).toBeVisible()
+      expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    })
+  })
+}

@@ -23,6 +23,7 @@ import { STATUS_META } from '../../lib/constants'
 import { readColumnLimits, writeColumnLimits } from '../../lib/columnLimits'
 import { between } from '../../lib/position'
 import { STATUSES, type NewTask, type Status, type Task } from '../../lib/types'
+import type { OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { Column } from './Column'
 import { DragPreviewCard, type CardLookups } from './TaskCard'
 
@@ -49,6 +50,7 @@ interface BoardProps extends CardLookups {
   allTasks: Task[]
   filtered: boolean
   onOpen: (id: string) => void
+  onMenu: OpenTaskMenu
   onMove: (id: string, status: Status, position: number) => void
   onQuickAdd: (task: NewTask) => void
   onOpenCreate: (status: Status) => void
@@ -56,7 +58,7 @@ interface BoardProps extends CardLookups {
   onToggleDone: (task: Task) => void
 }
 
-export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMove, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: BoardProps) {
+export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -247,6 +249,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMove, 
             limit={limits[status]}
             onLimitChange={status === 'done' ? undefined : (limit) => changeLimit(status, limit)}
             onOpen={onOpen}
+            onMenu={onMenu}
             onQuickAdd={onQuickAdd}
             onOpenCreate={onOpenCreate}
             onPasteList={onPasteList}

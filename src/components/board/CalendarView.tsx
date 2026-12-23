@@ -7,6 +7,7 @@ import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, type CalendarDay } 
 import { cn } from '../../lib/cn'
 import { getDueState, todayISO } from '../../lib/dates'
 import type { Task } from '../../lib/types'
+import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
 
@@ -15,6 +16,7 @@ const PER_DAY = 3
 
 interface CalendarViewProps {
   tasks: Task[]
+  onMenu: OpenTaskMenu
   onOpen: (id: string) => void
   onReschedule: (task: Task, due: string) => void
   onAdd: (due: string) => void
@@ -22,7 +24,7 @@ interface CalendarViewProps {
 }
 
 /** Tasks by due date: a month grid on wide screens, and a list of the month's busy days on phones. */
-export function CalendarView({ tasks, onOpen, onReschedule, onAdd, onShowUndated }: CalendarViewProps) {
+export function CalendarView({ tasks, onOpen, onMenu, onReschedule, onAdd, onShowUndated }: CalendarViewProps) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
   const [showAllDays, setShowAllDays] = useState(false)
   const [dragged, setDragged] = useState<Task | null>(null)
@@ -119,8 +121,9 @@ export function CalendarView({ tasks, onOpen, onReschedule, onAdd, onShowUndated
               {due.length > 0 ? (
                 <ul className="space-y-1.5">
                   {due.map((t) => (
-                    <li key={t.id}>
+                    <li key={t.id} data-task={t.id} className="flex items-center gap-1">
                       <TaskButton task={t} onOpen={onOpen} roomy />
+                      <TouchTaskMenuButton task={t} onMenu={onMenu} />
                     </li>
                   ))}
                 </ul>
@@ -218,7 +221,7 @@ function DraggableTask({ task, onOpen }: { task: Task; onOpen: (id: string) => v
 
 function TaskButton({ task, onOpen, roomy }: { task: Task; onOpen: (id: string) => void; roomy?: boolean }) {
   return (
-    <button type="button" data-task={task.id} title={task.title} onClick={() => onOpen(task.id)} className="block w-full rounded-md text-left">
+    <button type="button" data-task={roomy ? undefined : task.id} data-open title={task.title} onClick={() => onOpen(task.id)} className="block w-full min-w-0 rounded-md text-left">
       <TaskChip task={task} roomy={roomy} />
     </button>
   )
