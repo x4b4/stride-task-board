@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { searchCommandTasks } from '../src/lib/commandSearch'
+import { matchesTaskSearch } from '../src/lib/taskSearch'
 
 const task = (title: string, description: string | null = null) => ({ title, description })
 
@@ -21,6 +22,17 @@ describe('command task search', () => {
     expect(searchCommandTasks([other, target], 'launch printer')).toEqual([target])
     expect(searchCommandTasks([target], 'CHECK invoice')).toEqual([target])
     expect(searchCommandTasks([target], 'launch unknown')).toEqual([])
+  })
+
+  it('shares multi-word matching with the full board without exposing dependency ids', () => {
+    const target = task('Launch plan', 'Review copy\n- [x] Check invoice\nWaiting on #hidden-id')
+    const matching = ' invoice    LAUNCH copy '
+    expect(matchesTaskSearch(target, matching)).toBe(true)
+    expect(searchCommandTasks([target], matching)).toEqual([target])
+    expect(matchesTaskSearch(target, 'launch missing')).toBe(false)
+    expect(matchesTaskSearch(target, 'launch #hidden-id')).toBe(false)
+    expect(matchesTaskSearch(target, '  ')).toBe(true)
+    expect(matchesTaskSearch(task('A title'), 'title')).toBe(true)
   })
 
   it('keeps equal matches stable and does not inflate queryless results', () => {

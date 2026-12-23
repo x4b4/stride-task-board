@@ -1,5 +1,5 @@
 import { Check, Hourglass, ListFilter, Menu, PanelLeftOpen, Plus, Search, X } from 'lucide-react'
-import { forwardRef, useState, type ReactNode } from 'react'
+import { forwardRef, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
@@ -11,6 +11,8 @@ import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { Popover } from '../ui/Popover'
 import { SavedFilters } from './SavedFilters'
+
+export interface SearchHandle { focus: () => void }
 
 interface ToolbarProps {
   workspaceId: string
@@ -28,10 +30,18 @@ interface ToolbarProps {
   onShowSidebar?: () => void
 }
 
-export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolbar(
+export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
   { workspaceId, filters, onFiltersChange, members, labels, view, onViewChange, summary, onCreate, onOpenMenu, onShowSidebar },
   searchRef,
 ) {
+  const desktopSearch = useRef<HTMLInputElement>(null)
+  const phoneSearch = useRef<HTMLInputElement>(null)
+  useImperativeHandle(searchRef, () => ({
+    focus: () => {
+      const visible = desktopSearch.current?.getClientRects().length ? desktopSearch.current : phoneSearch.current
+      visible?.focus()
+    },
+  }), [])
   const count = activeFilterCount(filters)
   const toggle = <K extends 'statuses' | 'availability' | 'due' | 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) =>
     onFiltersChange({ ...filters, [key]: toggleIn(filters[key] as string[], id) })
@@ -52,23 +62,7 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
           <p className="truncate text-[13px] text-ink-3" aria-live="polite">{summary}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <label className="relative hidden sm:block">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-3" />
-            <input
-              ref={searchRef}
-              value={filters.search}
-              onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-              onKeyDown={(e) => e.key === 'Escape' && (onFiltersChange({ ...filters, search: '' }), e.currentTarget.blur())}
-              placeholder="Search tasks"
-              aria-label="Search tasks"
-              className="h-9 w-44 rounded-[10px] bg-surface xl:w-60 pr-8 pl-8 text-[13px] shadow-card outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
-            />
-            {!filters.search && (
-              <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-ink-3" aria-hidden>
-                <Kbd>/</Kbd>
-              </span>
-            )}
-          </label>
+          <SearchField ref={desktopSearch} value={filters.search} onChange={(search) => onFiltersChange({ ...filters, search })} />
 
           <div className="hidden sm:block">
             <ViewSwitch view={view} onChange={onViewChange} />
@@ -163,23 +157,61 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
 
       {/* Search and view switch get their own row on phones */}
       <div className="mt-3 flex gap-2 sm:hidden">
-      <label className="relative block flex-1">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-3" />
-        <input
-          value={filters.search}
-          onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-          placeholder="Search tasks"
-          aria-label="Search tasks"
-          className="h-10 w-full rounded-[10px] bg-surface pl-8 text-[14px] shadow-card outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
-        />
-      </label>
-      <ViewSwitch view={view} onChange={onViewChange} />
+        <SearchField ref={phoneSearch} phone value={filters.search} onChange={(search) => onFiltersChange({ ...filters, search })} />
+        <ViewSwitch view={view} onChange={onViewChange} />
       </div>
 
       <ActiveFilterChips filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
     </div>
   )
 })
+
+const SearchField = forwardRef<HTMLInputElement, { value: string; onChange: (value: string) => void; phone?: boolean }>(
+  function SearchField({ value, onChange, phone }, ref) {
+    const input = useRef<HTMLInputElement>(null)
+    useImperativeHandle(ref, () => input.current!)
+    return (
+      <div className={cn('relative', phone ? 'min-w-0 flex-1' : 'hidden sm:block')}>
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-3" />
+        <input
+          ref={input}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              onChange('')
+              e.currentTarget.blur()
+            }
+          }}
+          placeholder="Search tasks"
+          aria-label="Search tasks"
+          className={cn(
+            'rounded-[10px] bg-surface pr-9 pl-8 shadow-card outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent',
+            phone ? 'h-10 w-full text-[14px]' : 'h-9 w-44 xl:w-60 text-[13px]',
+          )}
+        />
+        {value ? (
+          <button
+            type="button"
+            aria-label="Clear search"
+            title="Clear search"
+            onClick={() => {
+              onChange('')
+              input.current?.focus()
+            }}
+            className="absolute top-1/2 right-1 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        ) : !phone && (
+          <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-ink-3" aria-hidden>
+            <Kbd>/</Kbd>
+          </span>
+        )}
+      </div>
+    )
+  },
+)
 
 const nameStyle = 'font-display text-[22px] leading-tight font-extrabold tracking-[-0.025em] sm:text-[26px]'
 

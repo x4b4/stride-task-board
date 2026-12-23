@@ -7,7 +7,7 @@ import { CommandMenu, type Command } from './components/layout/CommandMenu'
 import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
 import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
 import { Sidebar } from './components/layout/Sidebar'
-import { Toolbar } from './components/layout/Toolbar'
+import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
 import { AddListModal } from './components/task/AddListModal'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
@@ -95,7 +95,7 @@ function Workspace({ userId }: { userId: string }) {
     if (taskMenu?.fromButton) window.setTimeout(restore, 0)
     else requestAnimationFrame(restore)
   }, [taskMenu])
-  const searchRef = useRef<HTMLInputElement>(null)
+  const searchRef = useRef<SearchHandle>(null)
 
   const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
   const waiting = useMemo(() => waitingTasks(allTasks), [allTasks])

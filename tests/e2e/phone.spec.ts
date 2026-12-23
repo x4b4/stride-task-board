@@ -341,3 +341,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`task search (${colorScheme})`, () => {
+    test.use({ colorScheme, reducedMotion: 'reduce' })
+    test('phone searches across notes and title and clears without entering details', async ({ board }) => {
+      const title = 'Design onboarding empty states'
+      const other = 'Weekly digest email'
+      // A physical keyboard on a narrow screen can still use the search shortcut.
+      await board.keyboard.press('/')
+      const search = board.getByRole('textbox', { name: 'Search tasks' })
+      await expect(search).toBeFocused()
+      await search.fill('illustrations onboarding')
+      await expect(board.getByText(title, { exact: true })).toBeVisible()
+      await expect(board.getByText(other, { exact: true })).toHaveCount(0)
+      const clear = board.getByRole('button', { name: 'Clear search' })
+      expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+      expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await clear.tap()
+      await expect(search).toHaveValue('')
+      await expect(search).toBeFocused()
+      await expect(board.getByText(other, { exact: true })).toBeVisible()
+      await expect(board.getByRole('dialog')).toHaveCount(0)
+      await expect(clear).toHaveCount(0)
+    })
+  })
+}

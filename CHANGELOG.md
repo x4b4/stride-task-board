@@ -4,6 +4,7 @@
 
 ### Added
 
+- Search tasks by words in any order, across titles and notes, and clear with one tap.
 - Press `Ctrl Z` to undo the last change, even a drag. Press it again to go further back.
 - Filter for work that's ready or waiting on another task.
 - Hide the sidebar with its button or `S`, for more room.

@@ -1095,3 +1095,26 @@ test('filter ready and waiting work, update as dependencies finish, and save the
   await board.getByRole('button', { name: 'Remove filter: Waiting' }).click()
   await expect(board.getByRole('button', { name: blocker, exact: true })).toBeVisible()
 })
+
+test('find task words in any order and clear just the search by keyboard', async ({ board }) => {
+  const title = 'Design onboarding empty states'
+  const other = 'Weekly digest email'
+  await board.keyboard.press('/')
+  const search = board.getByRole('textbox', { name: 'Search tasks' })
+  await expect(search).toBeFocused()
+  await search.fill('columns    DESIGN')
+  await expect(card(board, title)).toBeVisible()
+  await expect(card(board, other)).toHaveCount(0)
+  await board.getByRole('button', { name: 'List view' }).click()
+  await expect(board.getByRole('button', { name: title, exact: true })).toBeVisible()
+  await expect(board.getByRole('button', { name: other, exact: true })).toHaveCount(0)
+  await search.fill('design nonsense')
+  await expect(board.getByText('No tasks match your search and filters.')).toBeVisible()
+  const clear = board.getByRole('button', { name: 'Clear search' })
+  await clear.focus()
+  await board.keyboard.press('Enter')
+  await expect(search).toBeFocused()
+  await expect(search).toHaveValue('')
+  await expect(clear).toHaveCount(0)
+  await expect(board.getByRole('button', { name: other, exact: true })).toBeVisible()
+})
