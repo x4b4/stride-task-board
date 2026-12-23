@@ -4,6 +4,8 @@
 
 ### Added
 
+- Jump to finds tasks by description or checklist text, with the strongest title matches first.
+
 - Fold or unfold list sections by clicking their headings; hidden tasks are not included in bulk selection.
 
 - Set a limit on a column by clicking its count. The count turns red when the column holds too many tasks.

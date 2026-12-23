@@ -192,3 +192,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(done.getByRole('listitem')).toHaveCount(2)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`find a task by its checklist from Jump to on a phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByLabel('Open menu').tap()
+    await board.getByRole('button', { name: /^Jump to/ }).tap()
+    const search = board.getByRole('combobox', { name: 'Search tasks and actions' })
+    await search.fill('empty columns')
+    const result = board.getByRole('option', { name: /Design onboarding empty states/ })
+    await expect(result).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await result.tap()
+    await expect(board.getByRole('dialog', { name: 'Task: Design onboarding empty states' })).toBeVisible()
+    await expect(board.getByRole('checkbox', { name: 'Empty columns' })).toBeVisible()
+  })
+}
