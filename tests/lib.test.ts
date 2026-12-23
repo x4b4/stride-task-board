@@ -3,18 +3,21 @@ import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay } from '../src/lib/calendar'
 import { parseDescription, serializeDescription } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
-import { activeFilterCount, isFiltering, matchesDue, matchesFilters, toggleIn } from '../src/lib/filters'
+import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
 import { groupTasks, type Grouping } from '../src/lib/group'
 import { between, GAP, topOf } from '../src/lib/position'
 import { linkify } from '../src/lib/linkify'
 import { parseQuickAdd, quickAddFields } from '../src/lib/quickAdd'
 import { sortTasks } from '../src/lib/sort'
-import { EMPTY_FILTERS, UNASSIGNED, type Task } from '../src/lib/types'
+import { EMPTY_FILTERS, UNASSIGNED, type Filters, type Task } from '../src/lib/types'
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: 't', user_id: 'u', title: 'Write docs', description: null, status: 'todo', priority: 'normal', due_date: null,
   position: 1024, created_at: '', updated_at: '', assignee_ids: [], label_ids: [], comment_count: 0, ...over,
 })
+
+
+const matchesFilters = (task: Task, filters: Filters) => matchesWithWaiting(task, filters, new Map())
 
 describe('checklist', () => {
   it('splits prose from items and puts them back together', () => {

@@ -309,3 +309,35 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`availability filter (${colorScheme})`, () => {
+    test.use({ colorScheme, reducedMotion: 'reduce' })
+    test('phone can find waiting work without showing its hidden blocker', async ({ board }) => {
+      const title = 'Design onboarding empty states'
+      const blocker = 'Weekly digest email'
+      await board.getByText(title, { exact: true }).tap()
+      const drawer = board.getByRole('dialog')
+      await drawer.getByRole('button', { name: 'Waiting on: Nothing' }).tap()
+      await drawer.getByLabel('Find a task').fill('digest')
+      await drawer.getByRole('button', { name: blocker, exact: true }).tap()
+      await expect(drawer.getByRole('button', { name: `Stop waiting on ${blocker}` })).toBeVisible()
+      await drawer.getByRole('button', { name: 'Close', exact: true }).tap()
+      await board.getByRole('button', { name: /^Filter/ }).tap()
+      const waiting = board.getByRole('checkbox', { name: 'Waiting', exact: true })
+      await waiting.check()
+      await expect(waiting).toBeChecked()
+      expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+      await board.getByRole('button', { name: /^Filter/ }).tap()
+      await expect(board.getByRole('button', { name: 'Remove filter: Waiting' })).toBeVisible()
+      await expect(board.getByText(title, { exact: true })).toBeVisible()
+      await expect(board.getByText(blocker, { exact: true })).toHaveCount(0)
+      await board.getByRole('button', { name: 'List view' }).tap()
+      await expect(board.getByRole('button', { name: title, exact: true })).toBeVisible()
+      await expect(board.getByRole('button', { name: blocker, exact: true })).toHaveCount(0)
+      expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await board.getByRole('button', { name: 'Remove filter: Waiting' }).tap()
+      await expect(board.getByRole('button', { name: blocker, exact: true })).toBeVisible()
+    })
+  })
+}

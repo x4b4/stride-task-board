@@ -4,8 +4,19 @@ import { EMPTY_FILTERS } from '../src/lib/types'
 
 describe('saved filters', () => {
   it('round trips a named combination without losing search or facets', () => {
-    const entry = { name: 'This week', filters: { ...EMPTY_FILTERS, search: 'release', statuses: ['todo'], due: ['soon'], priorities: ['high'], labelIds: ['bug'], memberIds: ['mia'] } }
+    const entry = { name: 'This week', filters: { ...EMPTY_FILTERS, search: 'release', statuses: ['todo'], availability: ['ready'], due: ['soon'], priorities: ['high'], labelIds: ['bug'], memberIds: ['mia'] } }
     expect(parseSavedFilters(JSON.stringify([entry]))).toEqual([entry])
+  })
+  it('keeps older presets, validates availability, and saves the new choice', () => {
+    const { availability: _missing, ...legacy } = EMPTY_FILTERS
+    expect(parseSavedFilters(JSON.stringify([{ name: 'Old', filters: { ...legacy, statuses: ['todo'] } }]))).toEqual([
+      { name: 'Old', filters: { ...EMPTY_FILTERS, statuses: ['todo'] } },
+    ])
+    expect(parseSavedFilters(JSON.stringify([{ name: 'Waiting', filters: { ...EMPTY_FILTERS, availability: ['waiting', 'waiting'] } }]))).toEqual([
+      { name: 'Waiting', filters: { ...EMPTY_FILTERS, availability: ['waiting'] } },
+    ])
+    expect(parseSavedFilters(JSON.stringify([{ name: 'Bad', filters: { ...EMPTY_FILTERS, availability: ['blocked'] } }]))).toEqual([])
+    expect(sameFilters({ ...EMPTY_FILTERS, availability: ['ready'] }, { ...EMPTY_FILTERS, availability: ['waiting'] })).toBe(false)
   })
   it('skips malformed or empty presets, strips duplicate facet values and names, and caps the list', () => {
     const valid = (name: string) => ({ name, filters: { ...EMPTY_FILTERS, statuses: ['todo', 'todo'] } })
