@@ -4,6 +4,7 @@
 
 ### Added
 
+- Right-click a task, or press `M`, to change it without opening it.
 - Make a task wait on another. It's marked Waiting until the other one is done, and finishing that one says what's ready to start.
 - Edit checklist wording without removing the item or losing its checkmark.
 

@@ -62,6 +62,10 @@ Click a card to open it. Changes save as you go; there's no save button. The bro
 - **Activity:** all comments and the latest three routine updates, oldest first. Choose **Show earlier updates** to reveal the full history. Web addresses in comments become links.
 - **Duplicate** opens a fresh To do copy with unchecked steps, no due date or repeat schedule. **Delete** gives you about six seconds to undo.
 
+## Changing a task without opening it
+
+Right-click a task in any view, or focus it and press `M`. Set its status, priority or due date, pick people and labels, duplicate it or delete it. On a touch screen, tap the task instead.
+
 ## Finding tasks
 
 - **Search** looks in titles and descriptions.
@@ -121,6 +125,7 @@ Press `?` in Stride to see these.
 | `?` | Show shortcuts |
 | `Esc` | Close what's open |
 | `Enter` on a card | Open it |
+| `M` on a task | [Change it](#changing-a-task-without-opening-it) without opening it |
 | `Space` on a card | Pick it up, then drop it |
 | Arrow keys while holding a card | Left and right change column, up and down change place |
 | `Space` on a task while selecting | Tick or untick it |

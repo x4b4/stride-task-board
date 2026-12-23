@@ -892,3 +892,53 @@ test('a task waits on another until that one is done', async ({ board }) => {
   await undo(board)
   await expect(card(board, title)).toContainText('Waiting')
 })
+
+test('right-click changes a task without opening it', async ({ board }) => {
+  const title = 'Weekly digest email'
+  await card(board, title).click({ button: 'right' })
+  const menu = board.getByRole('dialog', { name: `Change “${title}”` })
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+  await menu.getByRole('button', { name: 'Leo Park' }).click()
+  await menu.getByRole('button', { name: 'Bug' }).click()
+  await expect(card(board, title).getByLabel(/Leo Park/)).toBeVisible()
+  await expect(card(board, title)).toContainText('Bug')
+  await menu.getByRole('button', { name: 'In Progress' }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(column(board, 'In Progress').getByText(title)).toBeVisible()
+  await undo(board)
+  await expect(column(board, 'In Review').getByText(title)).toBeVisible()
+  // A right-click elsewhere moves the menu to that task.
+  await card(board, title).click({ button: 'right' })
+  const other = (await card(board, 'Fix drag flicker in Safari').boundingBox())!
+  await board.mouse.click(other.x + 40, other.y + 20, { button: 'right' })
+  await expect(board.getByRole('dialog', { name: 'Change “Fix drag flicker in Safari”' })).toBeVisible()
+  await board.keyboard.press('Escape')
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+})
+
+test('M opens the task menu from the keyboard and focus comes back', async ({ board }) => {
+  const title = 'Design onboarding empty states'
+  await card(board, title).focus()
+  await board.keyboard.press('m')
+  const menu = board.getByRole('dialog', { name: `Change “${title}”` })
+  await board.keyboard.press('ArrowDown')
+  await expect(menu.getByRole('button', { name: 'To Do' })).toBeFocused()
+  await board.keyboard.press('ArrowRight')
+  await board.keyboard.press('Enter')
+  await expect(column(board, 'In Progress').getByText(title)).toBeVisible()
+  await expect(card(board, title)).toBeFocused()
+})
+
+test('the task menu works in the list and calendar, and duplicates', async ({ board }) => {
+  await board.getByRole('button', { name: 'List view' }).click()
+  await board.getByRole('button', { name: 'Weekly digest email', exact: true }).click({ button: 'right' })
+  await board.getByRole('button', { name: 'Duplicate' }).click()
+  await expect(board.getByText('Weekly digest email (copy)')).toBeVisible()
+  await board.getByRole('button', { name: 'Weekly digest email (copy)', exact: true }).click({ button: 'right' })
+  await board.getByRole('button', { name: 'Today' }).click()
+  await board.getByRole('button', { name: 'Calendar view' }).click()
+  await board.getByRole('button', { name: /^Weekly digest email \(copy\)/ }).filter({ visible: true }).click({ button: 'right' })
+  await board.getByRole('button', { name: 'Remove due date' }).click()
+  await expect(board.getByText('Due date removed')).toBeVisible()
+  await expect(board.getByRole('table').getByText('Weekly digest email (copy)')).toHaveCount(0)
+})

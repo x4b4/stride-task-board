@@ -118,6 +118,7 @@ export function SortableTaskCard({ task, onOpen, ...lookups }: CardBodyProps & {
   return (
     <div
       ref={setNodeRef}
+      data-task={task.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
@@ -126,7 +127,7 @@ export function SortableTaskCard({ task, onOpen, ...lookups }: CardBodyProps & {
         listeners?.onKeyDown?.(e)
         if (e.key === 'Enter' && !isDragging && !e.defaultPrevented) onOpen(task.id)
       }}
-      aria-label={`${task.title}. Press Enter to open, Space to pick up and move.`}
+      aria-label={`${task.title}. Press Enter to open, M to change, Space to pick up and move.`}
       className={cn(
         cardChrome,
         'cursor-grab touch-manipulation transition-shadow select-none hover:shadow-card-hover active:cursor-grabbing',

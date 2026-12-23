@@ -219,6 +219,8 @@ function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels,
   const boxId = `select-${row}`
   return (
     <li
+      // While selecting, the bar at the top makes the changes.
+      data-task={ticked === null ? task.id : undefined}
       className={cn(
         'relative flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3.5 py-2 first:border-t-0',
         ticked ? 'bg-accent-soft' : 'hover:bg-surface-2/60',
@@ -239,7 +241,7 @@ function Row({ row, task, onOpen, onToggleDone, ticked, onTick, members, labels,
       )}
       <PriorityIcon priority={task.priority} />
       {ticked === null ? (
-        <button type="button" onClick={() => onOpen(task.id)} className={titleClass}>
+        <button type="button" data-open onClick={() => onOpen(task.id)} className={titleClass}>
           {task.title}
         </button>
       ) : (
