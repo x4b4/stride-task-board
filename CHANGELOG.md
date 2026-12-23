@@ -29,6 +29,7 @@
 
 ### Changed
 
+- Duplicate opens a fresh To do copy with unchecked steps, no old due date and no repeat schedule.
 - Task details show only the latest three routine updates by default, without hiding comments; earlier activity is one tap away.
 - Updated the Stride logo to a clean checklist and blue check, including the app and installed icons.
 

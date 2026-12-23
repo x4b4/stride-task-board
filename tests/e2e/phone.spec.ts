@@ -229,3 +229,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`phone duplicates a task and opens the copy (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByText('Design onboarding empty states', { exact: true }).tap()
+    const drawer = board.getByRole('dialog')
+    await drawer.getByRole('button', { name: 'Duplicate task' }).tap()
+    await expect(drawer.getByLabel('Task title')).toHaveValue('Design onboarding empty states (copy)')
+    await expect(drawer.getByText('0 of 3')).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await drawer.getByRole('button', { name: 'Close', exact: true }).tap()
+    await expect(drawer).toHaveCount(0)
+  })
+}
