@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { ArrowRight, ChevronDown, Copy, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Copy, Timer, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useTasks, useUpdateTask } from '../../hooks/queries'
@@ -18,7 +18,7 @@ import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
 import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker, TaskChip, WaitPicker } from './fields'
 
-export function TaskDetailDrawer({ task, onClose, onOpen }: { task: Task; onClose: () => void; onOpen: (id: string) => void }) {
+export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Task; onClose: () => void; onOpen: (id: string) => void; onFocus: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const update = useUpdateTask()
@@ -57,6 +57,9 @@ export function TaskDetailDrawer({ task, onClose, onOpen }: { task: Task; onClos
         <StatusPicker value={task.status} onChange={(status) => update(task.id, { status })} />
         <span className="hidden text-[12.5px] text-ink-3 sm:inline">Created {timeAgo(task.created_at)}</span>
         <div className="ml-auto flex items-center gap-1">
+          <IconButton label="Focus on this task" onClick={onFocus}>
+            <Timer className="size-4" />
+          </IconButton>
           <IconButton label="Duplicate task" onClick={() => duplicate(task, (copy) => onOpen(copy.id))} disabled={duplicating}>
             <Copy className="size-4" />
           </IconButton>

@@ -12,6 +12,7 @@ import { Sidebar } from './components/layout/Sidebar'
 import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
 import { AddListModal } from './components/task/AddListModal'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
+import { FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
@@ -64,6 +65,14 @@ function download(name: string, text: string, type: string) {
 }
 
 const taskAt = (el: Element | null | undefined) => el?.closest<HTMLElement>('[data-task]') ?? undefined
+
+/** Focuses a task on screen, wherever it is now. Leaves an open window alone. */
+function focusTask(id: string, onMenuButton = false) {
+  if (document.querySelector('[role="dialog"]')) return
+  const el = [...document.querySelectorAll<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)].find((node) => node.getClientRects().length > 0)
+  const button = onMenuButton ? el?.querySelector<HTMLElement>('[data-task-menu]') : undefined
+  ;(button ?? el?.querySelector<HTMLElement>('[data-open]') ?? el)?.focus({ preventScroll: true })
+}
 
 /** Focuses the task beside what's focused, or the first on screen. False when focus is outside the board. */
 function focusNextTask(key: ArrowKey) {
@@ -118,16 +127,17 @@ function Workspace({ userId }: { userId: string }) {
     // The task may have moved to another column, so find it again once it has.
     const id = taskMenu?.id
     if (!id) return
-    const restore = () => {
-      const el = [...document.querySelectorAll<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)].find((node) => node.getClientRects().length > 0)
-      const button = taskMenu?.fromButton ? el?.querySelector<HTMLElement>('[data-task-menu]') : undefined
-      ;(button ?? el?.querySelector<HTMLElement>('[data-open]') ?? el)?.focus({ preventScroll: true })
-    }
+    const restore = () => focusTask(id, taskMenu?.fromButton)
     // A phone may defer paint callbacks. Restore focus once the menu is gone
     // even if WebKit does not deliver another animation frame.
     if (taskMenu?.fromButton) window.setTimeout(restore, 0)
     else requestAnimationFrame(restore)
   }, [taskMenu])
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const closeFocus = useCallback(() => {
+    setFocusId(null)
+    if (focusId) window.setTimeout(() => focusTask(focusId), 0)
+  }, [focusId])
   const searchRef = useRef<SearchHandle>(null)
 
   const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
@@ -135,6 +145,7 @@ function Workspace({ userId }: { userId: string }) {
   const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters, waiting)), [allTasks, filters, waiting])
   const isFiltered = isFiltering(filters)
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
+  const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
   const menuTask = taskMenu ? allTasks.find((t) => t.id === taskMenu.id) : undefined
   // Deleted elsewhere, or an old link.
   const missing = tasksQuery.isSuccess && !!openTaskId && !openTask
@@ -194,6 +205,7 @@ function Workspace({ userId }: { userId: string }) {
           const box = el?.getBoundingClientRect()
           if (box) openMenuOn(el, { x: box.left + 24, y: box.top + 24 })
         },
+        f: () => setFocusId(taskAt(document.activeElement)?.dataset.task ?? null),
       }
       const action = actions[e.key.toLowerCase()]
       if (!action) return
@@ -349,10 +361,12 @@ function Workspace({ userId }: { userId: string }) {
           members={members}
           labels={labels}
           onClose={closeTaskMenu}
+          onFocus={() => setFocusId(menuTask.id)}
           onContextMenu={(at) => openMenuOn(taskAt(document.elementsFromPoint(at.x, at.y).find(taskAt)), at)}
         />
       )}
-      {openTask && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} />}
+      {openTask && !focused && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} onFocus={() => setFocusId(openTask.id)} />}
+      {focused && <FocusView key={focused.id} task={focused} onClose={closeFocus} />}
     </div>
   )
 }

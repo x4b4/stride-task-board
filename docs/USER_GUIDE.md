@@ -68,6 +68,10 @@ Click a card to open it. Changes save as you go; there's no save button. The bro
 
 Right-click a task in any view, or focus it and press `M`. Set its status, priority or due date, pick people and labels, duplicate it or delete it. On a phone, tap the three dots instead. **Copy task link** saves a bookmark to the task on your board, not access to your board for anyone else. **Copy task summary** copies its status, dates, people, labels, notes and checklist as plain text (not its comments or board links).
 
+## Focusing on one task
+
+Press `F` on a task, or choose **Focus** in its menu. It fills the screen with the title, checklist and a timer for 15, 25 or 50 minutes. The browser tab shows the time left. Close it with `Esc` to look at the board; the timer keeps running. A reload clears it.
+
 ## Finding tasks
 
 - **Search** looks for every word in titles, descriptions and checklists, in any order. Clear it with ×. The line under the board name counts matching tasks across the whole board.
@@ -132,6 +136,7 @@ Press `?` in Stride to see these.
 | Arrow keys | Go to another task, in any view |
 | `Enter` on a card | Open it |
 | `M` on a task | [Change it](#changing-a-task-without-opening-it) without opening it |
+| `F` on a task | [Focus on it](#focusing-on-one-task) |
 | `Space` on a card | Pick it up, then drop it |
 | Arrow keys while holding a card | Left and right change column, up and down change place |
 | `Space` on a task while selecting | Tick or untick it |
