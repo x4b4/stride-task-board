@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Catch up** beside the board's task count goes through overdue tasks one at a time. Give each a new date or finish it with one key.
+
 - Jump and scroll straight to today's date in the calendar, even when already viewing this month.
 
 - Fold or unfold every list section at once without selecting hidden tasks.

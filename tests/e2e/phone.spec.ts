@@ -907,3 +907,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(board.getByRole('button', { name: /all groups/ })).toHaveCount(0)
   })
 }
+
+test('catch up fits a phone and works by touch', async ({ board }) => {
+  await board.getByRole('button', { name: 'Catch up' }).tap()
+  const dialog = board.getByRole('dialog', { name: 'Catch up' })
+  await expect(dialog.getByText('1 left')).toBeVisible()
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await dialog.getByRole('button', { name: 'Tomorrow' }).tap()
+  await expect(dialog.getByText('All caught up.')).toBeVisible()
+})
