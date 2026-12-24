@@ -23,11 +23,12 @@ export function matchesDue(task: Pick<Task, 'due_date' | 'status'>, due: DueFilt
 }
 
 /** Search matches title or description; within a facet any value matches, across facets all must. */
-export function matchesFilters(task: Task, f: Filters, waiting: ReadonlyMap<string, unknown>): boolean {
+export function matchesFilters(task: Task, f: Filters, waiting: ReadonlyMap<string, unknown>, stuck?: ReadonlyMap<string, unknown>): boolean {
   if (!matchesTaskSearch(task, f.search)) return false
   if (f.statuses.length && !f.statuses.includes(task.status)) return false
   // Availability is about unfinished work, using dependencies from the whole board.
-  if (f.availability.length && (task.status === 'done' || !f.availability.includes(waiting.has(task.id) ? 'waiting' : 'ready'))) return false
+  if (f.availability.length && (task.status === 'done' ||
+      !(f.availability.includes(waiting.has(task.id) ? 'waiting' : 'ready') || (f.availability.includes('stuck') && stuck?.has(task.id))))) return false
   if (f.due.length && !f.due.some((d) => matchesDue(task, d))) return false
   if (f.priorities.length && !f.priorities.includes(task.priority)) return false
   if (f.labelIds.length && !f.labelIds.some((id) => task.label_ids.includes(id))) return false

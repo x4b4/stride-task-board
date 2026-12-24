@@ -76,7 +76,7 @@ export const DUE_FILTERS = ['overdue', 'today', 'soon', 'week', 'none'] as const
 /** `soon` includes today and two more days; `week` means tomorrow through seven days from today. */
 export type DueFilter = (typeof DUE_FILTERS)[number]
 
-export const AVAILABILITY_FILTERS = ['ready', 'waiting'] as const
+export const AVAILABILITY_FILTERS = ['ready', 'waiting', 'stuck'] as const
 export type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number]
 
 /** Stands in for a member id in filters to match tasks nobody is assigned to. */

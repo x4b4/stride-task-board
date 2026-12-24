@@ -13,7 +13,7 @@ import { AvatarStack } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
 import { SelectionBar } from './SelectionBar'
-import { ChecklistCount, RepeatMark, WaitingMark, type CardLookups } from './TaskCard'
+import { ChecklistCount, RepeatMark, StuckMark, WaitingMark, type CardLookups } from './TaskCard'
 
 interface ListViewProps extends CardLookups {
   tasks: Task[]
@@ -25,7 +25,7 @@ interface ListViewProps extends CardLookups {
 }
 
 /** The same tasks as compact rows, in groups, for scanning a long board. */
-export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExportTasks, members, labels, waiting }: ListViewProps) {
+export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExportTasks, members, labels, waiting, stuck }: ListViewProps) {
   const [sort, setSort] = useState<Sort>(() => {
     const saved = prefs.get(SORT_KEY)
     return saved && saved in SORTS ? (saved as Sort) : 'board'
@@ -164,7 +164,7 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExpor
             </h2>
             <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
               {open && g.tasks.map((task) => (
-                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} waiting={waiting} />
+                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} waiting={waiting} stuck={stuck} />
               ))}
             </ul>
           </section>
@@ -212,7 +212,7 @@ interface RowProps extends CardLookups {
   onTick: (row: string, id: string, range: boolean) => void
 }
 
-function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, members, labels, waiting }: RowProps) {
+function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, members, labels, waiting, stuck }: RowProps) {
   const { items, repeat } = parseDescription(task.description)
   const done = task.status === 'done'
   const waitsOn = waiting.get(task.id)
@@ -259,6 +259,7 @@ function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, members,
           <LabelPill key={l.id} label={l} />
         ))}
         {waitsOn && <WaitingMark on={waitsOn} />}
+        <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 && <ChecklistCount items={items} />}
         {task.comment_count > 0 && (

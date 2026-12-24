@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Stuck 9 days** on a card means it has sat in In Progress or In Review for a week or more. **Filter** can show just those.
+
 - **Show on calendar** in a dated task’s menu jumps to it, even in a busy day. Switching views keeps the calendar month.
 
 - Drag a card onto a person or label in the sidebar to add it.

@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '../lib/api'
 import { bulkEdits, countTasks, undoOf, type BulkChange } from '../lib/bulk'
@@ -10,11 +10,12 @@ import { dropPatch, NOBODY, type DropSpot } from '../lib/dropOn'
 import { topOf } from '../lib/position'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask } from '../lib/taskCopy'
+import { maybeStuck, stuckFor } from '../lib/stuck'
 import { readyAfter } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
 import { finishedAt, maybeFinished } from '../lib/statusUpdate'
 import { undoStack, type UndoEntry, type UndoResult } from '../lib/undo'
-import type { Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
+import type { Activity, Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
 export const keys = {
   tasks: ['tasks'] as const,
@@ -63,6 +64,25 @@ export function useFinishedSince(tasks: Task[], since: Date) {
       return found.filter((f) => new Date(f.at) >= since).sort((a, b) => b.at.localeCompare(a.at))
     },
   })
+}
+
+const historiesOf = (results: { data?: Activity[] }[]) => results.map((r) => r.data ?? [])
+
+/** How many days each stuck task has sat in its column. Shares the history a task's details already load. */
+export function useStuck(tasks: Task[]): Map<string, number> {
+  const maybe = useMemo(() => maybeStuck(tasks), [tasks])
+  const histories = useQueries({
+    queries: maybe.map((t) => ({ queryKey: keys.activity(t.id), queryFn: () => api.fetchActivity(t.id) })),
+    combine: historiesOf,
+  })
+  return useMemo(() => {
+    const stuck = new Map<string, number>()
+    maybe.forEach((task, i) => {
+      const stood = stuckFor(task, histories[i] ?? [])
+      if (stood !== null) stuck.set(task.id, stood)
+    })
+    return stuck
+  }, [maybe, histories])
 }
 
 /**
