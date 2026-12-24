@@ -506,3 +506,28 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
+
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('return to focus from the phone board (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.clock.install()
+    const title = 'Design onboarding empty states'
+    await board.getByText(title, { exact: true }).tap()
+    await board.getByRole('button', { name: 'Focus on this task' }).tap()
+    const focus = board.getByRole('dialog', { name: `Focus: ${title}` })
+    await focus.getByRole('button', { name: 'Start' }).tap()
+    await focus.getByRole('button', { name: 'Close', exact: true }).tap()
+    // Focus launched from details returns to those details first.
+    await board.getByRole('dialog', { name: `Task: ${title}` }).getByRole('button', { name: 'Close', exact: true }).tap()
+    const resume = board.getByRole('button', { name: `Return to focus: ${title}` })
+    await expect(resume).toBeVisible()
+    await expect(resume).toContainText('25:00')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await board.clock.runFor(60_000)
+    await resume.tap()
+    await expect(focus.getByRole('timer')).toHaveText('24:00')
+    await focus.getByRole('button', { name: 'Close', exact: true }).tap()
+    expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+  })
+}
