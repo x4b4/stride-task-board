@@ -840,3 +840,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(dates(await csv())).toEqual(before)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`add a task to a list status group on a phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    const doing = board.getByRole('region', { name: 'In Progress' })
+    const add = doing.getByRole('button', { name: 'Add task to In Progress' })
+    await add.tap()
+    const modal = board.getByRole('dialog', { name: 'Create task' })
+    await modal.getByRole('textbox', { name: 'Task title' }).fill('Finish review notes')
+    await modal.getByRole('button', { name: 'Create task' }).tap()
+    await expect(doing.getByRole('button', { name: 'Finish review notes', exact: true })).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await board.reload()
+    await expect(doing.getByRole('button', { name: 'Finish review notes', exact: true })).toBeVisible()
+  })
+}

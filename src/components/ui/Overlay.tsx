@@ -6,7 +6,7 @@ import { Button } from './Button'
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select, [tabindex]:not([tabindex="-1"])'
 
 /** Close on Escape, keep Tab inside, lock body scroll, and restore focus to the opener on close. */
-function useOverlayBehaviour(onClose: () => void) {
+function useOverlayBehaviour(onClose: () => void, returnFocus?: HTMLElement) {
   const ref = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   useLayoutEffect(() => {
@@ -14,9 +14,9 @@ function useOverlayBehaviour(onClose: () => void) {
   })
   useEffect(() => {
     const panel = ref.current
-    const opener = document.activeElement as HTMLElement | null
+    const opener = returnFocus ?? (document.activeElement as HTMLElement | null)
     // autoFocus fields have already taken focus by now; otherwise focus the panel itself.
-    if (panel && !panel.contains(opener)) panel.focus({ preventScroll: true })
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -45,12 +45,12 @@ function useOverlayBehaviour(onClose: () => void) {
       document.body.style.overflow = overflow
       if (opener?.isConnected && !panel?.contains(opener)) opener.focus()
     }
-  }, [])
+  }, [returnFocus])
   return ref
 }
 
-export function Modal({ onClose, children, label, className }: { onClose: () => void; children: ReactNode; label: string; className?: string }) {
-  const ref = useOverlayBehaviour(onClose)
+export function Modal({ onClose, children, label, className, returnFocus }: { onClose: () => void; children: ReactNode; label: string; className?: string; returnFocus?: HTMLElement }) {
+  const ref = useOverlayBehaviour(onClose, returnFocus)
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-3 pt-[8vh] sm:p-4 sm:pt-[12vh]">
       <div className="animate-fade-in fixed inset-0 bg-[#0a1230]/45" onClick={onClose} />

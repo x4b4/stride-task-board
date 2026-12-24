@@ -17,7 +17,7 @@ let draft: {
   labelIds: string[]
 } | null = null
 
-export function CreateTaskModal({ initialStatus, initialDue, onClose }: { initialStatus: Status; initialDue?: string; onClose: () => void }) {
+export function CreateTaskModal({ initialStatus, initialDue, returnFocus, onClose }: { initialStatus: Status; initialDue?: string; returnFocus?: HTMLElement; onClose: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const create = useCreateTask()
@@ -62,7 +62,7 @@ export function CreateTaskModal({ initialStatus, initialDue, onClose }: { initia
   }
 
   return (
-    <Modal onClose={dismiss} label="Create task">
+    <Modal onClose={dismiss} label="Create task" returnFocus={returnFocus}>
       <form
         onSubmit={submit}
         onKeyDown={(e) => {

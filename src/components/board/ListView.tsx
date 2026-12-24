@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ListChecks, MessageSquare } from 'lucide-react'
+import { ChevronDown, ChevronRight, ListChecks, MessageSquare, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
 import { rangeBetween } from '../../lib/bulk'
@@ -7,10 +7,10 @@ import { cn } from '../../lib/cn'
 import { GROUPINGS, groupTasks, type Grouping } from '../../lib/group'
 import { SORTS, type Sort } from '../../lib/sort'
 import { GROUP_KEY, prefs, SORT_KEY } from '../../lib/storage'
-import { type Filters, type Label, type Task, type TeamMember } from '../../lib/types'
+import { STATUSES, type Filters, type Label, type Status, type Task, type TeamMember } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
-import { Button } from '../ui/Button'
+import { Button, IconButton } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
 import { SelectionBar } from './SelectionBar'
 import { ChecklistCount, RepeatMark, StuckMark, WaitingMark, type CardLookups } from './TaskCard'
@@ -19,13 +19,14 @@ interface ListViewProps extends CardLookups {
   tasks: Task[]
   filters: Filters
   onOpen: (id: string) => void
+  onAdd: (status: Status, opener: HTMLButtonElement) => void
   onMenu: OpenTaskMenu
   onToggleDone: (task: Task) => void
   onExportTasks?: (tasks: Task[]) => void
 }
 
 /** The same tasks as compact rows, in groups, for scanning a long board. */
-export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExportTasks, members, labels, waiting, stuck }: ListViewProps) {
+export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, onExportTasks, members, labels, waiting, stuck }: ListViewProps) {
   const [sort, setSort] = useState<Sort>(() => {
     const saved = prefs.get(SORT_KEY)
     return saved && saved in SORTS ? (saved as Sort) : 'board'
@@ -160,6 +161,7 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExpor
         const open = !collapsed.has(g.key)
         const listId = `${groupId}-${g.key}`
         const Chevron = open ? ChevronDown : ChevronRight
+        const status = by === 'status' ? STATUSES.find((value) => value === g.key) : undefined
         return (
           <section key={g.key} aria-label={g.name} className={open ? 'mb-5' : 'mb-1.5'}>
             <div className="flex h-9 items-center">
@@ -180,6 +182,14 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExpor
                   <span className="font-sans text-[13px] font-medium text-ink-3 tabular">{g.tasks.length}</span>
                 </button>
               </h2>
+              {!selecting && status && (
+                <IconButton label={`Add task to ${g.name}`} className="ml-1" onClick={(event) => {
+                  if (!open) toggleGroup(g.key)
+                  onAdd(status, event.currentTarget)
+                }}>
+                  <Plus className="size-4" aria-hidden />
+                </IconButton>
+              )}
             </div>
             <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
               {open && g.tasks.map((task) => (
