@@ -4,6 +4,8 @@
 
 ### Added
 
+- Jump and scroll straight to today's date in the calendar, even when already viewing this month.
+
 - Fold or unfold every list section at once without selecting hidden tasks.
 
 - Add tasks directly to a status group in List view with its plus button.

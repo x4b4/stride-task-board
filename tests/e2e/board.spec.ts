@@ -462,12 +462,29 @@ test.describe('calendar view', () => {
     await page.getByRole('button', { name: 'Next month' }).click()
     await expect(page.getByRole('heading', { name: 'July 2026' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Safari/ })).toHaveCount(0)
-    await page.getByRole('button', { name: 'This month' }).click()
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
     await day(page, '2026-06-09').getByRole('button', { name: /Safari/ }).press('Enter')
     await expect(page.getByRole('dialog', { name: 'Safari' })).toBeVisible()
   })
 
   for (const colorScheme of ['light', 'dark'] as const) {
+    test(`jump to today's date from any month (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      const today = page.getByRole('button', { name: 'Today', exact: true })
+      const date = day(page, '2026-06-10').locator('[data-calendar-date="2026-06-10"]')
+      await page.getByRole('button', { name: 'Next month' }).press('Enter')
+      await expect(page.getByRole('heading', { name: 'July 2026' })).toBeVisible()
+      await today.press('Enter')
+      await expect(date).toBeFocused()
+      await expect(date).toBeInViewport()
+      await expect(day(page, '2026-06-10')).toHaveAttribute('aria-current', 'date')
+      await page.getByLabel('Search tasks').filter({ visible: true }).fill('no matching task')
+      await today.press('Enter')
+      await expect(date).toBeFocused()
+      await expect(date).toBeInViewport()
+      await expect(page.getByLabel('Search tasks').filter({ visible: true })).toHaveValue('no matching task')
+    })
+
     test(`jump directly to a distant calendar month (${colorScheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       const heading = page.getByRole('heading', { name: 'June 2026' })
@@ -488,7 +505,7 @@ test.describe('calendar view', () => {
       await page.keyboard.press('Escape')
       await expect(chooser).toHaveCount(0)
       await expect(future).toBeFocused()
-      await page.getByRole('button', { name: 'This month' }).click()
+      await page.getByRole('button', { name: 'Today', exact: true }).click()
       await expect(heading).toBeVisible()
     })
   }
@@ -519,7 +536,7 @@ test.describe('calendar view', () => {
     await page.getByRole('button', { name: 'List view' }).click()
     await page.getByRole('button', { name: 'Calendar view' }).click()
     await expect(page.getByRole('heading', { name: 'July 2026' })).toBeVisible()
-    await page.getByRole('button', { name: 'This month' }).click()
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'June 2026' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Board view' }).click()
