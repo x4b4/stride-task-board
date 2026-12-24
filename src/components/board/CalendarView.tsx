@@ -1,7 +1,7 @@
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { format, startOfMonth } from 'date-fns'
 import { ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, type CalendarDay } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
@@ -17,6 +17,13 @@ const PER_DAY = 3
 
 interface CalendarViewProps {
   tasks: Task[]
+  month: Date
+  onMonthChange: (month: Date) => void
+  showAllDays: boolean
+  onShowAllDaysChange: (show: boolean) => void
+  /** Task chosen from its menu, revealed and focused once. */
+  targetTaskId: string | null
+  onTargetShown: () => void
   onMenu: OpenTaskMenu
   onOpen: (id: string) => void
   onReschedule: (task: Task, due: string) => void
@@ -26,15 +33,24 @@ interface CalendarViewProps {
 }
 
 /** Tasks by due date: a month grid on wide screens, and a list of the month's busy days on phones. */
-export function CalendarView({ tasks, onOpen, onMenu, onReschedule, onAdd, onShowUndated, onExport }: CalendarViewProps) {
-  const [month, setMonth] = useState(() => startOfMonth(new Date()))
-  const [showAllDays, setShowAllDays] = useState(false)
+export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowAllDaysChange, targetTaskId, onTargetShown, onOpen, onMenu, onReschedule, onAdd, onShowUndated, onExport }: CalendarViewProps) {
+  const root = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [dragged, setDragged] = useState<Task | null>(null)
   const weeks = useMemo(() => monthWeeks(month, localWeekStart(navigator.language)), [month])
   const byDay = useMemo(() => tasksByDay(tasks), [tasks])
   const undated = tasks.filter((t) => !t.due_date).length
   const today = todayISO()
   const listed = weeks.flat().filter((d) => d.inMonth && (showAllDays || byDay.has(d.iso) || d.iso === today))
+
+  useEffect(() => {
+    if (!targetTaskId) return
+    const target = [...root.current!.querySelectorAll<HTMLElement>(`[data-task="${CSS.escape(targetTaskId)}"]`)]
+      .find((el) => el.getClientRects().length > 0)
+    const button = target?.querySelector<HTMLElement>('[data-open]') ?? target
+    ;(button ?? heading.current)?.focus()
+    onTargetShown()
+  }, [targetTaskId, onTargetShown])
 
   // The same feel as the board: a few px before a mouse drag, press-and-hold on touch.
   // There's no keyboard drag here; the date can be changed in the task itself.
@@ -44,18 +60,18 @@ export function CalendarView({ tasks, onOpen, onMenu, onReschedule, onAdd, onSho
   )
 
   return (
-    <div className="flex h-full flex-col px-4 pb-4 sm:px-6">
+    <div ref={root} className="flex h-full flex-col px-4 pb-4 sm:px-6">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2 pb-3">
-        <h2 className="mr-2 font-display text-[18px] font-bold" aria-live="polite">
+        <h2 ref={heading} tabIndex={-1} className="mr-2 font-display text-[18px] font-bold" aria-live="polite">
           {format(month, 'MMMM yyyy')}
         </h2>
-        <IconButton label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
+        <IconButton label="Previous month" onClick={() => onMonthChange(shiftMonth(month, -1))}>
           <ChevronLeft className="size-4" />
         </IconButton>
-        <IconButton label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>
+        <IconButton label="Next month" onClick={() => onMonthChange(shiftMonth(month, 1))}>
           <ChevronRight className="size-4" />
         </IconButton>
-        <Button size="sm" disabled={format(month, 'yyyy-MM') === today.slice(0, 7)} onClick={() => setMonth(startOfMonth(new Date()))}>
+        <Button size="sm" disabled={format(month, 'yyyy-MM') === today.slice(0, 7)} onClick={() => onMonthChange(startOfMonth(new Date()))}>
           This month
         </Button>
         <Button size="sm" className="ml-auto" disabled={forCalendar(tasks).length === 0} onClick={onExport} title="Open the file to add these due dates to your own calendar app">
@@ -71,7 +87,7 @@ export function CalendarView({ tasks, onOpen, onMenu, onReschedule, onAdd, onSho
 
       <div className="flex items-center justify-between gap-2 pb-2 sm:hidden">
         <p className="text-[13px] text-ink-3">{showAllDays ? 'Every day this month' : 'Days with tasks'}</p>
-        <Button size="sm" variant={showAllDays ? 'secondary' : 'ghost'} onClick={() => setShowAllDays((value) => !value)} aria-pressed={showAllDays}>
+        <Button size="sm" variant={showAllDays ? 'secondary' : 'ghost'} onClick={() => onShowAllDaysChange(!showAllDays)} aria-pressed={showAllDays}>
           Show all days
         </Button>
       </div>
@@ -102,7 +118,7 @@ export function CalendarView({ tasks, onOpen, onMenu, onReschedule, onAdd, onSho
               {weeks.map((week) => (
                 <tr key={week[0].iso}>
                   {week.map((d) => (
-                    <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} onOpen={onOpen} onAdd={onAdd} />
+                    <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} revealTaskId={targetTaskId} onOpen={onOpen} onAdd={onAdd} />
                   ))}
                 </tr>
               ))}
@@ -149,15 +165,19 @@ interface DayCellProps {
   day: CalendarDay
   today: string
   tasks: Task[]
+  revealTaskId: string | null
   onOpen: (id: string) => void
   onAdd: (due: string) => void
 }
 
-function DayCell({ day, today, tasks, onOpen, onAdd }: DayCellProps) {
+function DayCell({ day, today, tasks, revealTaskId, onOpen, onAdd }: DayCellProps) {
   const { setNodeRef, isOver } = useDroppable({ id: day.iso })
   const [expanded, setExpanded] = useState(false)
+  const reveal = !!revealTaskId && tasks.some((task) => task.id === revealTaskId)
+  // Keep the selected day open after focusing its task.
+  if (reveal && !expanded) setExpanded(true)
   // Folding away a single task would take as much room as showing it.
-  const shown = expanded || tasks.length <= PER_DAY + 1 ? tasks : tasks.slice(0, PER_DAY)
+  const shown = expanded || reveal || tasks.length <= PER_DAY + 1 ? tasks : tasks.slice(0, PER_DAY)
   const isToday = day.iso === today
   return (
     <td

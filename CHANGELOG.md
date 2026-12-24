@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Show on calendar** in a dated task’s menu jumps to it, even in a busy day. Switching views keeps the calendar month.
+
 - Drag a card onto a person or label in the sidebar to add it.
 
 - A focus timer survives a refresh in the same browser tab.

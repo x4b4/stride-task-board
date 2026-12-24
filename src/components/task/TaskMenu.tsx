@@ -1,4 +1,4 @@
-import { ClipboardCopy, Copy, Link, Timer, Trash2, X } from 'lucide-react'
+import { CalendarDays, ClipboardCopy, Copy, Link, Timer, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
@@ -29,12 +29,13 @@ interface TaskMenuProps {
   labels: Label[]
   onClose: () => void
   onFocus: () => void
+  onCalendar?: () => void
   /** A right-click outside: open the menu of whatever is there. */
   onContextMenu: (at: Point) => void
 }
 
 /** Change a task from the board without opening it (right-click, or M on a focused task). */
-export function TaskMenu({ task, at, members, labels, onClose, onFocus, onContextMenu }: TaskMenuProps) {
+export function TaskMenu({ task, at, members, labels, onClose, onFocus, onCalendar, onContextMenu }: TaskMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   const update = useUpdateTask()
   const setStatus = useSetStatus()
@@ -154,6 +155,11 @@ export function TaskMenu({ task, at, members, labels, onClose, onFocus, onContex
           <MenuButton icon={<Timer className="size-4" />} onClick={then(onFocus)}>
             Focus
           </MenuButton>
+          {onCalendar && (
+            <MenuButton icon={<CalendarDays className="size-4" />} onClick={onCalendar}>
+              Show on calendar
+            </MenuButton>
+          )}
           <MenuButton icon={<Link className="size-4" />} onClick={then(() => void copyLink())}>
             Copy task link
           </MenuButton>
