@@ -11,6 +11,7 @@ import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask } from '../lib/taskCopy'
 import { readyAfter } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
+import { finishedAt, maybeFinished } from '../lib/statusUpdate'
 import { undoStack, type UndoEntry, type UndoResult } from '../lib/undo'
 import type { Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
@@ -45,6 +46,23 @@ export const useComments = (taskId: string) =>
   useQuery({ queryKey: keys.comments(taskId), queryFn: () => api.fetchComments(taskId) })
 export const useActivity = (taskId: string) =>
   useQuery({ queryKey: keys.activity(taskId), queryFn: () => api.fetchActivity(taskId) })
+
+/** The tasks finished since a moment, newest first. Reads the history of the ones that might have been, a few at a time. */
+export function useFinishedSince(tasks: Task[], since: Date) {
+  const maybe = maybeFinished(tasks, since)
+  return useQuery({
+    queryKey: ['finished', since.toISOString(), maybe.map((t) => `${t.id} ${t.updated_at}`)],
+    queryFn: async () => {
+      const found: { task: Task; at: string }[] = []
+      for (let i = 0; i < maybe.length; i += 10) {
+        const batch = maybe.slice(i, i + 10)
+        const histories = await Promise.all(batch.map((t) => api.fetchActivity(t.id)))
+        batch.forEach((task, n) => found.push({ task, at: finishedAt(task, histories[n]) }))
+      }
+      return found.filter((f) => new Date(f.at) >= since).sort((a, b) => b.at.localeCompare(a.at)).map((f) => f.task)
+    },
+  })
+}
 
 /**
  * Live updates: refetch the board when tasks change elsewhere (another tab or

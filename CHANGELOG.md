@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Write a status update** in Board options turns the board into a short text to paste in a chat or email: what's done, under way, waiting and overdue.
+
 - Add or remove people and labels on selected tasks, without changing the others. Undo the whole change in one click.
 
 - Put your due dates in Apple, Google or Outlook Calendar with **Export** in Calendar view.
