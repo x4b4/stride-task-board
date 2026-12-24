@@ -1377,3 +1377,43 @@ test('a status update can be read, edited and copied', async ({ board, context }
   await expect(dialog.getByText('Matching tasks only')).toBeVisible()
   await expect(text).toHaveValue('Waiting\n- Let people reorder labels (on “Fix drag flicker in Safari”)')
 })
+
+test('copy a task bookmark with the keyboard and open it on the same board', async ({ board, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const title = 'Weekly digest email'
+  const url = new URL(board.url())
+  url.search = '?demo&unrelated=private'
+  await board.goto(url.href)
+  await card(board, title).focus()
+  await board.keyboard.press('m')
+  const menu = board.getByRole('dialog', { name: `Change “${title}”` })
+  await menu.getByRole('button', { name: 'Copy task link' }).press('Enter')
+  await expect(board.getByText('Task link copied')).toBeVisible()
+  await expect(board.getByText('Opens on this board only.')).toBeVisible()
+  await expect(menu).toHaveCount(0)
+  expect(board.url()).toBe(url.href)
+  const bookmark = new URL(await board.evaluate(() => navigator.clipboard.readText()))
+  expect(bookmark.origin + bookmark.pathname).toBe(url.origin + url.pathname)
+  expect(bookmark.search).toBe('?demo')
+  expect(bookmark.hash).toMatch(/^#task=.+/)
+  await board.goto(bookmark.href)
+  await expect(board.getByRole('dialog', { name: `Task: ${title}` })).toBeVisible()
+  await board.reload()
+  await expect(board.getByRole('dialog', { name: `Task: ${title}` })).toBeVisible()
+  await board.keyboard.press('Escape')
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+  await expect(card(board, title)).toBeVisible()
+})
+
+test('a failed task link copy has a manual fallback and does not navigate', async ({ board }) => {
+  const url = board.url()
+  await board.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: async () => { throw new Error('Denied') } })
+  })
+  await card(board, 'Weekly digest email').click({ button: 'right' })
+  await board.getByRole('button', { name: 'Copy task link' }).click()
+  await expect(board.getByText('Couldn’t copy the task link')).toBeVisible()
+  await expect(board.getByText('Open the task and copy its address instead.')).toBeVisible()
+  expect(board.url()).toBe(url)
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+})

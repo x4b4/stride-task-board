@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Copy task link** in a task’s menu copies a bookmark that opens it on your own board.
+
 - **Write a status update** in Board options turns the board into a short text to paste in a chat or email: what's done, under way, waiting and overdue.
 
 - Add or remove people and labels on selected tasks, without changing the others. Undo the whole change in one click.

@@ -1,12 +1,14 @@
-import { Copy, Trash2, X } from 'lucide-react'
+import { Copy, Link, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { toast } from 'sonner'
 import { useDeleteTasks, useDuplicateTask, useReschedule, useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
 import { placeMenu, type Point } from '../../lib/menuPlace'
+import { taskBookmark } from '../../lib/taskLink'
 import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
@@ -37,6 +39,14 @@ export function TaskMenu({ task, at, members, labels, onClose, onContextMenu }: 
   const reschedule = useReschedule()
   const { duplicate } = useDuplicateTask()
   const remove = useDeleteTasks()
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(taskBookmark(location.href, task.id))
+      toast.success('Task link copied', { description: 'Opens on this board only.' })
+    } catch {
+      toast.error('Couldn’t copy the task link', { description: 'Open the task and copy its address instead.' })
+    }
+  }
 
   useLayoutEffect(() => {
     const el = ref.current!
@@ -130,6 +140,9 @@ export function TaskMenu({ task, at, members, labels, onClose, onContextMenu }: 
           </Group>
         )}
         <div className="mt-1 border-t border-line pt-1">
+          <MenuButton icon={<Link className="size-4" />} onClick={then(() => void copyLink())}>
+            Copy task link
+          </MenuButton>
           <MenuButton icon={<Copy className="size-4" />} onClick={then(() => void duplicate(task))}>
             Duplicate
           </MenuButton>
