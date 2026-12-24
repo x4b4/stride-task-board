@@ -2186,3 +2186,52 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(card(board, design)).toBeVisible()
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`shift selected open due dates without losing spacing (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await column(board, 'To Do').getByText('Quick add').click()
+    await paste(board, 'Task\tStatus\tDue\nShift fixture A\tTo Do\t2030-05-04\nShift fixture B\tIn Progress\t2030-05-11\nShift fixture undated\tTo Do\t\nShift fixture done\tDone\t2030-05-01')
+    const dialog = board.getByRole('dialog', { name: 'Add a list of tasks' })
+    await dialog.getByRole('button', { name: 'Add 4 tasks' }).click()
+    await expect(dialog).toHaveCount(0)
+    await board.getByRole('button', { name: 'List view' }).press('Enter')
+    const select = async () => {
+      await board.getByLabel('Search tasks').filter({ visible: true }).fill('Shift fixture')
+      await expect(board.locator('li[data-task]')).toHaveCount(4)
+      await board.getByRole('button', { name: 'Select', exact: true }).press('Enter')
+      await board.getByLabel('Select all').check()
+      await expect(board.getByText('4 selected')).toBeVisible()
+    }
+    const bar = board.getByRole('group', { name: 'Selected tasks' })
+    const csv = async () => {
+      const [download] = await Promise.all([board.waitForEvent('download'), bar.getByRole('button', { name: 'Export CSV', exact: true }).press('Enter')])
+      return readFile(await download.path(), 'utf8')
+    }
+    const assertDates = (value: string, a: string, b: string) => {
+      expect(value).toContain(`"Shift fixture A","To Do","Normal","${a}"`)
+      expect(value).toContain(`"Shift fixture B","In Progress","Normal","${b}"`)
+      expect(value).toContain('"Shift fixture undated","To Do","Normal",""')
+      expect(value).toContain('"Shift fixture done","Done","Normal","2030-05-01"')
+    }
+    await select()
+    assertDates(await csv(), '2030-05-04', '2030-05-11')
+    await bar.getByRole('button', { name: 'Due date' }).press('Enter')
+    const shift = bar.getByRole('group', { name: 'Shift open due dates' })
+    await shift.getByRole('button', { name: '1 week later', exact: true }).press('Enter')
+    await expect(board.getByText('2 tasks shifted 1 week later', { exact: true })).toBeVisible()
+    assertDates(await csv(), '2030-05-11', '2030-05-18')
+    await board.keyboard.press('ControlOrMeta+z')
+    assertDates(await csv(), '2030-05-04', '2030-05-11')
+    await bar.getByRole('button', { name: 'Due date' }).press('Enter')
+    await shift.getByRole('button', { name: '1 day earlier', exact: true }).press('Enter')
+    await expect(board.getByText('2 tasks shifted 1 day earlier', { exact: true })).toBeVisible()
+    await board.reload()
+    await select()
+    assertDates(await csv(), '2030-05-03', '2030-05-10')
+    await board.getByLabel('Search tasks').filter({ visible: true }).fill('Shift fixture undated')
+    await board.getByLabel('Select all').check()
+    await bar.getByRole('button', { name: 'Due date' }).press('Enter')
+    await expect(shift).toHaveCount(0)
+  })
+}

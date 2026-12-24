@@ -4,6 +4,8 @@
 
 ### Added
 
+- Shift selected open due dates one day or one week earlier or later, without losing the spacing between tasks.
+
 - Filter tasks by open checklist steps, all steps checked, or no checklist.
 
 - Move an open task straight to the top or bottom of its board column from its menu.
