@@ -4,6 +4,8 @@
 
 ### Added
 
+- Fold or unfold every list section at once without selecting hidden tasks.
+
 - Add tasks directly to a status group in List view with its plus button.
 
 - Shift selected open due dates one day or one week earlier or later, without losing the spacing between tasks.
