@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ClipboardList, Download, Ellipsis, Keyboard, ListPlus, Moon, PanelLeftClose, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
+import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, Moon, PanelLeftClose, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
@@ -29,13 +29,14 @@ interface SidebarProps {
   onOpenMenu: () => void
   onAddList: () => void
   onStatusUpdate: () => void
+  onOpenFinished: () => void
   onOpenShortcuts: () => void
   onExportTasks?: () => void
   onClose?: () => void
   onHide?: () => void
 }
 
-export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onStatusUpdate, onOpenShortcuts, onExportTasks, onClose, onHide }: SidebarProps) {
+export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onStatusUpdate, onOpenFinished, onOpenShortcuts, onExportTasks, onClose, onHide }: SidebarProps) {
   const counts = useMemo(() => openCounts(tasks), [tasks])
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -66,7 +67,7 @@ export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList
             <Kbd>K</Kbd>
           </span>
         </button>
-        <Progress tasks={tasks} filters={filters} onFiltersChange={onFiltersChange} />
+        <Progress tasks={tasks} filters={filters} onFiltersChange={onFiltersChange} onOpenFinished={onOpenFinished} />
         <TeamSection counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
         <LabelSection counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
       </div>
@@ -88,7 +89,7 @@ function SectionTitle({ children, action }: { children: ReactNode; action?: Reac
 // ---------------------------------------------------------------- progress
 
 /** How far along the board is: one track, split by status, filling from the left. */
-function Progress({ tasks, filters, onFiltersChange }: Pick<SidebarProps, 'tasks' | 'filters' | 'onFiltersChange'>) {
+function Progress({ tasks, filters, onFiltersChange, onOpenFinished }: Pick<SidebarProps, 'tasks' | 'filters' | 'onFiltersChange' | 'onOpenFinished'>) {
   const total = tasks.length
   const count = (s: Status) => tasks.filter((t) => t.status === s).length
   const done = count('done')
@@ -108,9 +109,14 @@ function Progress({ tasks, filters, onFiltersChange }: Pick<SidebarProps, 'tasks
           {pct}
           <span className="text-[22px]">%</span>
         </p>
-        <p className="text-[12.5px] text-white/80 tabular">
-          {done} of {total} done
-        </p>
+        <button
+          type="button"
+          title="Finished by week"
+          onClick={onOpenFinished}
+          className="-my-1.5 -mr-2 flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-white/80 tabular transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-white"
+        >
+          {done} of {total} done <ChartColumn className="size-3.5" aria-hidden />
+        </button>
       </div>
       <div
         className="mt-3.5 flex h-2.5 -skew-x-[15deg] gap-[3px]"

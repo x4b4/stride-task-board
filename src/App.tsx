@@ -1,4 +1,4 @@
-import { ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
+import { ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
@@ -6,6 +6,7 @@ import { ListView } from './components/board/ListView'
 import { CommandMenu, type Command } from './components/layout/CommandMenu'
 import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
 import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
+import { FinishedDialog } from './components/layout/FinishedDialog'
 import { StatusUpdateDialog } from './components/layout/StatusUpdateDialog'
 import { Sidebar } from './components/layout/Sidebar'
 import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
@@ -100,6 +101,7 @@ function Workspace({ userId }: { userId: string }) {
   const [commandOpen, setCommandOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
+  const [finishedOpen, setFinishedOpen] = useState(false)
   const { theme, toggle: toggleTheme } = useTheme()
   const toggleDone = useToggleDone()
   const reschedule = useReschedule()
@@ -206,6 +208,7 @@ function Workspace({ userId }: { userId: string }) {
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
     { id: 'update', label: 'Write a status update', icon: <ClipboardList className="size-4" />, run: () => setUpdateOpen(true) },
+    { id: 'finished', label: 'Finished by week', icon: <ChartColumn className="size-4" />, run: () => setFinishedOpen(true) },
     ...(canUndo() ? [{ id: 'undo', label: 'Undo the last change', icon: <Undo2 className="size-4" />, hint: `${MOD} Z`, run: undoLast }] : []),
     // In the order V goes through them, so the first is the one it would pick.
     ...VIEWS.map((_, i) => VIEWS[(VIEWS.indexOf(view) + i) % VIEWS.length]).slice(1).map((v, i) => {
@@ -239,6 +242,7 @@ function Workspace({ userId }: { userId: string }) {
     onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onStatusUpdate: () => (setMenuOpen(false), setUpdateOpen(true)),
+    onOpenFinished: () => (setMenuOpen(false), setFinishedOpen(true)),
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
     onExportTasks: exportTasks ? () => exportTasks(visibleTasks) : undefined,
   }
@@ -334,6 +338,7 @@ function Workspace({ userId }: { userId: string }) {
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}
+      {finishedOpen && <FinishedDialog tasks={visibleTasks} filtered={isFiltered} onOpenTask={(id) => (setFinishedOpen(false), setOpenTaskId(id))} onClose={() => setFinishedOpen(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} onClose={() => setCreating(null)} />}
       {listing && <AddListModal initialStatus={listing.status} initialText={listing.text} onClose={() => setListing(null)} />}
       {menuTask && taskMenu && (

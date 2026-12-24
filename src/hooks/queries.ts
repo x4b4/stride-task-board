@@ -47,7 +47,7 @@ export const useComments = (taskId: string) =>
 export const useActivity = (taskId: string) =>
   useQuery({ queryKey: keys.activity(taskId), queryFn: () => api.fetchActivity(taskId) })
 
-/** The tasks finished since a moment, newest first. Reads the history of the ones that might have been, a few at a time. */
+/** The tasks finished since a moment and when, newest first. Reads the history of the ones that might have been, a few at a time. */
 export function useFinishedSince(tasks: Task[], since: Date) {
   const maybe = maybeFinished(tasks, since)
   return useQuery({
@@ -59,7 +59,7 @@ export function useFinishedSince(tasks: Task[], since: Date) {
         const histories = await Promise.all(batch.map((t) => api.fetchActivity(t.id)))
         batch.forEach((task, n) => found.push({ task, at: finishedAt(task, histories[n]) }))
       }
-      return found.filter((f) => new Date(f.at) >= since).sort((a, b) => b.at.localeCompare(a.at)).map((f) => f.task)
+      return found.filter((f) => new Date(f.at) >= since).sort((a, b) => b.at.localeCompare(a.at))
     },
   })
 }

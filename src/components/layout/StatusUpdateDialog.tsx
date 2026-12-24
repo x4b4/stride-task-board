@@ -24,7 +24,7 @@ export function StatusUpdateDialog({ tasks, members, waiting, filtered, onClose 
   const [edited, setEdited] = useState<string | null>(null)
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
-  const text = edited ?? (finished.data ? statusUpdate(tasks, finished.data, { members, waiting }) : '')
+  const text = edited ?? (finished.data ? statusUpdate(tasks, finished.data.map((f) => f.task), { members, waiting }) : '')
   const labels: Record<Period, string> = { day: `Since ${format(periodStart('day'), 'EEEE')}`, week: 'Last 7 days' }
 
   useEffect(() => {
