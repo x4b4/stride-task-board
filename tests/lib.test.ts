@@ -421,6 +421,23 @@ describe('changing several tasks', () => {
     expect(bulkEdits(all, { priority: 'normal' }, all)).toEqual([])
     expect(bulkEdits(all, { due_date: null }, all).map((e) => e.task.id)).toEqual(['a'])
   })
+  it('shifts each open due date by calendar days, skips undated and finished work, and keeps undo exact', () => {
+    const first = task({ id: 'first', due_date: '2028-02-28' })
+    const later = task({ id: 'later', status: 'in_progress', due_date: '2028-03-04' })
+    const finished = task({ id: 'done', status: 'done', due_date: '2028-02-28' })
+    const tasks = [first, later, finished, b]
+    const edits = bulkEdits(tasks, { shiftDueBy: 7 }, tasks)
+    expect(edits.map((e) => [e.task.id, e.patch])).toEqual([
+      ['first', { due_date: '2028-03-06' }], ['later', { due_date: '2028-03-11' }],
+    ])
+    expect(edits.map(undoOf)).toEqual([{ due_date: '2028-02-28' }, { due_date: '2028-03-04' }])
+    expect(bulkEdits([first], { shiftDueBy: 1 }, tasks)[0].patch).toEqual({ due_date: '2028-02-29' })
+    expect(bulkEdits([later], { shiftDueBy: -7 }, tasks)[0].patch).toEqual({ due_date: '2028-02-26' })
+    expect(bulkEdits([task({ due_date: '2027-12-31' })], { shiftDueBy: 1 }, tasks)[0].patch).toEqual({ due_date: '2028-01-01' })
+    const invalid = [task({ due_date: 'not-a-date' }), task({ due_date: '2028-02-30' }), task({ due_date: '9999-12-31' })]
+    expect(bulkEdits(invalid, { shiftDueBy: 1 }, invalid)).toEqual([])
+    expect(bulkEdits([task({ due_date: '0001-01-01' })], { shiftDueBy: -1 }, tasks)).toEqual([])
+  })
   it('undoes exactly the fields it changed', () => {
     const [edit] = bulkEdits([a], { status: 'done' }, all)
     expect(undoOf(edit)).toEqual({ status: 'todo', position: 10 })

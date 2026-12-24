@@ -808,3 +808,35 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`shift several open dates from the phone list (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    await board.getByRole('button', { name: 'Select', exact: true }).tap()
+    const titles = ['Design onboarding empty states', 'Interview five people about weekly planning', 'Let people reorder labels']
+    for (const title of titles) await board.getByText(title, { exact: true }).tap()
+    const bar = board.getByRole('group', { name: 'Selected tasks' })
+    const csv = async () => {
+      const [download] = await Promise.all([board.waitForEvent('download'), bar.getByRole('button', { name: 'Export CSV', exact: true }).tap()])
+      return readFile(await download.path(), 'utf8')
+    }
+    const dates = (value: string) => titles.map(title => {
+      const line = value.split('\r\n').find(row => row.startsWith(`"${title}","`))!
+      return line.split('","')[3]
+    })
+    const before = dates(await csv())
+    expect(before[2]).toBe('')
+    await bar.getByRole('button', { name: 'Due date' }).tap()
+    const shift = bar.getByRole('group', { name: 'Shift open due dates' })
+    await expect(shift).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await shift.getByRole('button', { name: '1 day later', exact: true }).tap()
+    await expect(board.getByText('2 tasks shifted 1 day later', { exact: true })).toBeVisible()
+    const after = dates(await csv())
+    expect(after).toEqual(before.map(d => d ? new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10) : ''))
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await board.keyboard.press('ControlOrMeta+z')
+    expect(dates(await csv())).toEqual(before)
+  })
+}

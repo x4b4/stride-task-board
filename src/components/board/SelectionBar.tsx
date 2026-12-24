@@ -1,6 +1,6 @@
 import { CalendarDays, CircleDashed, Download, Flag, Tag, Trash2, Users, X } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
-import type { BulkChange } from '../../lib/bulk'
+import type { BulkChange, DueShift } from '../../lib/bulk'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { formatDue, inDays } from '../../lib/dates'
 import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
@@ -9,6 +9,11 @@ import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button } from '../ui/Button'
 import { Popover } from '../ui/Popover'
+
+const SHIFTS: { days: DueShift; label: string }[] = [
+  { days: -1, label: '1 day earlier' }, { days: 1, label: '1 day later' },
+  { days: -7, label: '1 week earlier' }, { days: 7, label: '1 week later' },
+]
 
 interface SelectionBarProps {
   selected: Task[]
@@ -63,7 +68,7 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
           ))
         }
       </Menu>
-      <Menu icon={<CalendarDays className="size-3.5" />} label="Due date" disabled={none}>
+      <Menu icon={<CalendarDays className="size-3.5" />} label="Due date" disabled={none} panelClassName="w-60">
         {(close) => (
           <>
             <MenuItem onClick={() => (close(), setDue(inDays(0)))}>Today</MenuItem>
@@ -83,6 +88,20 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
               <Button type="submit" size="sm">Set</Button>
             </form>
             <MenuItem onClick={() => (close(), setDue(null))}>Remove due date</MenuItem>
+            {selected.some((task) => task.status !== 'done' && task.due_date) && (
+              <div role="group" aria-label="Shift open due dates" className="mt-1 border-t border-line px-1 pt-1.5">
+                <p className="px-1 pb-1 text-[12px] font-semibold text-ink-3" aria-hidden>Shift open due dates</p>
+                <div className="grid grid-cols-2 gap-1">
+                  {SHIFTS.map(({ days, label }) => (
+                    <button key={days} type="button"
+                      className="min-h-9 rounded-md bg-surface-2 px-2 text-[12.5px] font-medium text-ink hover:bg-accent-soft hover:text-accent-ink"
+                      onClick={() => (close(), onChange({ shiftDueBy: days }, `shifted ${label}`))}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
       </Menu>
@@ -144,10 +163,10 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
   )
 }
 
-function Menu({ icon, label, disabled, children }: { icon: ReactNode; label: string; disabled: boolean; children: (close: () => void) => ReactNode }) {
+function Menu({ icon, label, disabled, panelClassName = '', children }: { icon: ReactNode; label: string; disabled: boolean; panelClassName?: string; children: (close: () => void) => ReactNode }) {
   return (
     <Popover
-      className="scrollbar-thin max-h-72 max-w-[min(280px,calc(100vw-2rem))] overflow-y-auto"
+      className={`scrollbar-thin max-h-72 max-w-[min(280px,calc(100vw-2rem))] overflow-y-auto ${panelClassName}`}
       trigger={({ open, toggle }) => (
         <Button size="sm" variant="ghost" disabled={disabled} aria-expanded={open} onClick={toggle}>
           {icon}

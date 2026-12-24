@@ -1,11 +1,15 @@
+import { addDays, format, isValid, parseISO } from 'date-fns'
 import { GAP, topOf } from './position'
 import type { Priority, Status, Task, TaskPatch } from './types'
+
+export type DueShift = -7 | -1 | 1 | 7
 
 /** One change made to every selected task. Individual labels and people are added or removed, never replaced. */
 export type BulkChange =
   | { status: Status }
   | { priority: Priority }
   | { due_date: string | null }
+  | { shiftDueBy: DueShift }
   | { addLabel: string }
   | { addMember: string }
   | { removeLabel: string }
@@ -32,6 +36,14 @@ export function bulkEdits(selected: Task[], change: BulkChange, all: Task[]): Ta
       if (task.priority !== change.priority) edits.push({ task, patch: { priority: change.priority } })
     } else if ('due_date' in change) {
       if (task.due_date !== change.due_date) edits.push({ task, patch: { due_date: change.due_date } })
+    } else if ('shiftDueBy' in change) {
+      // Shift calendar dates, not timestamps; keep undated and finished work untouched.
+      if (!task.due_date || task.status === 'done') continue
+      const from = parseISO(task.due_date)
+      if (!isValid(from) || format(from, 'yyyy-MM-dd') !== task.due_date) continue
+      const next = addDays(from, change.shiftDueBy)
+      if (next.getFullYear() < 1 || next.getFullYear() > 9999) continue
+      edits.push({ task, patch: { due_date: format(next, 'yyyy-MM-dd') } })
     } else if ('addLabel' in change) {
       if (!task.label_ids.includes(change.addLabel)) edits.push({ task, patch: { label_ids: [...task.label_ids, change.addLabel] } })
     } else if ('removeLabel' in change) {
