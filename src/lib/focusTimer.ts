@@ -26,3 +26,45 @@ export function formatLeft(ms: number): string {
   const seconds = Math.ceil(ms / 1000)
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
+
+/** The timer belongs to the current workspace and browser tab, not the task's stored data. */
+export interface FocusSession {
+  taskId: string
+  timer: FocusTimer
+}
+
+const SESSION_KEY = 'stride-focus-session'
+const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const nonnegativeInteger = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+
+export function parseFocusSession(raw: string | null, workspaceId: string, now = Date.now()): FocusSession | null {
+  try {
+    const value: unknown = JSON.parse(raw ?? 'null')
+    if (!object(value) || value.workspaceId !== workspaceId || typeof value.taskId !== 'string' || !value.taskId ||
+        !object(value.timer)) return null
+    const { length, left, endsAt } = value.timer
+    if (!FOCUS_MINUTES.some((minutes) => length === minutes * 60_000) || typeof length !== 'number' ||
+        !nonnegativeInteger(left) || left > length ||
+        (endsAt !== null && (!nonnegativeInteger(endsAt) || endsAt > now + length))) return null
+    return { taskId: value.taskId, timer: { length, left, endsAt } }
+  } catch {
+    return null
+  }
+}
+
+export function readFocusSession(workspaceId: string): FocusSession | null {
+  try {
+    return parseFocusSession(sessionStorage.getItem(SESSION_KEY), workspaceId)
+  } catch {
+    return null
+  }
+}
+
+export function saveFocusSession(workspaceId: string, session: FocusSession | null) {
+  try {
+    if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify({ workspaceId, ...session }))
+    else sessionStorage.removeItem(SESSION_KEY)
+  } catch {
+    // The timer still works when browser storage is unavailable.
+  }
+}

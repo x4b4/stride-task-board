@@ -4,6 +4,8 @@
 
 ### Added
 
+- A focus timer survives a refresh in the same browser tab.
+
 - The board's Done column shows the ten tasks at the top. **Show more** opens the rest.
 
 - Return to an active focus timer from the board, even when its task is hidden by search.
