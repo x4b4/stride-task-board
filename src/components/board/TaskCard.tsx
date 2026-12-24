@@ -1,10 +1,11 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { AlignLeft, Hourglass, ListChecks, MessageSquare, Repeat as RepeatIcon } from 'lucide-react'
+import { AlignLeft, Clock, Hourglass, ListChecks, MessageSquare, Repeat as RepeatIcon } from 'lucide-react'
 import { memo, useMemo } from 'react'
 import { parseDescription, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { repeatLabel } from '../../lib/repeat'
+import { stuckLabel } from '../../lib/stuck'
 import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
@@ -15,6 +16,8 @@ export interface CardLookups {
   labels: Map<string, Label>
   /** Tasks that can't start yet, with what they wait on. */
   waiting: Map<string, Task[]>
+  /** Days each stuck task has sat in its column. */
+  stuck: Map<string, number>
 }
 
 interface CardBodyProps extends CardLookups {
@@ -24,7 +27,7 @@ interface CardBodyProps extends CardLookups {
 }
 
 /** Pure presentational card — reused by the sortable item and the drag overlay. */
-export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, onToggleDone, onMenu }: CardBodyProps) {
+export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, onToggleDone, onMenu }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
   const { prose, items, repeat } = useMemo(() => parseDescription(task.description), [task.description])
@@ -55,6 +58,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
         {waitsOn && <WaitingMark on={waitsOn} />}
+        <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 && <ChecklistCount items={items} />}
         {prose && items.length === 0 && <AlignLeft className="size-3.5 text-ink-3" aria-label="Has description" />}
@@ -82,6 +86,16 @@ export function WaitingMark({ on }: { on: Task[] }) {
     >
       <Hourglass className="size-3" aria-hidden />
       Waiting
+    </span>
+  )
+}
+
+export function StuckMark({ days }: { days?: number }) {
+  if (days === undefined) return null
+  return (
+    <span title={`${days} days in this column`} className="inline-flex h-[22px] items-center gap-1 rounded-md bg-surface-2 px-1.5 text-[12px] font-medium text-ink-2 tabular">
+      <Clock className="size-3" aria-hidden />
+      {stuckLabel(days)}
     </span>
   )
 }

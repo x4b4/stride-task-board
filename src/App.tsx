@@ -17,7 +17,7 @@ import { FocusResume, FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
-import { canUndo, undoLast, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
+import { canUndo, undoLast, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
@@ -154,7 +154,8 @@ function Workspace({ userId }: { userId: string }) {
 
   const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
   const waiting = useMemo(() => waitingTasks(allTasks), [allTasks])
-  const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters, waiting)), [allTasks, filters, waiting])
+  const stuck = useStuck(allTasks)
+  const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters, waiting, stuck)), [allTasks, filters, waiting, stuck])
   const isFiltered = isFiltering(filters)
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
@@ -171,8 +172,8 @@ function Workspace({ userId }: { userId: string }) {
   }, [missing, closeTask])
 
   const lookups = useMemo(
-    () => ({ members: new Map(members.map((m) => [m.id, m])), labels: new Map(labels.map((l) => [l.id, l])), waiting }),
-    [members, labels, waiting],
+    () => ({ members: new Map(members.map((m) => [m.id, m])), labels: new Map(labels.map((l) => [l.id, l])), waiting, stuck }),
+    [members, labels, waiting, stuck],
   )
 
   const changeView = useCallback((next: View) => {

@@ -330,12 +330,16 @@ function seed(): Store {
     d: 'Everything should be reachable without a mouse.\n\n- [x] New task\n- [x] Search\n- [x] Command menu\n- [ ] Write the help page',
     due: 1, who: [ava, leo], tags: [feature],
   })
-  task('in_review', 'Weekly digest email', {
+  const digest = task('in_review', 'Weekly digest email', {
     d: 'Summarise completed and overdue tasks every Monday morning.', due: 2, who: [ava], tags: [feature],
   })
   task('done', 'Keep every guest’s data private', { p: 'high', due: -3, who: [leo] })
   task('done', 'Pick a name and draw the logo', { who: [mia], tags: [design] })
   s.tasks.find((t) => t.id === reorder)!.description = `Waiting on #${flicker}`
+  // Added a while ago, so the sample board has a stuck task.
+  const old = addDays(new Date(), -9).toISOString()
+  s.tasks.find((t) => t.id === digest)!.created_at = old
+  s.activity.find((a) => a.task_id === digest)!.created_at = old
   s.comments.push({ id: uid(), task_id: shortcuts, body: 'Press ? anywhere to see the full list.', created_at: at })
   return s
 }

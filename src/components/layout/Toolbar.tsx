@@ -1,4 +1,4 @@
-import { Check, Hourglass, ListFilter, Menu, PanelLeftOpen, Plus, Search, X } from 'lucide-react'
+import { Check, Clock, Hourglass, ListFilter, Menu, PanelLeftOpen, Plus, Search, X } from 'lucide-react'
 import { forwardRef, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
@@ -251,9 +251,10 @@ function BoardName() {
   )
 }
 
-const AVAILABILITY_LABELS: Record<AvailabilityFilter, string> = { ready: 'Ready', waiting: 'Waiting' }
+const AVAILABILITY_LABELS: Record<AvailabilityFilter, string> = { ready: 'Ready', waiting: 'Waiting', stuck: 'Stuck' }
+const AVAILABILITY_ICONS = { ready: Check, waiting: Hourglass, stuck: Clock }
 function AvailabilityIcon({ value }: { value: AvailabilityFilter }) {
-  const Icon = value === 'ready' ? Check : Hourglass
+  const Icon = AVAILABILITY_ICONS[value]
   return <Icon className="mx-px size-3.5 shrink-0 text-ink-3" aria-hidden />
 }
 
