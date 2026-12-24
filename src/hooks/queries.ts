@@ -7,7 +7,7 @@ import { parseDescription } from '../lib/checklist'
 import { STATUS_META } from '../lib/constants'
 import { formatDue } from '../lib/dates'
 import { dropPatch, NOBODY, type DropSpot } from '../lib/dropOn'
-import { topOf } from '../lib/position'
+import { columnEdgePosition, topOf, type ColumnEdge } from '../lib/position'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask } from '../lib/taskCopy'
 import { maybeStuck, stuckFor } from '../lib/stuck'
@@ -268,6 +268,25 @@ export function useUpdateTask() {
       return undo
     },
     [qc, mutate],
+  )
+}
+
+/** Move a card within its current column, without changing any task fields besides its position. */
+export function useMoveToColumnEdge() {
+  const qc = useQueryClient()
+  const update = useUpdateTask()
+  return useCallback(
+    (task: Task, edge: ColumnEdge) => {
+      const tasks = qc.getQueryData<Task[]>(keys.tasks) ?? []
+      const current = tasks.find((t) => t.id === task.id)
+      if (!current || current.status !== task.status || current.status === 'done') return
+      const position = columnEdgePosition(tasks, current, edge)
+      if (position === undefined) return
+      const undo = update(task.id, { position }, { errorTitle: 'Couldn’t move the task' })
+      if (!undo) return
+      undo.toast = toast.success(`Moved to ${edge === 'top' ? 'top' : 'bottom'}`, { description: current.title, action: undoAction(undo) })
+    },
+    [qc, update],
   )
 }
 

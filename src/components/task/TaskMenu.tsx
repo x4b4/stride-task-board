@@ -1,13 +1,14 @@
-import { CalendarDays, ClipboardCopy, Copy, Link, Timer, Trash2, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpToLine, CalendarDays, ClipboardCopy, Copy, Link, Timer, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
-import { useDeleteTasks, useDuplicateTask, useReschedule, useSetStatus, useUpdateTask } from '../../hooks/queries'
+import { useDeleteTasks, useDuplicateTask, useMoveToColumnEdge, useReschedule, useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
 import { placeMenu, type Point } from '../../lib/menuPlace'
+import { columnEdgePosition } from '../../lib/position'
 import { taskBookmark } from '../../lib/taskLink'
 import { taskSummary } from '../../lib/taskSummary'
 import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
@@ -27,7 +28,8 @@ interface TaskMenuProps {
   at: Point
   members: TeamMember[]
   labels: Label[]
-  onClose: () => void
+  orderTasks?: Task[]
+  onClose: (reveal?: boolean) => void
   onFocus: () => void
   onCalendar?: () => void
   /** A right-click outside: open the menu of whatever is there. */
@@ -35,11 +37,14 @@ interface TaskMenuProps {
 }
 
 /** Change a task from the board without opening it (right-click, or M on a focused task). */
-export function TaskMenu({ task, at, members, labels, onClose, onFocus, onCalendar, onContextMenu }: TaskMenuProps) {
+export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFocus, onCalendar, onContextMenu }: TaskMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   const update = useUpdateTask()
   const setStatus = useSetStatus()
   const reschedule = useReschedule()
+  const moveToEdge = useMoveToColumnEdge()
+  const canMoveTop = orderTasks && columnEdgePosition(orderTasks, task, 'top') !== undefined
+  const canMoveBottom = orderTasks && columnEdgePosition(orderTasks, task, 'bottom') !== undefined
   const { duplicate } = useDuplicateTask()
   const remove = useDeleteTasks()
   const copyLink = async () => {
@@ -69,8 +74,9 @@ export function TaskMenu({ task, at, members, labels, onClose, onFocus, onCalend
 
   useEffect(() => {
     ref.current?.focus({ preventScroll: true })
-    window.addEventListener('resize', onClose)
-    return () => window.removeEventListener('resize', onClose)
+    const close = () => onClose()
+    window.addEventListener('resize', close)
+    return () => window.removeEventListener('resize', close)
   }, [onClose])
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -132,6 +138,22 @@ export function TaskMenu({ task, at, members, labels, onClose, onFocus, onCalend
             </IconButton>
           )}
         </Group>
+        {(canMoveTop || canMoveBottom) && (
+          <Group name="Order">
+            {canMoveTop && (
+              <button type="button" aria-label="Move to top of column" onClick={() => (onClose(true), moveToEdge(task, 'top'))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+                <ArrowUpToLine className="size-3.5" aria-hidden /> Top
+              </button>
+            )}
+            {canMoveBottom && (
+              <button type="button" aria-label="Move to bottom of column" onClick={() => (onClose(true), moveToEdge(task, 'bottom'))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+                <ArrowDownToLine className="size-3.5" aria-hidden /> Bottom
+              </button>
+            )}
+          </Group>
+        )}
         {members.length > 0 && (
           <Group name="People">
             {members.map((m) => (

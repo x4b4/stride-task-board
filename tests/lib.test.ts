@@ -5,7 +5,7 @@ import { checklistMoveTarget, parseDescription, parsePastedChecklist, serializeD
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
 import { groupTasks, type Grouping } from '../src/lib/group'
-import { between, GAP, topOf } from '../src/lib/position'
+import { between, columnEdgePosition, GAP, topOf } from '../src/lib/position'
 import { linkify } from '../src/lib/linkify'
 import { parseQuickAdd, quickAddFields } from '../src/lib/quickAdd'
 import { sortTasks } from '../src/lib/sort'
@@ -181,6 +181,23 @@ describe('positions', () => {
     const tasks = [task({ position: 500 }), task({ position: 100, status: 'done' })]
     expect(topOf(tasks, 'todo')).toBe(500 - GAP)
     expect(topOf(tasks, 'in_review')).toBe(GAP)
+  })
+  it('moves to a real column edge without touching another column or mutating the list', () => {
+    const first = task({ id: 'first', position: 10 }), middle = task({ id: 'middle', position: 20 }), last = task({ id: 'last', position: 30 })
+    const tasks = [middle, task({ id: 'other', status: 'in_progress', position: -1000 }), last, first, task({ id: 'done', status: 'done', position: 9999 })]
+    expect(columnEdgePosition(tasks, middle, 'top')).toBe(10 - GAP)
+    expect(columnEdgePosition(tasks, middle, 'bottom')).toBe(30 + GAP)
+    expect(columnEdgePosition(tasks, first, 'top')).toBeUndefined()
+    expect(columnEdgePosition(tasks, last, 'bottom')).toBeUndefined()
+    expect(columnEdgePosition(tasks, tasks[1], 'top')).toBeUndefined()
+    expect(columnEdgePosition(tasks, task({ id: 'gone' }), 'bottom')).toBeUndefined()
+    expect(tasks.map((t) => t.id)).toEqual(['middle', 'other', 'last', 'first', 'done'])
+  })
+  it('moves past ties using the same stable sort order as the board', () => {
+    const a = task({ id: 'a', position: 10 }), b = task({ id: 'b', position: 10 })
+    expect(columnEdgePosition([a, b], a, 'top')).toBeUndefined()
+    expect(columnEdgePosition([a, b], b, 'top')).toBe(10 - GAP)
+    expect(columnEdgePosition([a, b], a, 'bottom')).toBe(10 + GAP)
   })
 })
 

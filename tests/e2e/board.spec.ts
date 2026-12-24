@@ -2074,3 +2074,61 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(bar.getByRole('status')).toHaveText('2 selected')
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`move a filtered board card to either column edge (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    const title = 'Interview five people about weekly planning'
+    const todo = column(board, 'To Do').locator('[data-task]')
+    const search = board.getByLabel('Search tasks').filter({ visible: true })
+    const original = [/Design onboarding/, /Interview five/, /Let people/]
+    await expect(todo).toHaveText(original)
+    await search.fill('Interview five')
+    await expect(todo).toHaveCount(1)
+    const openOrder = async () => {
+      await card(board, title).focus()
+      await board.keyboard.press('m')
+      return board.getByRole('dialog', { name: `Change “${title}”` })
+    }
+    let menu = await openOrder()
+    await expect(menu.getByRole('button', { name: 'Move to top of column' })).toBeVisible()
+    await menu.getByRole('button', { name: 'Move to bottom of column' }).press('Enter')
+    await expect(board.getByText('Moved to bottom', { exact: true })).toBeVisible()
+    await expect(card(board, title)).toBeFocused()
+    await search.clear()
+    await expect(todo).toHaveText([/Design onboarding/, /Let people/, /Interview five/])
+    await undo(board)
+    await expect(todo).toHaveText(original)
+    menu = await openOrder()
+    await menu.getByRole('button', { name: 'Move to top of column' }).press('Enter')
+    await expect(todo).toHaveText([/Interview five/, /Design onboarding/, /Let people/])
+    await expect(card(board, title)).toBeFocused()
+    menu = await openOrder()
+    await expect(menu.getByRole('button', { name: 'Move to top of column' })).toHaveCount(0)
+    await board.keyboard.press('Escape')
+    await board.reload()
+    await expect(todo).toHaveText([/Interview five/, /Design onboarding/, /Let people/])
+    await expect(card(board, title).getByText('Research', { exact: true })).toBeVisible()
+    await expect(column(board, 'In Progress').locator('[data-task]')).toHaveText([/Fix drag flicker/, /Keyboard shortcuts/])
+    await board.getByRole('button', { name: 'List view' }).click()
+    await board.getByRole('button', { name: title, exact: true }).click({ button: 'right' })
+    await expect(board.getByRole('dialog').getByRole('group', { name: 'Order' })).toHaveCount(0)
+  })
+}
+
+test('reveals a card sent to the end of a long column', async ({ board }) => {
+  await board.emulateMedia({ reducedMotion: 'reduce' })
+  const todo = column(board, 'To Do')
+  await todo.getByText('Quick add').click()
+  await paste(board, Array.from({ length: 12 }, (_, i) => `Planning item ${i + 1}`).join('\n'))
+  await board.getByRole('dialog', { name: 'Add a list of tasks' }).getByRole('button', { name: 'Add 12 tasks' }).click()
+  await expect(todo.locator('[data-task]')).toHaveCount(15)
+  const first = card(board, 'Planning item 1')
+  await expect(first).toBeInViewport()
+  await first.focus()
+  await board.keyboard.press('m')
+  await board.getByRole('dialog').getByRole('button', { name: 'Move to bottom of column' }).press('Enter')
+  await expect(todo.locator('[data-task]').last()).toContainText('Planning item 1')
+  await expect(first).toBeFocused()
+  await expect(first).toBeInViewport({ ratio: 0.8 })
+})
