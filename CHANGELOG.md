@@ -4,6 +4,8 @@
 
 ### Added
 
+- Hide completed checklist items to focus on what is left; show them again or keep adding steps.
+
 - **Finished by week** charts your last eight weeks. Click **done** at the top of the sidebar, then a bar to see its tasks.
 
 - **Copy task link** in a task’s menu copies a bookmark that opens it on your own board.

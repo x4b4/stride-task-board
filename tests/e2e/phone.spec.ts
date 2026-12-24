@@ -471,3 +471,22 @@ test('copy a task bookmark from the phone menu', async ({ board, context }) => {
   await expect(board.getByRole('dialog', { name: `Task: ${title}` })).toBeVisible()
   expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('hide and show completed checklist on a phone (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByText('Design onboarding empty states', { exact: true }).tap()
+    const list = board.getByRole('region', { name: 'Checklist' })
+    await list.getByRole('button', { name: 'Hide done' }).tap()
+    await expect(list.getByRole('checkbox')).toHaveCount(2)
+    await expect(list.getByText('1 of 3')).toBeVisible()
+    await list.getByText('Empty columns', { exact: true }).tap()
+    await expect(list.getByRole('checkbox')).toHaveCount(1)
+    await expect(list.getByText('2 of 3')).toBeVisible()
+    await list.getByRole('button', { name: 'Show done' }).tap()
+    await expect(list.getByRole('checkbox', { name: 'First-run board' })).toBeChecked()
+    await expect(list.getByRole('checkbox', { name: 'Empty columns' })).toBeChecked()
+    await expect(list.getByRole('checkbox', { name: 'Search with no results' })).not.toBeChecked()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
