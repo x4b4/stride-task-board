@@ -669,3 +669,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(board.getByRole('button', { name: 'Remove filter: No label' })).toHaveCount(0)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('reorder checklist steps on a phone (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByText('Design onboarding empty states', { exact: true }).tap()
+    const list = board.getByRole('region', { name: 'Checklist' })
+    const reorder = list.getByRole('button', { name: 'Reorder checklist' })
+    await reorder.tap()
+    const move = list.getByRole('button', { name: 'Move down “First-run board”' })
+    expect((await move.boundingBox())?.width).toBeGreaterThanOrEqual(44)
+    await move.tap()
+    await expect(list.getByRole('checkbox').nth(1)).toHaveAccessibleName('First-run board')
+    await list.getByRole('button', { name: 'Hide done' }).tap()
+    await list.getByRole('button', { name: 'Move up “Search with no results”' }).tap()
+    await list.getByRole('button', { name: 'Show done' }).tap()
+    await expect(list.getByRole('checkbox').nth(0)).toHaveAccessibleName('Search with no results')
+    await expect(list.getByRole('checkbox').nth(1)).toBeChecked()
+    await expect(list.getByRole('checkbox').nth(2)).toHaveAccessibleName('Empty columns')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await reorder.tap()
+    await expect(reorder).toHaveAttribute('aria-pressed', 'false')
+    await board.reload()
+    await expect(list.getByRole('checkbox').nth(0)).toHaveAccessibleName('Search with no results')
+    await expect(list.getByRole('checkbox').nth(1)).toBeChecked()
+  })
+}
