@@ -1,6 +1,6 @@
 import { ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Board } from './components/board/Board'
+import { Board, type Carried } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
 import { ListView } from './components/board/ListView'
 import { CommandMenu, type Command } from './components/layout/CommandMenu'
@@ -16,7 +16,7 @@ import { FocusResume, FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
-import { canUndo, undoLast, useCreateTask, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
+import { canUndo, undoLast, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { useTheme } from './hooks/useTheme'
@@ -115,6 +115,8 @@ function Workspace({ userId }: { userId: string }) {
   const { theme, toggle: toggleTheme } = useTheme()
   const toggleDone = useToggleDone()
   const reschedule = useReschedule()
+  const dropOn = useDropOn()
+  const [carried, setCarried] = useState<Carried | null>(null)
   const [creating, setCreating] = useState<{ status: Status; due?: string } | null>(null)
   const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
   const [listing, setListing] = useState<{ status: Status; text?: string } | null>(null)
@@ -262,6 +264,7 @@ function Workspace({ userId }: { userId: string }) {
     tasks: allTasks,
     filters,
     onFiltersChange: setFilters,
+    carried,
     onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onStatusUpdate: () => (setMenuOpen(false), setUpdateOpen(true)),
@@ -353,6 +356,8 @@ function Workspace({ userId }: { userId: string }) {
               onOpen={setOpenTaskId}
               onMenu={openTouchMenu}
               onMove={onMove}
+              onCarry={setCarried}
+              onDropOn={dropOn}
               onQuickAdd={onQuickAdd}
               onOpenCreate={setCreateStatus}
               onPasteList={onPasteList}

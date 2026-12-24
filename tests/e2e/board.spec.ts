@@ -49,6 +49,39 @@ test('drag with the mouse', async ({ board }) => {
   await expect(board.getByRole('dialog')).toHaveCount(0)
 })
 
+test('dropping a card on a person or label adds it and leaves the card in place', async ({ board }) => {
+  const title = 'Let people reorder labels'
+  const drag = async (row: string) => {
+    const from = (await card(board, title).boundingBox())!
+    const to = (await board.locator('[data-drop]', { hasText: row }).boundingBox())!
+    await board.mouse.move(from.x + 120, from.y + 20)
+    await board.mouse.down()
+    await board.mouse.move(from.x + 100, from.y + 20, { steps: 3 })
+    await board.mouse.move(to.x + 60, to.y + 15, { steps: 12 })
+  }
+  const place = async () => (await column(board, 'To Do').locator('[data-task]').allInnerTexts()).findIndex((t) => t.includes(title))
+  await drag('Mia Lopez')
+  await board.mouse.up()
+  await expect(board.getByText('Assigned to Mia Lopez')).toBeVisible()
+  await expect(card(board, title).getByTitle('Mia Lopez')).toBeVisible()
+  expect(await place()).toBe(2)
+  await board.getByRole('button', { name: 'Undo' }).first().click()
+  await expect(card(board, title).getByTitle('Mia Lopez')).toHaveCount(0)
+  await drag('Bug')
+  await board.mouse.up()
+  await expect(card(board, title).getByText('Bug')).toBeVisible()
+  // It has this one, so nothing happens.
+  await drag('Feature')
+  await board.mouse.up()
+  await expect(board.getByText('Labeled Feature')).toHaveCount(0)
+  // Escape while over a row leaves the task alone.
+  await drag('Leo Park')
+  await board.keyboard.press('Escape')
+  await board.mouse.up()
+  await expect(board.getByText('Assigned to Leo Park')).toHaveCount(0)
+  await expect(board.locator('[data-drop] .outline-dashed')).toHaveCount(0)
+})
+
 test('arrow keys move one column or one place at a time', async ({ board }) => {
   const live = board.locator('[id^=DndLiveRegion]')
   await card(board, 'Design onboarding empty states').focus()

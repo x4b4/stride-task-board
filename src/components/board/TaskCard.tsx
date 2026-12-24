@@ -143,9 +143,12 @@ export function SortableTaskCard({ task, onOpen, onMenu, ...lookups }: CardBodyP
 }
 
 /** The card that follows the pointer while dragging: lifted, slightly tilted. */
-export function DragPreviewCard(props: CardBodyProps) {
+export function DragPreviewCard({ shrinkTo, ...props }: CardBodyProps & { /** Shrinks towards this point of the card, so what's under it can be read. */ shrinkTo?: string }) {
   return (
-    <div className={cn(cardChrome, 'cursor-grabbing shadow-lift rotate-[2deg] scale-[1.02]')}>
+    <div
+      style={{ transformOrigin: shrinkTo }}
+      className={cn(cardChrome, 'cursor-grabbing shadow-lift rotate-[2deg]', shrinkTo ? 'translate-x-3 translate-y-5 scale-[0.4]' : 'scale-[1.02]')}
+    >
       <TaskCardBody {...props} />
     </div>
   )

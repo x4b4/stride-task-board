@@ -6,6 +6,7 @@ import { bulkEdits, countTasks, undoOf, type BulkChange } from '../lib/bulk'
 import { parseDescription } from '../lib/checklist'
 import { STATUS_META } from '../lib/constants'
 import { formatDue } from '../lib/dates'
+import { dropPatch, NOBODY, type DropSpot } from '../lib/dropOn'
 import { topOf } from '../lib/position'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask } from '../lib/taskCopy'
@@ -260,6 +261,27 @@ export function useReschedule() {
       if (undo) undo.toast = id
     },
     [update],
+  )
+}
+
+/** Give a task the person or label it was dropped on, with an undo. */
+export function useDropOn() {
+  const qc = useQueryClient()
+  const update = useUpdateTask()
+  return useCallback(
+    (task: Task, spot: DropSpot) => {
+      const patch = dropPatch(task, spot)
+      if (!patch) return
+      const named = (key: readonly string[], prefix: string) => qc.getQueryData<{ id: string; name: string }[]>(key)?.find((x) => prefix + x.id === spot)?.name
+      const person = named(keys.members, 'person:')
+      const undo = update(task.id, patch)
+      const id = toast.success(spot === NOBODY ? 'Assigned to nobody' : person ? `Assigned to ${person}` : `Labeled ${named(keys.labels, 'label:')}`, {
+        description: task.title,
+        action: undoAction(undo),
+      })
+      if (undo) undo.toast = id
+    },
+    [qc, update],
   )
 }
 
