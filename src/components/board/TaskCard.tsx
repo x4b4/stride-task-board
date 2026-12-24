@@ -1,8 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { AlignLeft, Clock, Hourglass, ListChecks, MessageSquare, Repeat as RepeatIcon } from 'lucide-react'
-import { memo, useMemo } from 'react'
-import { parseDescription, type ChecklistItem } from '../../lib/checklist'
+import { AlignLeft, Check, ChevronDown, Clock, Hourglass, ListChecks, MessageSquare, Repeat as RepeatIcon } from 'lucide-react'
+import { memo, useId, useMemo, useState, type KeyboardEvent, type SyntheticEvent } from 'react'
+import { useUpdateTask } from '../../hooks/queries'
+import { parseDescription, toggleChecklistItem, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { repeatLabel } from '../../lib/repeat'
 import { stuckLabel } from '../../lib/stuck'
@@ -26,13 +27,24 @@ interface CardBodyProps extends CardLookups {
   onMenu?: OpenTaskMenu
 }
 
-/** Pure presentational card — reused by the sortable item and the drag overlay. */
+/** Keeps a press on a button inside the card from dragging or opening the card. */
+const ownPress = {
+  onMouseDown: (e: SyntheticEvent) => e.stopPropagation(),
+  onTouchStart: (e: SyntheticEvent) => e.stopPropagation(),
+  onKeyDown: (e: KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+  },
+}
+
+/** The card itself — reused by the sortable item and the drag overlay, which has no buttons to press. */
 export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, onToggleDone, onMenu }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
   const { prose, items, repeat } = useMemo(() => parseDescription(task.description), [task.description])
   const done = task.status === 'done'
   const waitsOn = waiting.get(task.id)
+  const [stepsOpen, setStepsOpen] = useState(false)
+  const stepsId = useId()
 
   return (
     <>
@@ -60,7 +72,23 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {waitsOn && <WaitingMark on={waitsOn} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
-        {items.length > 0 && <ChecklistCount items={items} />}
+        {items.length > 0 &&
+          (onToggleDone ? (
+            <button
+              type="button"
+              aria-label={`Checklist ${items.filter((i) => i.done).length}/${items.length}`}
+              aria-expanded={stepsOpen}
+              aria-controls={stepsOpen ? stepsId : undefined}
+              {...ownPress}
+              onClick={(e) => (e.stopPropagation(), setStepsOpen(!stepsOpen))}
+              className="-my-1 -ml-1 inline-flex h-7 items-center gap-0.5 rounded-md px-1 text-ink-3 hover:bg-surface-2 hover:text-ink pointer-coarse:-my-2 pointer-coarse:h-9 pointer-coarse:px-2"
+            >
+              <ChecklistCount items={items} />
+              <ChevronDown className={cn('size-3 transition-transform', stepsOpen && 'rotate-180')} aria-hidden />
+            </button>
+          ) : (
+            <ChecklistCount items={items} />
+          ))}
         {prose && items.length === 0 && <AlignLeft className="size-3.5 text-ink-3" aria-label="Has description" />}
         {task.comment_count > 0 && (
           <span className="inline-flex items-center gap-1 text-[12px] text-ink-3 tabular" title={`${task.comment_count} ${task.comment_count === 1 ? 'comment' : 'comments'}`}>
@@ -74,9 +102,36 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
           </div>
         )}
       </div>
+      {stepsOpen && items.length > 0 && <CardChecklist id={stepsId} task={task} items={items} />}
     </>
   )
 })
+
+/** Tick steps without opening the task. */
+function CardChecklist({ id, task, items }: { id: string; task: Task; items: ChecklistItem[] }) {
+  const update = useUpdateTask()
+  return (
+    <ul id={id} aria-label="Checklist" className="mt-2 -mb-1.5 border-t border-line pt-1.5">
+      {items.map((item, i) => (
+        <li key={i}>
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={item.done}
+            {...ownPress}
+            onClick={(e) => (e.stopPropagation(), update(task.id, { description: toggleChecklistItem(task.description, i) }))}
+            className="flex min-h-8 w-full items-start gap-2 rounded-lg px-1 py-1.5 text-left text-[13px] leading-snug hover:bg-surface-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
+          >
+            <span aria-hidden className={cn('inline-flex size-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] text-white', item.done ? 'border-accent bg-accent' : 'border-ink-3')}>
+              {item.done && <Check className="size-2.5" strokeWidth={3.5} />}
+            </span>
+            <span className={cn('min-w-0 break-words', item.done && 'text-ink-3 line-through decoration-ink-3/40')}>{item.text}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export function WaitingMark({ on }: { on: Task[] }) {
   return (

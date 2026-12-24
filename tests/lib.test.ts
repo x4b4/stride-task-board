@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay } from '../src/lib/calendar'
-import { parseDescription, serializeDescription } from '../src/lib/checklist'
+import { parseDescription, serializeDescription, toggleChecklistItem } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
 import { groupTasks, type Grouping } from '../src/lib/group'
@@ -33,6 +33,13 @@ describe('checklist', () => {
   it('treats an empty description as null', () => {
     expect(parseDescription(null)).toEqual({ prose: '', items: [] })
     expect(serializeDescription('  ', [])).toBeNull()
+  })
+
+  it('ticks one item and keeps everything else', () => {
+    const text = 'Notes\n\n- [x] One\n- [ ] Two\n\nRepeats every week\n\nWaiting on #abc'
+    expect(toggleChecklistItem(text, 1)).toBe(text.replace('[ ] Two', '[x] Two'))
+    expect(toggleChecklistItem(text, 0)).toBe(text.replace('[x] One', '[ ] One'))
+    expect(toggleChecklistItem(text, 5)).toBe(text)
   })
 })
 

@@ -1155,6 +1155,29 @@ test('edit a checklist item in place with the keyboard and keep its checkmark', 
   await expect(panel.getByLabel('Add a description…')).toHaveValue('Illustrations and copy for the first-run board.')
 })
 
+test('tick a checklist on the card without opening the task', async ({ board }) => {
+  const task = card(board, 'Design onboarding empty states')
+  await task.getByRole('button', { name: 'Checklist 1/3' }).click()
+  const step = task.getByRole('checkbox', { name: 'Empty columns' })
+  await step.click()
+  await expect(step).toBeChecked()
+  await step.press('Space')
+  await expect(step).not.toBeChecked()
+  await step.press('Enter')
+  await expect(task.getByRole('button', { name: 'Checklist 2/3' })).toBeVisible()
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+  await step.press('Control+z')
+  await expect(step).not.toBeChecked()
+  await step.click()
+  await board.reload()
+  const count = task.getByRole('button', { name: 'Checklist 2/3' })
+  await count.press('Enter')
+  await expect(step).toBeChecked()
+  await count.press('Enter')
+  await expect(step).toHaveCount(0)
+})
+
 test('a task waits on another until that one is done', async ({ board }) => {
   const title = 'Design onboarding empty states'
   const first = 'Weekly digest email'

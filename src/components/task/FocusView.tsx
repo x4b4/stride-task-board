@@ -1,7 +1,7 @@
 import { Check, Pause, Play, Timer, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSetStatus, useUpdateTask } from '../../hooks/queries'
-import { parseDescription, serializeDescription } from '../../lib/checklist'
+import { parseDescription, toggleChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { FOCUS_MINUTES, formatLeft, isRunning, newTimer, pause, start, timeLeft, type FocusTimer } from '../../lib/focusTimer'
 import type { Task } from '../../lib/types'
@@ -59,7 +59,7 @@ export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
   const update = useUpdateTask()
   const setStatus = useSetStatus()
   const [timer, setTimer] = useState(() => initialTimer ?? newTimer(25))
-  const { prose, items, repeat, waitsOn } = parseDescription(task.description)
+  const { items } = parseDescription(task.description)
   const { running, left, clock, syncClock } = useFocusClock(timer, task.title)
   const change = (next: FocusTimer) => {
     setTimer(next)
@@ -67,8 +67,7 @@ export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
     onTimerChange(next)
   }
 
-  const tick = (index: number) =>
-    update(task.id, { description: serializeDescription(prose, items.map((item, i) => (i === index ? { ...item, done: !item.done } : item)), repeat, waitsOn) })
+  const tick = (index: number) => update(task.id, { description: toggleChecklistItem(task.description, index) })
 
   return (
     <FullScreen onClose={onClose} label={`Focus: ${task.title}`}>
