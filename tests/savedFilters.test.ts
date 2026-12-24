@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseSavedFilters, sameFilters, savedFilterAvailable } from '../src/lib/savedFilters'
-import { EMPTY_FILTERS } from '../src/lib/types'
+import { EMPTY_FILTERS, UNLABELLED } from '../src/lib/types'
 
 describe('saved filters', () => {
   it('round trips a named combination without losing search or facets', () => {
@@ -36,6 +36,13 @@ describe('saved filters', () => {
     expect(savedFilterAvailable(filters, [], ['bug'])).toBe(false)
     expect(savedFilterAvailable(filters, ['mia'], [])).toBe(false)
     expect(savedFilterAvailable({ ...EMPTY_FILTERS, memberIds: ['unassigned'] }, [], [])).toBe(true)
+  })
+  it('keeps no-label presets available without actual labels, but requires other selected labels', () => {
+    const entry = { name: 'Triage', filters: { ...EMPTY_FILTERS, labelIds: [UNLABELLED] } }
+    expect(parseSavedFilters(JSON.stringify([entry]))).toEqual([entry])
+    expect(savedFilterAvailable(entry.filters, [], [])).toBe(true)
+    expect(savedFilterAvailable({ ...entry.filters, labelIds: [UNLABELLED, 'bug'] }, [], [])).toBe(false)
+    expect(savedFilterAvailable({ ...entry.filters, labelIds: [UNLABELLED, 'bug'] }, [], ['bug'])).toBe(true)
   })
   it('compares selected values regardless of order without ignoring search', () => {
     const one = { ...EMPTY_FILTERS, labelIds: ['bug', 'feature'] }

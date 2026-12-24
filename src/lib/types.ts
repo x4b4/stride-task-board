@@ -82,6 +82,9 @@ export type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number]
 /** Stands in for a member id in filters to match tasks nobody is assigned to. */
 export const UNASSIGNED = 'unassigned'
 
+/** Stands in for a label id in filters to match tasks with no labels. */
+export const UNLABELLED = 'unlabelled'
+
 export interface Filters {
   search: string
   statuses: Status[]

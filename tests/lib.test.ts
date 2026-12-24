@@ -9,7 +9,7 @@ import { between, GAP, topOf } from '../src/lib/position'
 import { linkify } from '../src/lib/linkify'
 import { parseQuickAdd, quickAddFields } from '../src/lib/quickAdd'
 import { sortTasks } from '../src/lib/sort'
-import { EMPTY_FILTERS, UNASSIGNED, type Filters, type Task } from '../src/lib/types'
+import { EMPTY_FILTERS, UNASSIGNED, UNLABELLED, type Filters, type Task } from '../src/lib/types'
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: 't', user_id: 'u', title: 'Write docs', description: null, status: 'todo', priority: 'normal', due_date: null,
@@ -81,6 +81,17 @@ describe('filters', () => {
     expect(matchesFilters(task({ status: 'in_review', priority: 'low' }), { ...f, priorities: ['high'] })).toBe(false)
     expect(activeFilterCount(f)).toBe(2)
     expect(isFiltering(f)).toBe(true)
+  })
+  it('matches unlabelled tasks alone or alongside selected labels, intersecting other facets', () => {
+    const f = { ...EMPTY_FILTERS, labelIds: [UNLABELLED] }
+    expect(matchesFilters(task(), f)).toBe(true)
+    expect(matchesFilters(task({ label_ids: ['bug'] }), f)).toBe(false)
+    const either = { ...f, labelIds: [UNLABELLED, 'bug'] }
+    expect(matchesFilters(task(), either)).toBe(true)
+    expect(matchesFilters(task({ label_ids: ['bug'] }), either)).toBe(true)
+    expect(matchesFilters(task({ label_ids: ['feature'] }), either)).toBe(false)
+    expect(matchesFilters(task({ assignee_ids: ['ava'] }), { ...either, memberIds: [UNASSIGNED] })).toBe(false)
+    expect(activeFilterCount(f)).toBe(1)
   })
   it('finds tasks nobody is assigned to', () => {
     const f = { ...EMPTY_FILTERS, memberIds: [UNASSIGNED] }
