@@ -98,7 +98,7 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
           />
         </div>
 
-        <Checklist items={items} onChange={(next) => saveDescription(prose, next)} />
+        <Checklist key={task.id} items={items} onChange={(next) => saveDescription(prose, next)} />
 
         <div className="mx-5 mt-4 border-y border-line py-3">
           <FieldRow label="Priority">

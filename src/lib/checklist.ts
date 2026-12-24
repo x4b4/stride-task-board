@@ -47,6 +47,22 @@ export function toggleChecklistItem(description: string | null, index: number): 
   return serializeDescription(prose, items.map((item, i) => (i === index ? { ...item, done: !item.done } : item)), repeat, waitsOn)
 }
 
+/** The next visible step in a checklist. Hidden completed items keep their original slots. */
+export function checklistMoveTarget(items: ChecklistItem[], from: number, direction: -1 | 1, hideDone = false): number {
+  if (!items[from] || (hideDone && items[from].done)) return from
+  for (let to = from + direction; to >= 0 && to < items.length; to += direction) {
+    if (!hideDone || !items[to].done) return to
+  }
+  return from
+}
+
+export function swapChecklistItems(items: ChecklistItem[], from: number, to: number): ChecklistItem[] {
+  if (!items[from] || !items[to] || from === to) return items
+  const next = [...items]
+  ;[next[from], next[to]] = [next[to], next[from]]
+  return next
+}
+
 /** The description with task ids replaced by titles, or left out, for places people read or search. */
 export function withoutIds(description: string | null, titleOf?: (id: string) => string | undefined): string {
   const lines = (description ?? '').split('\n')

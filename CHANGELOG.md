@@ -4,6 +4,8 @@
 
 ### Added
 
+- Reorder checklist steps with the up/down arrows, without losing their completion state.
+
 - Filter tasks by **No label** or **Nobody** even if the board has no labels or people.
 
 - Choose **Group by: None** to sort all tasks in a single list across statuses.

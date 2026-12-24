@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay } from '../src/lib/calendar'
-import { parseDescription, serializeDescription, toggleChecklistItem } from '../src/lib/checklist'
+import { checklistMoveTarget, parseDescription, serializeDescription, swapChecklistItems, toggleChecklistItem } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
 import { groupTasks, type Grouping } from '../src/lib/group'
@@ -33,6 +33,26 @@ describe('checklist', () => {
   it('treats an empty description as null', () => {
     expect(parseDescription(null)).toEqual({ prose: '', items: [] })
     expect(serializeDescription('  ', [])).toBeNull()
+  })
+
+  it('moves the selected step, including duplicate names, without changing its checkmark', () => {
+    const { prose, items, repeat, waitsOn } = parseDescription('Notes\n\n- [x] One\n- [ ] One\n- [ ] Two\n\nRepeats every week\n\nWaiting on #abc')
+    const target = checklistMoveTarget(items, 0, 1)
+    expect(target).toBe(1)
+    expect(serializeDescription(prose, swapChecklistItems(items, 0, target), repeat, waitsOn)).toBe('Notes\n\n- [ ] One\n- [x] One\n- [ ] Two\n\nRepeats every week\n\nWaiting on #abc')
+    expect(items[0].done).toBe(true)
+    expect(swapChecklistItems(items, 1, 1)).toBe(items)
+    expect(swapChecklistItems(items, 1, 9)).toBe(items)
+  })
+
+  it('moves only between visible steps when completed ones are hidden', () => {
+    const { items } = parseDescription('- [ ] Start\n- [x] Hidden\n- [ ] Finish')
+    expect(checklistMoveTarget(items, 2, -1, true)).toBe(0)
+    expect(checklistMoveTarget(items, 0, 1, true)).toBe(2)
+    expect(checklistMoveTarget(items, 0, -1, true)).toBe(0)
+    expect(checklistMoveTarget(items, 1, 1, true)).toBe(1)
+    expect(swapChecklistItems(items, 2, 0).map(i => i.text)).toEqual(['Finish', 'Hidden', 'Start'])
+    expect(checklistMoveTarget(items, 2, -1, false)).toBe(1)
   })
 
   it('ticks one item and keeps everything else', () => {

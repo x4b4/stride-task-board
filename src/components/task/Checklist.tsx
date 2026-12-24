@@ -1,11 +1,15 @@
-import { Check, Pencil, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Pencil, Plus, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { ChecklistItem } from '../../lib/checklist'
+import { checklistMoveTarget, swapChecklistItems, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 
 export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChange: (items: ChecklistItem[]) => boolean }) {
   const [draft, setDraft] = useState('')
   const [hideDone, setHideDone] = useState(false)
+  const [reordering, setReordering] = useState(false)
+  const orderButton = useRef<HTMLButtonElement>(null)
+  const moveButtons = useRef(new Map<string, HTMLButtonElement>())
+  const moveFocus = useRef<{ index: number; direction: -1 | 1 } | null>(null)
   const checkboxRefs = useRef(new Map<number, HTMLInputElement>())
   const [editing, setEditing] = useState<{ index: number; original: string; draft: string } | null>(null)
   const editButtons = useRef(new Map<number, HTMLButtonElement>())
@@ -18,9 +22,18 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
       returnFocus.current = null
     }
   }, [activeEdit])
+  useLayoutEffect(() => {
+    const target = moveFocus.current
+    if (!target) return
+    moveFocus.current = null
+    const preferred = moveButtons.current.get(`${target.index}:${target.direction}`)
+    const alternate = moveButtons.current.get(`${target.index}:${-target.direction}`)
+    ;(preferred && !preferred.disabled ? preferred : alternate && !alternate.disabled ? alternate : orderButton.current)?.focus()
+  }, [items])
   const inputRef = useRef<HTMLInputElement>(null)
   const done = items.filter((i) => i.done).length
   if (!done && hideDone) setHideDone(false)
+  if (items.length < 2 && reordering) setReordering(false)
 
   const add = () => {
     const text = draft.replace(/\s+/g, ' ').trim()
@@ -38,6 +51,13 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
       const preceding = next.reduce((last, item, j) => j < i && !item.done ? j : last, -1)
       const target = checkboxRefs.current.get(following >= 0 ? following : preceding) ?? inputRef.current
       target?.focus()
+    }
+  }
+
+  const move = (index: number, direction: -1 | 1) => {
+    const to = checklistMoveTarget(items, index, direction, hideDone)
+    if (to !== index && onChange(swapChecklistItems(items, index, to))) {
+      moveFocus.current = { index: to, direction }
     }
   }
 
@@ -60,7 +80,7 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
     <section aria-label="Checklist" className="mt-2 px-5">
       {items.length > 0 && (
         <>
-          <div className="mb-1 flex items-center gap-2">
+          <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="font-display text-[16px] font-bold">Checklist</h3>
             <span className="text-[13px] text-ink-3 tabular">
               {done} of {items.length}
@@ -68,6 +88,13 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
             <div className="h-1.5 min-w-3 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
               <div className="h-full rounded-full bg-success transition-[width] duration-300" style={{ width: `${(done / items.length) * 100}%` }} />
             </div>
+            {items.length > 1 && (
+              <button type="button" ref={orderButton} aria-label="Reorder checklist" aria-pressed={reordering} disabled={!!activeEdit}
+                onClick={() => setReordering((active) => !active)}
+                className={cn('min-h-9 shrink-0 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 pointer-coarse:min-h-11', reordering && 'bg-accent-soft text-accent-ink')}>
+                Reorder
+              </button>
+            )}
             {done > 0 && (
               <button type="button" disabled={!!activeEdit} onClick={() => setHideDone((hide) => !hide)}
                 className="min-h-9 shrink-0 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40">
@@ -126,28 +153,43 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
                       </span>
                       <span className={cn('min-w-0 text-[14px] break-words', item.done && 'text-ink-3 line-through decoration-ink-3/40')}>{item.text}</span>
                     </label>
-                    <button
-                      type="button"
-                      ref={(el) => { if (el) editButtons.current.set(i, el); else editButtons.current.delete(i) }}
-                      aria-label={`Edit “${item.text}”`}
-                      title="Edit"
-                      disabled={!!activeEdit}
-                      onClick={() => setEditing({ index: i, original: item.text, draft: item.text })}
-                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-3 opacity-0 group-hover:opacity-100 hover:text-ink focus:opacity-100 pointer-coarse:opacity-100 disabled:opacity-30"
-                    >
-                      <Pencil className="size-3.5" aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!!activeEdit}
-                      aria-label={`Remove “${item.text}”`}
-                      onClick={() => {
-                        if (onChange(items.filter((_, j) => j !== i))) inputRef.current?.focus()
-                      }}
-                      className="mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-3 opacity-0 group-hover:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:opacity-30"
-                    >
-                      <X className="size-3.5" />
-                    </button>
+                    {reordering ? ([-1, 1] as const).map((direction) => {
+                      const Icon = direction === -1 ? ArrowUp : ArrowDown
+                      const key = `${i}:${direction}`
+                      const action = direction === -1 ? 'Move up' : 'Move down'
+                      return (
+                        <button key={direction} type="button" title={action} aria-label={`${action} “${item.text}”`}
+                          ref={(el) => { if (el) moveButtons.current.set(key, el); else moveButtons.current.delete(key) }}
+                          disabled={checklistMoveTarget(items, i, direction, hideDone) === i}
+                          onClick={() => move(i, direction)}
+                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-25 pointer-coarse:size-11">
+                          <Icon className="size-4" aria-hidden />
+                        </button>
+                      )
+                    }) : <>
+                      <button
+                        type="button"
+                        ref={(el) => { if (el) editButtons.current.set(i, el); else editButtons.current.delete(i) }}
+                        aria-label={`Edit “${item.text}”`}
+                        title="Edit"
+                        disabled={!!activeEdit}
+                        onClick={() => setEditing({ index: i, original: item.text, draft: item.text })}
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-3 opacity-0 group-hover:opacity-100 hover:text-ink focus:opacity-100 pointer-coarse:opacity-100 disabled:opacity-30"
+                      >
+                        <Pencil className="size-3.5" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!activeEdit}
+                        aria-label={`Remove “${item.text}”`}
+                        onClick={() => {
+                          if (onChange(items.filter((_, j) => j !== i))) inputRef.current?.focus()
+                        }}
+                        className="mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-3 opacity-0 group-hover:opacity-100 hover:text-danger focus-visible:opacity-100 pointer-coarse:opacity-100 disabled:opacity-30"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </>}
                   </>
                 )}
               </li>
