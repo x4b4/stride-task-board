@@ -29,6 +29,9 @@ import { DragPreviewCard, type CardLookups } from './TaskCard'
 
 type ColumnMap = Record<Status, string[]>
 
+/** Finished tasks shown before the rest fold away. */
+const DONE_SHOWN = 10
+
 const isStatus = (id: UniqueIdentifier): id is Status => (STATUSES as readonly string[]).includes(String(id))
 
 function groupByStatus(tasks: Task[]): ColumnMap {
@@ -72,6 +75,18 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     columnsRef.current = columns
   }, [columns])
 
+  // Done only ever grows, so it starts folded. Searching shows every match.
+  const [doneShown, setDoneShown] = useState(DONE_SHOWN)
+  const doneCount = columns.done.length
+  const heldAt = columns.done.indexOf(activeId ?? '')
+  // A card carried in from another column is extra, so the last one stays put as a place to drop under.
+  const carriedIn = heldAt >= 0 && !baseColumns.done.includes(activeId!)
+  const visibleDone = filtered ? doneCount : Math.min(doneCount, Math.max(doneShown + (carriedIn ? 1 : 0), heldAt + 1))
+  const visibleDoneRef = useRef(visibleDone)
+  useLayoutEffect(() => {
+    visibleDoneRef.current = visibleDone
+  }, [visibleDone])
+
   const [limits, setLimits] = useState(() => readColumnLimits(workspaceId))
   const changeLimit = (status: Status, limit?: number) => {
     const next = { ...limits, [status]: limit }
@@ -105,7 +120,8 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     let target: UniqueIdentifier | undefined
     if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
       const next = STATUSES[STATUSES.indexOf(column) + step]
-      if (next) target = cols[next][Math.min(index, cols[next].length - 1)] ?? next
+      const length = next === 'done' ? visibleDoneRef.current : next && cols[next].length
+      if (next) target = cols[next][Math.min(index, length - 1)] ?? next
     } else {
       target = cols[column][index + step]
     }
@@ -196,6 +212,8 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     const before = ids[index - 1] ? taskById.get(ids[index - 1])?.position : undefined
     const after = ids[index + 1] ? taskById.get(ids[index + 1])?.position : undefined
     const position = between(before, after)
+    // Dropped under the last one shown: keep it in sight.
+    if (to === 'done') setDoneShown((shown) => Math.max(shown, index + 1))
 
     const original = baseColumns[task.status]
     const unchanged = task.status === to && original.indexOf(id) === index
@@ -243,6 +261,8 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
             key={status}
             status={status}
             tasks={columns[status].map((id) => taskById.get(id)).filter((t): t is Task => !!t)}
+            shown={status === 'done' ? visibleDone : undefined}
+            onFold={status === 'done' && !filtered && doneCount > DONE_SHOWN ? (fold) => setDoneShown(fold ? DONE_SHOWN : Infinity) : undefined}
             totalInColumn={totals[status]}
             filtered={filtered}
             isDragging={activeId !== null}

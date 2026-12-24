@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Plus } from 'lucide-react'
-import { useMemo, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { parseQuickAdd, quickAddFields } from '../../lib/quickAdd'
@@ -17,6 +17,10 @@ import { SortableTaskCard, type CardLookups } from './TaskCard'
 interface ColumnProps extends CardLookups {
   status: Status
   tasks: Task[]
+  /** How many of them to show, from the top. All when left out. */
+  shown?: number
+  /** Shows the first few or every task. Left out when there's nothing to fold. */
+  onFold?: (fold: boolean) => void
   totalInColumn: number
   filtered: boolean
   isDragging: boolean
@@ -31,10 +35,19 @@ interface ColumnProps extends CardLookups {
   onToggleDone: (task: Task) => void
 }
 
-export function Column({ status, tasks, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: ColumnProps) {
+export function Column({ status, tasks, shown = tasks.length, onFold, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: 'column' } })
   const meta = STATUS_META[status]
   const [adding, setAdding] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  const visible = tasks.slice(0, shown)
+  const hidden = tasks.length - visible.length
+  const toggleFold = () => {
+    onFold?.(hidden === 0)
+    // Carry on from the first task that was hidden, or from the top once folded.
+    const next = hidden ? shown : 0
+    window.setTimeout(() => list.current?.querySelectorAll<HTMLElement>('[data-task]')[next]?.focus(), 0)
+  }
 
   return (
     <section
@@ -63,15 +76,25 @@ export function Column({ status, tasks, totalInColumn, filtered, isDragging, lim
           </IconButton>
         </header>
 
-        <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2">
+        <div ref={list} className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2">
           {/* New tasks land at the top, so that's where they're typed. */}
           {adding && <QuickAdd status={status} members={members} labels={labels} onSubmit={onQuickAdd} onPasteList={onPasteList} onDone={() => setAdding(false)} />}
 
-          <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-            {tasks.map((task) => (
+          <SortableContext items={visible.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+            {visible.map((task) => (
               <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} members={members} labels={labels} waiting={waiting} />
             ))}
           </SortableContext>
+
+          {onFold && !isDragging && (
+            <button
+              type="button"
+              onClick={toggleFold}
+              className="h-9 shrink-0 rounded-xl text-[13px] font-medium text-ink-3 transition-colors hover:bg-surface hover:text-ink"
+            >
+              {hidden ? `Show ${hidden} more` : 'Show fewer'}
+            </button>
+          )}
 
           {tasks.length === 0 && !adding && (
             <EmptyColumn status={status} filtered={filtered && totalInColumn > 0} highlight={isDragging} />
