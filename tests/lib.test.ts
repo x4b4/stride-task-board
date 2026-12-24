@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay } from '../src/lib/calendar'
-import { checklistMoveTarget, parseDescription, serializeDescription, swapChecklistItems, toggleChecklistItem } from '../src/lib/checklist'
+import { checklistMoveTarget, parseDescription, parsePastedChecklist, serializeDescription, swapChecklistItems, toggleChecklistItem } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
 import { groupTasks, type Grouping } from '../src/lib/group'
@@ -33,6 +33,26 @@ describe('checklist', () => {
   it('treats an empty description as null', () => {
     expect(parseDescription(null)).toEqual({ prose: '', items: [] })
     expect(serializeDescription('  ', [])).toBeNull()
+  })
+
+  it('parses pasted lines, preserving order, duplicate steps and checkmarks', () => {
+    expect(parsePastedChecklist('  Plain step  \r\n- [x]   Already done\r\n\r\n2) Plain step\r- [ ] Check this\n• More\n☑ Finished\n☐ Pending\n- [x]')).toEqual([
+      { text: 'Plain step', done: false },
+      { text: 'Already done', done: true },
+      { text: 'Plain step', done: false },
+      { text: 'Check this', done: false },
+      { text: 'More', done: false },
+      { text: 'Finished', done: true },
+      { text: 'Pending', done: false },
+    ])
+  })
+
+  it('does not interpret ordinary punctuation, prose or long lines as metadata or truncate them', () => {
+    const long = 'a'.repeat(201)
+    expect(parsePastedChecklist('01/12 Report\nRepeats every week\nWaiting on #id\n- [link](https://example.com)\n' + long).map(item => item.text)).toEqual([
+      '01/12 Report', 'Repeats every week', 'Waiting on #id', '[link](https://example.com)', long,
+    ])
+    expect(parsePastedChecklist('\n- [ ]\n•\r\n')).toEqual([])
   })
 
   it('moves the selected step, including duplicate names, without changing its checkmark', () => {

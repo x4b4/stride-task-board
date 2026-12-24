@@ -41,6 +41,18 @@ export function serializeDescription(prose: string, items: ChecklistItem[], repe
   return [prose.trim(), list, repeat && `Repeats every ${repeat}`, waits].filter(Boolean).join('\n\n') || null
 }
 
+/** One step per pasted line, with optional list bullets and task markers. */
+export function parsePastedChecklist(text: string): ChecklistItem[] {
+  return text.split(/\r\n?|\n/).flatMap((raw) => {
+    const line = raw.trim()
+    if (!line) return []
+    const [prefix, box, mark] = /^(?:[-*+•◦▪–—]\s+|\d+[.)]\s+)?(?:\[([ xX]?)\]\s+|([☐☑☒✓✔✅])\uFE0F?\s*)?/.exec(line + ' ')!
+    const text = line.slice(prefix.length).replace(/\s+/g, ' ').trim()
+    if (!text) return []
+    return [{ text, done: box?.toLowerCase() === 'x' || (mark !== undefined && mark !== '☐') }]
+  })
+}
+
 /** The same description with one checklist item ticked or unticked. */
 export function toggleChecklistItem(description: string | null, index: number): string | null {
   const { prose, items, repeat, waitsOn } = parseDescription(description)

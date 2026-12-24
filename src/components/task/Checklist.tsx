@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Check, Pencil, Plus, X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
-import { checklistMoveTarget, swapChecklistItems, type ChecklistItem } from '../../lib/checklist'
+import { useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
+import { toast } from 'sonner'
+import { checklistMoveTarget, parsePastedChecklist, swapChecklistItems, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 
 export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChange: (items: ChecklistItem[]) => boolean }) {
@@ -39,6 +40,21 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
     const text = draft.replace(/\s+/g, ' ').trim()
     if (!text) return
     if (onChange([...items, { text, done: false }])) setDraft('')
+  }
+
+  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const text = event.clipboardData.getData('text/plain')
+    if (text.split(/\r\n?|\n/).filter((line) => line.trim()).length < 2) return
+    event.preventDefault()
+    const input = event.currentTarget
+    // Treat a selection just like a normal paste. Keep the draft if saving fails.
+    const combined = draft.slice(0, input.selectionStart ?? draft.length) + text + draft.slice(input.selectionEnd ?? draft.length)
+    const steps = parsePastedChecklist(combined)
+    if (steps.some((step) => step.text.length > 200)) {
+      toast.error('A checklist item is too long', { description: 'Use 200 characters or fewer per step.' })
+      return
+    }
+    if (steps.length > 0 && onChange([...items, ...steps])) setDraft('')
   }
 
   const toggleItem = (i: number, input: HTMLInputElement) => {
@@ -204,6 +220,7 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
           value={draft}
           maxLength={200}
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={paste}
           onBlur={add}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
@@ -214,7 +231,7 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
               setDraft('')
             }
           }}
-          placeholder={items.length ? 'Add another item' : 'Add a checklist item'}
+          placeholder="Add or paste steps"
           aria-label="New checklist item"
           className="w-full bg-transparent text-[14px] outline-none placeholder:text-ink-3"
         />

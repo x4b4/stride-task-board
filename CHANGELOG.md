@@ -4,6 +4,8 @@
 
 ### Added
 
+- Paste multiple lines into the checklist field to add separate steps with their checkmarks.
+
 - Reorder checklist steps with the up/down arrows, without losing their completion state.
 
 - Filter tasks by **No label** or **Nobody** even if the board has no labels or people.
