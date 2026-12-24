@@ -12,7 +12,7 @@ import { Sidebar } from './components/layout/Sidebar'
 import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
 import { AddListModal } from './components/task/AddListModal'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
-import { FocusView } from './components/task/FocusView'
+import { FocusResume, FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
@@ -27,6 +27,7 @@ import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
+import type { FocusTimer } from './lib/focusTimer'
 import { waitingTasks } from './lib/waiting'
 import { prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
@@ -134,9 +135,14 @@ function Workspace({ userId }: { userId: string }) {
     else requestAnimationFrame(restore)
   }, [taskMenu])
   const [focusId, setFocusId] = useState<string | null>(null)
+  const [session, setSession] = useState<{ taskId: string; timer: FocusTimer } | null>(null)
+  const fromResume = useRef(false)
   const closeFocus = useCallback(() => {
     setFocusId(null)
-    if (focusId) window.setTimeout(() => focusTask(focusId), 0)
+    if (fromResume.current) {
+      fromResume.current = false
+      window.setTimeout(() => document.getElementById('resume-focus')?.focus(), 0)
+    } else if (focusId) window.setTimeout(() => focusTask(focusId), 0)
   }, [focusId])
   const searchRef = useRef<SearchHandle>(null)
 
@@ -146,6 +152,7 @@ function Workspace({ userId }: { userId: string }) {
   const isFiltered = isFiltering(filters)
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
+  const sessionTask = session && allTasks.find((t) => t.id === session.taskId && t.status !== 'done')
   const menuTask = taskMenu ? allTasks.find((t) => t.id === taskMenu.id) : undefined
   // Deleted elsewhere, or an old link.
   const missing = tasksQuery.isSuccess && !!openTaskId && !openTask
@@ -291,6 +298,13 @@ function Workspace({ userId }: { userId: string }) {
           onOpenMenu={() => setMenuOpen(true)}
           onShowSidebar={sidebarHidden ? toggleSidebar : undefined}
         />
+        {!focused && session && sessionTask && <FocusResume task={sessionTask} timer={session.timer} onOpen={() => {
+          fromResume.current = true
+          setFocusId(sessionTask.id)
+        }} onDismiss={() => {
+          setSession(null)
+          window.setTimeout(() => searchRef.current?.focus(), 0)
+        }} />}
         {isFiltered && visibleTasks.length === 0 && allTasks.length > 0 && (
           <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-xl bg-accent-soft py-2 pr-2 pl-4 text-[13.5px] text-accent-ink sm:mx-6" role="status">
             No tasks match your search and filters.
@@ -366,7 +380,9 @@ function Workspace({ userId }: { userId: string }) {
         />
       )}
       {openTask && !focused && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} onFocus={() => setFocusId(openTask.id)} />}
-      {focused && <FocusView key={focused.id} task={focused} onClose={closeFocus} />}
+      {focused && <FocusView key={focused.id} task={focused}
+        initialTimer={session?.taskId === focused.id ? session.timer : undefined}
+        onTimerChange={(timer) => setSession({ taskId: focused.id, timer })} onClose={closeFocus} />}
     </div>
   )
 }

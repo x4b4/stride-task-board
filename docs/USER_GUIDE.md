@@ -70,7 +70,7 @@ Right-click a task in any view, or focus it and press `M`. Set its status, prior
 
 ## Focusing on one task
 
-Press `F` on a task, or choose **Focus** in its menu. It fills the screen with the title, checklist and a timer for 15, 25 or 50 minutes. The browser tab shows the time left. Close it with `Esc` to look at the board; the timer keeps running. A reload clears it.
+Press `F` on a task, or choose **Focus** in its menu. It fills the screen with the title, checklist and a timer for 15, 25 or 50 minutes. The browser tab shows the time left. Close it with `Esc` to look at the board; the timer keeps running. Click the timer on the board to return to the task, even when it is hidden by a filter. Dismiss it with ×, or reload to clear it.
 
 ## Finding tasks
 

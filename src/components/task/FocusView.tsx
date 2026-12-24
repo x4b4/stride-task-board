@@ -1,4 +1,4 @@
-import { Check, Pause, Play, X } from 'lucide-react'
+import { Check, Pause, Play, Timer, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { parseDescription, serializeDescription } from '../../lib/checklist'
@@ -10,42 +10,62 @@ import { FullScreen } from '../ui/Overlay'
 
 const RING = 2 * Math.PI * 54
 
-/** The last timer, so closing to look at the board doesn't lose it. */
-let last: { taskId: string; timer: FocusTimer } | null = null
-
-/** One task, its checklist and a timer. Nothing else on screen. */
-export function FocusView({ task, onClose }: { task: Task; onClose: () => void }) {
-  const update = useUpdateTask()
-  const setStatus = useSetStatus()
-  const [timer, setTimer] = useState(() => (last?.taskId === task.id ? last.timer : newTimer(25)))
+/** Keep ticking only while running; the deadline handles time spent in another tab. */
+function useFocusClock(timer: FocusTimer, title: string) {
   const [now, setNow] = useState(() => Date.now())
-  const { prose, items, repeat, waitsOn } = parseDescription(task.description)
   const running = isRunning(timer, now)
   const left = timeLeft(timer, now)
   const clock = formatLeft(left)
-
-  const change = (next: FocusTimer) => {
-    last = { taskId: task.id, timer: next }
-    setTimer(next)
-    setNow(Date.now())
-  }
-
   useEffect(() => {
     if (!running) return
     const id = window.setInterval(() => setNow(Date.now()), 250)
     return () => window.clearInterval(id)
   }, [running])
 
-  // The browser tab shows the time while you work somewhere else.
   const tab = left === 0 ? 'Time’s up' : running ? clock : null
   useEffect(() => {
     if (!tab) return
     const before = document.title
-    document.title = `${tab} · ${task.title}`
-    return () => {
-      document.title = before
-    }
-  }, [tab, task.title])
+    document.title = `${tab} · ${title}`
+    return () => { document.title = before }
+  }, [tab, title])
+
+  return { running, left, clock, syncClock: () => setNow(Date.now()) }
+}
+
+/** A compact way back to the current session, even when the task is filtered out. */
+export function FocusResume({ task, timer, onOpen, onDismiss }: { task: Task; timer: FocusTimer; onOpen: () => void; onDismiss: () => void }) {
+  const { running, left, clock } = useFocusClock(timer, task.title)
+  const readout = left === 0 ? 'Time’s up' : running || left === timer.length ? clock : `${clock} · Paused`
+  return (
+    <div className="mx-4 mb-3 flex items-center rounded-xl bg-surface shadow-card sm:mx-6">
+      <button type="button" id="resume-focus" onClick={onOpen}
+        className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-[13px] font-medium hover:bg-surface-2">
+        <Timer className="size-4 shrink-0 text-accent-ink" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-left"><span className="sr-only">Return to focus: </span>{task.title}</span>
+        <span className="shrink-0 tabular text-ink-2">{readout}</span>
+      </button>
+      <IconButton label="Dismiss focus timer" onClick={onDismiss} className="mx-1 shrink-0">
+        <X className="size-3.5" />
+      </IconButton>
+    </div>
+  )
+}
+
+/** One task, its checklist and a timer. Nothing else on screen. */
+export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
+  task: Task; initialTimer?: FocusTimer; onTimerChange: (timer: FocusTimer) => void; onClose: () => void
+}) {
+  const update = useUpdateTask()
+  const setStatus = useSetStatus()
+  const [timer, setTimer] = useState(() => initialTimer ?? newTimer(25))
+  const { prose, items, repeat, waitsOn } = parseDescription(task.description)
+  const { running, left, clock, syncClock } = useFocusClock(timer, task.title)
+  const change = (next: FocusTimer) => {
+    setTimer(next)
+    syncClock()
+    onTimerChange(next)
+  }
 
   const tick = (index: number) =>
     update(task.id, { description: serializeDescription(prose, items.map((item, i) => (i === index ? { ...item, done: !item.done } : item)), repeat, waitsOn) })

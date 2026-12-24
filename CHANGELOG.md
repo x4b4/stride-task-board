@@ -4,6 +4,8 @@
 
 ### Added
 
+- Return to an active focus timer from the board, even when its task is hidden by search.
+
 - **Focus** fills the screen with one task, its checklist and a timer. Press `F` on a task.
 
 - **Copy task summary** copies a task’s details and checklist as text to paste into a message.
