@@ -1,4 +1,4 @@
-import { Copy, Link, Trash2, X } from 'lucide-react'
+import { ClipboardCopy, Copy, Link, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
@@ -9,6 +9,7 @@ import { inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
 import { placeMenu, type Point } from '../../lib/menuPlace'
 import { taskBookmark } from '../../lib/taskLink'
+import { taskSummary } from '../../lib/taskSummary'
 import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
@@ -45,6 +46,15 @@ export function TaskMenu({ task, at, members, labels, onClose, onContextMenu }: 
       toast.success('Task link copied', { description: 'Opens on this board only.' })
     } catch {
       toast.error('Couldn’t copy the task link', { description: 'Open the task and copy its address instead.' })
+    }
+  }
+
+  const copySummary = async () => {
+    try {
+      await navigator.clipboard.writeText(taskSummary(task, members, labels))
+      toast.success('Task summary copied')
+    } catch {
+      toast.error('Couldn’t copy the task summary', { description: 'Open the task to copy its details instead.' })
     }
   }
 
@@ -142,6 +152,9 @@ export function TaskMenu({ task, at, members, labels, onClose, onContextMenu }: 
         <div className="mt-1 border-t border-line pt-1">
           <MenuButton icon={<Link className="size-4" />} onClick={then(() => void copyLink())}>
             Copy task link
+          </MenuButton>
+          <MenuButton icon={<ClipboardCopy className="size-4" />} onClick={then(() => void copySummary())}>
+            Copy task summary
           </MenuButton>
           <MenuButton icon={<Copy className="size-4" />} onClick={then(() => void duplicate(task))}>
             Duplicate

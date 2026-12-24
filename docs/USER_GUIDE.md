@@ -66,7 +66,7 @@ Click a card to open it. Changes save as you go; there's no save button. The bro
 
 ## Changing a task without opening it
 
-Right-click a task in any view, or focus it and press `M`. Set its status, priority or due date, pick people and labels, duplicate it or delete it. On a phone, tap the three dots instead. **Copy task link** saves a bookmark to the task on your board, not access to your board for anyone else.
+Right-click a task in any view, or focus it and press `M`. Set its status, priority or due date, pick people and labels, duplicate it or delete it. On a phone, tap the three dots instead. **Copy task link** saves a bookmark to the task on your board, not access to your board for anyone else. **Copy task summary** copies its status, dates, people, labels, notes and checklist as plain text (not its comments or board links).
 
 ## Finding tasks
 

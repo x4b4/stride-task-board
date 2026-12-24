@@ -1485,3 +1485,28 @@ test('hide completed checklist items without changing their order or keyboard fo
   await expect(list.getByRole('checkbox')).toHaveCount(3)
   await expect(list.getByText('3 of 3')).toBeVisible()
 })
+
+test('copy a task summary with notes and checklist using the keyboard', async ({ board, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const title = 'Design onboarding empty states'
+  await card(board, title).focus()
+  await board.keyboard.press('m')
+  const menu = board.getByRole('dialog', { name: `Change “${title}”` })
+  await menu.getByRole('button', { name: 'Copy task summary' }).press('Enter')
+  await expect(board.getByText('Task summary copied')).toBeVisible()
+  const summary = await board.evaluate(() => navigator.clipboard.readText())
+  expect(summary).toContain(title + '\nTo Do\nNormal priority\nDue ')
+  expect(summary).toContain('Assigned: Mia Lopez\nLabels: Design')
+  expect(summary).toContain('Illustrations and copy for the first-run board.\n\n- [x] First-run board\n- [ ] Empty columns\n- [ ] Search with no results')
+  expect(await card(board, title).count()).toBe(1)
+  await expect(menu).toHaveCount(0)
+})
+
+test('copy task summary reports a clipboard denial without editing the task', async ({ board }) => {
+  await board.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { value: async () => { throw new Error('Denied') } }))
+  const task = card(board, 'Weekly digest email')
+  await task.click({ button: 'right' })
+  await board.getByRole('button', { name: 'Copy task summary' }).click()
+  await expect(board.getByText('Couldn’t copy the task summary')).toBeVisible()
+  await expect(task).toBeVisible()
+})

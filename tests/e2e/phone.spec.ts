@@ -490,3 +490,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('copy a task summary on a phone (' + colorScheme + ')', async ({ board, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    const title = 'Design onboarding empty states'
+    await board.getByRole('button', { name: `Change “${title}”` }).filter({ visible: true }).tap()
+    const menu = board.getByRole('dialog', { name: `Change “${title}”` })
+    const copy = menu.getByRole('button', { name: 'Copy task summary' })
+    await expect(copy).toBeVisible()
+    await copy.tap()
+    await expect(board.getByText('Task summary copied')).toBeVisible()
+    expect(await board.evaluate(() => navigator.clipboard.readText())).toContain('- [ ] Empty columns')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}

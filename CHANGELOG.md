@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Copy task summary** copies a task’s details and checklist as text to paste into a message.
+
 - Hide completed checklist items to focus on what is left; show them again or keep adding steps.
 
 - **Finished by week** charts your last eight weeks. Click **done** at the top of the sidebar, then a bar to see its tasks.
