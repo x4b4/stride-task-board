@@ -122,7 +122,7 @@ function Workspace({ userId }: { userId: string }) {
   const reschedule = useReschedule()
   const dropOn = useDropOn()
   const [carried, setCarried] = useState<Carried | null>(null)
-  const [creating, setCreating] = useState<{ status: Status; due?: string } | null>(null)
+  const [creating, setCreating] = useState<{ status: Status; due?: string; opener?: HTMLElement } | null>(null)
   const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
   const [listing, setListing] = useState<{ status: Status; text?: string } | null>(null)
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
@@ -342,7 +342,7 @@ function Workspace({ userId }: { userId: string }) {
           ) : tasksQuery.isError ? (
             <ErrorState message={tasksQuery.error.message} onRetry={() => void tasksQuery.refetch()} />
           ) : view === 'list' ? (
-            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onToggleDone={toggleDone} onMenu={openTouchMenu} onExportTasks={exportTasks} {...lookups} />
+            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onAdd={(status, opener) => setCreating({ status, opener })} onToggleDone={toggleDone} onMenu={openTouchMenu} onExportTasks={exportTasks} {...lookups} />
           ) : view === 'calendar' ? (
             <CalendarView
               tasks={visibleTasks}
@@ -386,7 +386,7 @@ function Workspace({ userId }: { userId: string }) {
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}
       {finishedOpen && <FinishedDialog tasks={visibleTasks} filtered={isFiltered} onOpenTask={(id) => (setFinishedOpen(false), setOpenTaskId(id))} onClose={() => setFinishedOpen(false)} />}
-      {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} onClose={() => setCreating(null)} />}
+      {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
       {listing && <AddListModal initialStatus={listing.status} initialText={listing.text} onClose={() => setListing(null)} />}
       {menuTask && taskMenu && (
         <TaskMenu

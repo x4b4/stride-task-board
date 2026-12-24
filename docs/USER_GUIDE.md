@@ -92,7 +92,7 @@ In list view, **Group by** splits the list the way you want to look at it:
 - **Priority** or **Label**
 - **None**, a single list sorted across every status, including finished tasks
 
-Click a group heading to fold or unfold its tasks. It opens again when you change the search, filters or grouping. A task with two people or two labels shows in both groups. **Sort by** orders each group by due date, priority, newest, oldest or title A–Z. Choose None to apply the sort to the whole list. Both choices are remembered in this browser. The board itself keeps the order you drag cards into.
+Click a group heading to fold or unfold its tasks. When grouped by Status, use the **+** beside a heading to create a task in that status. It opens again when you change the search, filters or grouping. A task with two people or two labels shows in both groups. **Sort by** orders each group by due date, priority, newest, oldest or title A–Z. Choose None to apply the sort to the whole list. Both choices are remembered in this browser. The board itself keeps the order you drag cards into.
 
 In Filter, **Today** shows only tasks due today; **Next 7 days** covers tomorrow through seven days from now. **Due soon** means today or in the next two days. These date filters exclude finished tasks.
 
