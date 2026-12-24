@@ -171,11 +171,24 @@ describe('grouping the list', () => {
     expect(show(tasks, 'priority')).toEqual(['High: todo1 todo2 review', 'Low: low'])
     expect(show(tasks, 'label')[0]).toBe('Bug: todo1 review')
   })
+  it('shows each task once in an ungrouped list and sorts across statuses', () => {
+    const tasks = [
+      task({ id: 'done', status: 'done', title: 'Alpha', due_date: '2026-06-01', position: 1, assignee_ids: ['z', 'a'] }),
+      task({ id: 'todo', status: 'todo', title: 'Zulu', due_date: '2026-06-15', position: 8 }),
+      task({ id: 'review', status: 'in_review', title: 'Beta', due_date: '2026-06-05', position: 2 }),
+      task({ id: 'doing', status: 'in_progress', title: 'Gamma', due_date: null, position: 4 }),
+    ]
+    expect(show(tasks, 'none', 'title')).toEqual(['All tasks: done review doing todo'])
+    expect(show(tasks, 'none', 'due')).toEqual(['All tasks: done review todo doing'])
+    expect(show(tasks, 'none', 'board')).toEqual(['All tasks: todo doing review done'])
+    expect(show([], 'none')).toEqual([])
+    expect(tasks.map(t => t.id)).toEqual(['done', 'todo', 'review', 'doing'])
+  })
   it('loses no task, whichever way it groups', () => {
     const tasks = Array.from({ length: 40 }, (_, i) =>
       task({ id: `t${i}`, status: (['todo', 'done', 'in_review', 'in_progress'] as const)[i % 4], priority: (['high', 'low', 'normal'] as const)[i % 3], due_date: i % 5 ? `2026-06-${10 + (i % 15)}` : null, assignee_ids: i % 2 ? ['z', 'a'] : [], label_ids: i % 3 ? [] : ['bug'] }),
     )
-    for (const by of ['status', 'due', 'person', 'priority', 'label'] as const) {
+    for (const by of ['status', 'due', 'person', 'priority', 'label', 'none'] as const) {
       const ids = groupTasks(tasks, by, 'priority', { members, labels }, now).flatMap((g) => g.tasks.map((t) => t.id))
       expect(new Set(ids).size, by).toBe(40)
     }

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Choose **Group by: None** to sort all tasks in a single list across statuses.
+
 - Click the calendar month to choose another month or year.
 
 - Tick checklist steps right on a card: click its count, such as **1/3**.

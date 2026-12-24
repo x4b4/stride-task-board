@@ -3,7 +3,7 @@ import { PRIORITY_META, STATUS_META } from './constants'
 import { sortTasks, type Sort } from './sort'
 import { PRIORITIES, STATUSES, UNASSIGNED, type Label, type Task, type TeamMember } from './types'
 
-export const GROUPINGS = { status: 'Status', due: 'Due date', person: 'Person', priority: 'Priority', label: 'Label' } as const
+export const GROUPINGS = { status: 'Status', due: 'Due date', person: 'Person', priority: 'Priority', label: 'Label', none: 'None' } as const
 export type Grouping = keyof typeof GROUPINGS
 
 export interface TaskGroup {
@@ -37,7 +37,8 @@ const inBoardOrder = (tasks: Task[]) => STATUSES.flatMap((s) => sortTasks(tasks.
 
 /**
  * The list's sections, without empty ones. A task with two people or labels is in both
- * of their groups. Outside of Status, finished tasks go to the end of each group.
+ * of their groups. Person, Priority and Label put finished tasks at the end.
+ * None keeps one list with the chosen order across every status.
  */
 export function groupTasks(
   tasks: Task[],
@@ -49,6 +50,7 @@ export function groupTasks(
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
   const pick = (test: (t: Task) => boolean) => tasks.filter(test)
   const groups: Record<Grouping, () => TaskGroup[]> = {
+    none: () => [{ key: 'all', name: 'All tasks', color: 'var(--accent)', tasks }],
     status: () => STATUSES.map((s) => ({ key: s, name: STATUS_META[s].label, color: STATUS_META[s].color, tasks: pick((t) => t.status === s) })),
     due: () =>
       (Object.keys(DUE_GROUPS) as (keyof typeof DUE_GROUPS)[]).map((key) => ({ key, ...DUE_GROUPS[key], tasks: pick((t) => dueGroup(t, now) === key) })),
@@ -67,6 +69,7 @@ export function groupTasks(
   const sorted = (list: Task[]) => {
     if (by === 'status') return sortTasks(list, sort)
     const all = order === 'board' ? inBoardOrder(list) : sortTasks(list, order)
+    if (by === 'none') return all
     return [...all.filter((t) => t.status !== 'done'), ...all.filter((t) => t.status === 'done')]
   }
   return groups[by]()
