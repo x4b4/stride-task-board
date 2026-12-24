@@ -89,6 +89,17 @@ export function Drawer({ onClose, children, label }: { onClose: () => void; chil
   )
 }
 
+/** Covers the whole page, always in dark colors. */
+export function FullScreen({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
+  const ref = useOverlayBehaviour(onClose)
+  return createPortal(
+    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="dark animate-fade-in scrollbar-thin fixed inset-0 z-50 flex overflow-y-auto bg-canvas text-ink outline-none">
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
 export function ConfirmDialog({ title, children, confirmLabel, onConfirm, onClose }: { title: string; children: ReactNode; confirmLabel: string; onConfirm: () => void; onClose: () => void }) {
   return (
     <Modal onClose={onClose} label={title} className="max-w-[400px]">

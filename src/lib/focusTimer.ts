@@ -1,0 +1,28 @@
+export const FOCUS_MINUTES = [15, 25, 50] as const
+
+/** Counts down to a clock time, because browsers slow timers in tabs nobody is looking at. */
+export interface FocusTimer {
+  /** Full length, in ms. */
+  length: number
+  /** What was left when it last stopped, in ms. */
+  left: number
+  /** When it reaches zero. Null while it's stopped. */
+  endsAt: number | null
+}
+
+export const newTimer = (minutes: number): FocusTimer => ({ length: minutes * 60_000, left: minutes * 60_000, endsAt: null })
+
+export const timeLeft = (timer: FocusTimer, now: number) => (timer.endsAt === null ? timer.left : Math.max(0, timer.endsAt - now))
+
+export const isRunning = (timer: FocusTimer, now: number) => timer.endsAt !== null && timer.endsAt > now
+
+/** Starts, or carries on. One that has run out starts again. */
+export const start = (timer: FocusTimer, now: number): FocusTimer => ({ ...timer, endsAt: now + (timeLeft(timer, now) || timer.length) })
+
+export const pause = (timer: FocusTimer, now: number): FocusTimer => ({ ...timer, left: timeLeft(timer, now), endsAt: null })
+
+/** 24:59. Rounds up, so 0:00 means it's over. */
+export function formatLeft(ms: number): string {
+  const seconds = Math.ceil(ms / 1000)
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}

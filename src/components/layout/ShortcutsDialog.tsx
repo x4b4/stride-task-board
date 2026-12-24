@@ -23,6 +23,7 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
       ['Go to another card', ['←', '↑', '↓', '→']],
       ['Open it', ['Enter']],
       ['Change it (or right-click)', ['M']],
+      ['Focus on it', ['F']],
       ['Pick up or drop it', ['Space']],
       ['Move it once picked up', ['←', '↑', '↓', '→']],
     ],

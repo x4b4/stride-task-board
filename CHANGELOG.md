@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Focus** fills the screen with one task, its checklist and a timer. Press `F` on a task.
+
 - **Copy task summary** copies a task’s details and checklist as text to paste into a message.
 
 - Hide completed checklist items to focus on what is left; show them again or keep adding steps.
