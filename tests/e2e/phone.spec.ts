@@ -721,3 +721,30 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(list.getByRole('checkbox', { name: 'Call back' }).last()).not.toBeChecked()
   })
 }
+
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`select a visible list group on a phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    await board.getByRole('button', { name: 'Select', exact: true }).tap()
+    const bar = board.getByRole('group', { name: 'Selected tasks' })
+    const todo = board.getByRole('region', { name: 'To Do' })
+    const pick = todo.getByRole('checkbox', { name: 'Select group: To Do' })
+    await pick.tap()
+    await expect(bar.getByRole('status')).toHaveText('3 selected')
+    await expect(todo.getByRole('listitem').first().getByRole('checkbox')).toBeChecked()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await todo.getByRole('button', { name: /^To Do/ }).tap()
+    await expect(pick).toHaveCount(0)
+    await expect(bar.getByRole('status')).toHaveText('Select tasks')
+    await todo.getByRole('button', { name: /^To Do/ }).tap()
+    await expect(pick).not.toBeChecked()
+    await pick.tap()
+    await bar.getByRole('button', { name: 'Due date' }).tap()
+    await bar.getByRole('button', { name: 'Tomorrow', exact: true }).tap()
+    await expect(board.getByText(/3 tasks due/)).toBeVisible()
+    await board.reload()
+    await expect(todo.getByTitle(/Due tomorrow/i)).toHaveCount(3)
+  })
+}

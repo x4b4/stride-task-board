@@ -98,7 +98,7 @@ In Filter, **Today** shows only tasks due today; **Next 7 days** covers tomorrow
 
 ## Changing several tasks at once
 
-In list view, click **Select**, then tick the tasks you want. Clicking anywhere on a row works, `Shift`-click ticks everything in between, and the box at the top left ticks them all. The bar at the top can then:
+In list view, click **Select**, then tick the tasks you want. Clicking anywhere on a row works, `Shift`-click ticks everything in between, and the box at the top left ticks them all. Tick the box beside an open group’s heading to select just that group. Tasks in two groups are always selected together. The bar at the top can then:
 
 - move them to another status, or set their priority or due date
 - add or remove an individual label or person (the others stay)

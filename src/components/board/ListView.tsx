@@ -86,6 +86,15 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExpor
     setTicked((cur) => cur === null ? null : new Set([...cur].filter((id) => visibleIds.has(id))))
   }
 
+  const tickGroup = (tasks: Task[], on: boolean) => {
+    lastTicked.current = null
+    setTicked((cur) => {
+      const next = new Set(cur)
+      tasks.forEach((task) => (on ? next.add(task.id) : next.delete(task.id)))
+      return next
+    })
+  }
+
   const tick = (row: string, id: string, range: boolean) => {
     const on = !ticked?.has(id)
     const between = new Set(range ? rangeBetween(rows.map((r) => r.key), lastTicked.current, row) : [row])
@@ -111,7 +120,7 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExpor
           members={[...members.values()]}
           labels={[...labels.values()]}
           selectAllRef={selectAllRef}
-          onSelectAll={(on) => setTicked(new Set(on ? shown.map((t) => t.id) : []))}
+          onSelectAll={(on) => { lastTicked.current = null; setTicked(new Set(on ? shown.map((t) => t.id) : [])) }}
           onChange={(change, done) => bulkUpdate(selected, change, done)}
           onExport={onExportTasks ? () => onExportTasks(selected) : undefined}
           onDelete={() => (deleteTasks(selected), setTicked(null))}
@@ -153,15 +162,25 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExpor
         const Chevron = open ? ChevronDown : ChevronRight
         return (
           <section key={g.key} aria-label={g.name} className={open ? 'mb-5' : 'mb-1.5'}>
-            <h2 className="flex h-9 items-center font-display text-[15px] font-bold">
-              <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => toggleGroup(g.key)}
-                className="flex h-full max-w-full min-w-0 items-center gap-2 rounded-md pr-2 text-left hover:bg-surface-2/60">
-                <span className="h-4 w-1.5 shrink-0 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: g.color }} aria-hidden />
-                <Chevron className="size-4 shrink-0 text-ink-3" aria-hidden />
-                <span className="min-w-0 truncate">{g.name}</span>
-                <span className="font-sans text-[13px] font-medium text-ink-3 tabular">{g.tasks.length}</span>
-              </button>
-            </h2>
+            <div className="flex h-9 items-center">
+              {open && selecting && by !== 'none' && (
+                <GroupSelection
+                  name={g.name}
+                  count={g.tasks.filter((task) => ticked.has(task.id)).length}
+                  total={g.tasks.length}
+                  onChange={(on) => tickGroup(g.tasks, on)}
+                />
+              )}
+              <h2 className="flex h-full min-w-0 items-center font-display text-[15px] font-bold">
+                <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => toggleGroup(g.key)}
+                  className="flex h-full max-w-full min-w-0 items-center gap-2 rounded-md pr-2 text-left hover:bg-surface-2/60">
+                  <span className="h-4 w-1.5 shrink-0 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: g.color }} aria-hidden />
+                  <Chevron className="size-4 shrink-0 text-ink-3" aria-hidden />
+                  <span className="min-w-0 truncate">{g.name}</span>
+                  <span className="font-sans text-[13px] font-medium text-ink-3 tabular">{g.tasks.length}</span>
+                </button>
+              </h2>
+            </div>
             <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
               {open && g.tasks.map((task) => (
                 <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} waiting={waiting} stuck={stuck} />
@@ -171,6 +190,21 @@ export function ListView({ tasks, filters, onOpen, onMenu, onToggleDone, onExpor
         )
       })}
     </div>
+  )
+}
+
+function GroupSelection({ name, count, total, onChange }: { name: string; count: number; total: number; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-surface-2/60">
+      <input
+        ref={(box) => { if (box) box.indeterminate = count > 0 && count < total }}
+        type="checkbox"
+        aria-label={`Select group: ${name}`}
+        checked={count === total}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4 accent-[var(--accent)]"
+      />
+    </label>
   )
 }
 
