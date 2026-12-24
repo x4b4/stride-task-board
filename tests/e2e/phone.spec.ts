@@ -585,3 +585,12 @@ test('a focus timer survives a phone refresh', async ({ board }) => {
   await expect(focus.getByRole('button', { name: 'Pause' })).toBeVisible()
   expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('tick a checklist on a card on a phone', async ({ board }) => {
+  await board.getByRole('button', { name: 'Checklist 1/3' }).tap()
+  const step = board.getByRole('checkbox', { name: 'Empty columns' })
+  expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await step.tap()
+  await expect(step).toBeChecked()
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+})

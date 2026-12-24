@@ -41,6 +41,12 @@ export function serializeDescription(prose: string, items: ChecklistItem[], repe
   return [prose.trim(), list, repeat && `Repeats every ${repeat}`, waits].filter(Boolean).join('\n\n') || null
 }
 
+/** The same description with one checklist item ticked or unticked. */
+export function toggleChecklistItem(description: string | null, index: number): string | null {
+  const { prose, items, repeat, waitsOn } = parseDescription(description)
+  return serializeDescription(prose, items.map((item, i) => (i === index ? { ...item, done: !item.done } : item)), repeat, waitsOn)
+}
+
 /** The description with task ids replaced by titles, or left out, for places people read or search. */
 export function withoutIds(description: string | null, titleOf?: (id: string) => string | undefined): string {
   const lines = (description ?? '').split('\n')
