@@ -71,6 +71,10 @@ Click a card to open it. Changes save as you go; there's no save button. The bro
 
 Right-click a task in any view, or focus it and press `M`. Set its status, priority or due date, pick people and labels, duplicate it or delete it. On a phone, tap the three dots instead. On the board, choose **Top** or **Bottom** to move an open task to either end of its column, including tasks hidden by filters. **Undo** restores its old place. **Copy task link** saves a bookmark to the task on your board, not access to your board for anyone else. **Copy task summary** copies its status, dates, people, labels, notes and checklist as plain text (not its comments or board links).
 
+## Catching up
+
+When something is overdue, **Catch up** appears under the board's name. It shows one overdue task at a time, longest overdue first. Pick Today, Tomorrow, In a week, No date, Done or Skip, or press `1` to `6`. **Back** or `⌘Z` / `Ctrl+Z` takes back the last choice. Search or filter first to go through only some tasks.
+
 ## Focusing on one task
 
 Press `F` on a task, or choose **Focus** in its menu. It fills the screen with the title, checklist and a timer for 15, 25 or 50 minutes. The browser tab shows the time left. Close it with `Esc` to look at the board; the timer keeps running. Click the timer on the board to return to the task, even when it is hidden by a filter. The timer survives a refresh in the same tab. Dismiss it with ×; finishing or deleting the task also clears it.
@@ -145,6 +149,7 @@ Press `?` in Stride to see these.
 | `F` on a task | [Focus on it](#focusing-on-one-task) |
 | `Space` on a card | Pick it up, then drop it |
 | Arrow keys while holding a card | Left and right change column, up and down change place |
+| `1` to `6` in Catch up | Pick what to do with the task |
 | `Space` on a task while selecting | Tick or untick it |
 | `⌘Enter` / `Ctrl+Enter` | Save a new task or comment |
 

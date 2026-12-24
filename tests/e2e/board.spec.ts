@@ -2324,3 +2324,67 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(board.getByRole('button', { name: /all groups/ })).toHaveCount(0)
   })
 }
+
+/** Gives the sample board two more overdue tasks, both longer overdue than the first. */
+async function addOverdue(board: Page) {
+  await board.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => localStorage.getItem(k)!.includes('Weekly digest email'))!
+    const state = JSON.parse(localStorage.getItem(key)!)
+    const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10)
+    for (const t of state.tasks) {
+      if (t.title === 'Weekly digest email') t.due_date = day(9)
+      if (t.title === 'Let people reorder labels') t.due_date = day(5)
+    }
+    localStorage.setItem(key, JSON.stringify(state))
+  })
+  await board.reload()
+  await expect(board.getByRole('button', { name: 'Catch up' })).toBeVisible() // loaded, so it hears the keys
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`catch up goes through overdue tasks with one key each (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await addOverdue(board)
+    await board.getByRole('button', { name: 'Catch up' }).click()
+    const dialog = board.getByRole('dialog', { name: 'Catch up' })
+    const now = (title: string) => expect(dialog.getByTitle('Open the task')).toHaveText(title)
+    await now('Weekly digest email')
+    await expect(dialog.getByText('3 left')).toBeVisible()
+    expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+    await board.keyboard.press('2')
+    await now('Let people reorder labels')
+    await board.keyboard.press('6')
+    await now('Fix drag flicker in Safari')
+    // Back undoes a skip, then a new date.
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click()
+    await now('Let people reorder labels')
+    await board.keyboard.press('ControlOrMeta+z')
+    await now('Weekly digest email')
+    await board.keyboard.press('1')
+    await dialog.getByRole('button', { name: 'No date' }).click()
+    await dialog.getByRole('button', { name: 'Done' }).click()
+    await expect(dialog.getByText('All caught up.')).toBeVisible()
+    expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+    await board.keyboard.press('Enter')
+    await expect(dialog).toHaveCount(0)
+    await expect(card(board, 'Weekly digest email')).toContainText('Today')
+    await expect(column(board, 'Done').getByText('Fix drag flicker in Safari')).toBeVisible()
+    await expect(board.getByRole('button', { name: 'Catch up' })).toHaveCount(0)
+    // Each choice can still be taken back from the board.
+    await board.keyboard.press('ControlOrMeta+z')
+    await expect(column(board, 'In Progress').getByText('Fix drag flicker in Safari')).toBeVisible()
+  })
+}
+
+test('catch up follows the search, and is found in the command menu', async ({ board }) => {
+  await addOverdue(board)
+  await board.keyboard.press('/')
+  await board.keyboard.type('labels')
+  await board.keyboard.press('ControlOrMeta+k')
+  await board.keyboard.type('catch up')
+  await board.keyboard.press('Enter')
+  const dialog = board.getByRole('dialog', { name: 'Catch up' })
+  await expect(dialog.getByText('1 left')).toBeVisible()
+  await board.keyboard.press('6')
+  await expect(dialog.getByText('That’s all. 1 skipped.')).toBeVisible()
+})

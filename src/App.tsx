@@ -1,5 +1,5 @@
 import { parseISO, startOfMonth } from 'date-fns'
-import { ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
+import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board, type Carried } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
@@ -7,6 +7,7 @@ import { ListView } from './components/board/ListView'
 import { CommandMenu, type Command } from './components/layout/CommandMenu'
 import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
 import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
+import { CatchUpDialog } from './components/layout/CatchUpDialog'
 import { FinishedDialog } from './components/layout/FinishedDialog'
 import { StatusUpdateDialog } from './components/layout/StatusUpdateDialog'
 import { Sidebar } from './components/layout/Sidebar'
@@ -117,6 +118,7 @@ function Workspace({ userId }: { userId: string }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
   const [finishedOpen, setFinishedOpen] = useState(false)
+  const [catchingUp, setCatchingUp] = useState(false)
   const { theme, toggle: toggleTheme } = useTheme()
   const toggleDone = useToggleDone()
   const reschedule = useReschedule()
@@ -158,6 +160,7 @@ function Workspace({ userId }: { userId: string }) {
   const stuck = useStuck(allTasks)
   const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters, waiting, stuck)), [allTasks, filters, waiting, stuck])
   const isFiltered = isFiltering(filters)
+  const anyOverdue = visibleTasks.some((t) => matchesDue(t, 'overdue'))
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
   const sessionTask = session && allTasks.find((t) => t.id === session.taskId && t.status !== 'done')
@@ -239,6 +242,7 @@ function Workspace({ userId }: { userId: string }) {
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
     { id: 'update', label: 'Write a status update', icon: <ClipboardList className="size-4" />, run: () => setUpdateOpen(true) },
+    ...(anyOverdue ? [{ id: 'catch-up', label: 'Catch up on overdue tasks', icon: <CalendarClock className="size-4" />, run: () => setCatchingUp(true) }] : []),
     { id: 'finished', label: 'Finished by week', icon: <ChartColumn className="size-4" />, run: () => setFinishedOpen(true) },
     ...(canUndo() ? [{ id: 'undo', label: 'Undo the last change', icon: <Undo2 className="size-4" />, hint: `${MOD} Z`, run: undoLast }] : []),
     // In the order V goes through them, so the first is the one it would pick.
@@ -307,6 +311,7 @@ function Workspace({ userId }: { userId: string }) {
           view={view}
           onViewChange={changeView}
           summary={tasksQuery.isSuccess ? (isFiltered ? `${visibleTasks.length} ${visibleTasks.length === 1 ? 'match' : 'matches'} · ${allTasks.length} total` : summarize(allTasks)) : 'Loading…'}
+          onCatchUp={anyOverdue ? () => setCatchingUp(true) : undefined}
           onCreate={() => setCreateStatus('todo')}
           onOpenMenu={() => setMenuOpen(true)}
           onShowSidebar={sidebarHidden ? toggleSidebar : undefined}
@@ -386,6 +391,7 @@ function Workspace({ userId }: { userId: string }) {
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}
       {finishedOpen && <FinishedDialog tasks={visibleTasks} filtered={isFiltered} onOpenTask={(id) => (setFinishedOpen(false), setOpenTaskId(id))} onClose={() => setFinishedOpen(false)} />}
+      {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
       {listing && <AddListModal initialStatus={listing.status} initialText={listing.text} onClose={() => setListing(null)} />}
       {menuTask && taskMenu && (

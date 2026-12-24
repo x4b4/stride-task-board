@@ -24,6 +24,8 @@ interface ToolbarProps {
   onViewChange: (v: View) => void
   /** One line under the title saying where things stand. */
   summary: string
+  /** Only when something shown is overdue. */
+  onCatchUp?: () => void
   onCreate: () => void
   onOpenMenu: () => void
   /** Only when the sidebar is hidden. */
@@ -31,7 +33,7 @@ interface ToolbarProps {
 }
 
 export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
-  { workspaceId, filters, onFiltersChange, members, labels, view, onViewChange, summary, onCreate, onOpenMenu, onShowSidebar },
+  { workspaceId, filters, onFiltersChange, members, labels, view, onViewChange, summary, onCatchUp, onCreate, onOpenMenu, onShowSidebar },
   searchRef,
 ) {
   const desktopSearch = useRef<HTMLInputElement>(null)
@@ -59,7 +61,14 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
         )}
         <div className="min-w-0">
           <BoardName />
-          <p className="truncate text-[13px] text-ink-3" aria-live="polite">{summary}</p>
+          <div className="flex items-center gap-1.5 text-[13px]">
+            <p className="truncate text-ink-3" aria-live="polite">{summary}</p>
+            {onCatchUp && (
+              <button type="button" onClick={onCatchUp} title="Go through overdue tasks one at a time" className="relative shrink-0 rounded-md px-1 font-medium text-accent-ink after:absolute after:-inset-y-2 after:inset-x-0 hover:underline">
+                Catch up
+              </button>
+            )}
+          </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <SearchField ref={desktopSearch} value={filters.search} onChange={(search) => onFiltersChange({ ...filters, search })} />

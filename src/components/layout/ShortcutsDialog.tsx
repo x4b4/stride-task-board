@@ -35,6 +35,7 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
       ['Stop selecting', ['Esc']],
     ],
   },
+  { title: 'Catching up', rows: [['Pick what to do with the task', ['1', '–', '6']]] },
   { title: 'While writing', rows: [['Save a task or comment', [MOD, 'Enter']]] },
 ]
 
