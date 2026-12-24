@@ -4,6 +4,8 @@
 
 ### Added
 
+- Select all visible tasks in a list group with the checkbox beside its heading.
+
 - Paste multiple lines into the checklist field to add separate steps with their checkmarks.
 
 - Reorder checklist steps with the up/down arrows, without losing their completion state.
