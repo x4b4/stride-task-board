@@ -5,6 +5,8 @@ import { cn } from '../../lib/cn'
 
 export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChange: (items: ChecklistItem[]) => boolean }) {
   const [draft, setDraft] = useState('')
+  const [hideDone, setHideDone] = useState(false)
+  const checkboxRefs = useRef(new Map<number, HTMLInputElement>())
   const [editing, setEditing] = useState<{ index: number; original: string; draft: string } | null>(null)
   const editButtons = useRef(new Map<number, HTMLButtonElement>())
   const returnFocus = useRef<number | null>(null)
@@ -18,11 +20,25 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
   }, [activeEdit])
   const inputRef = useRef<HTMLInputElement>(null)
   const done = items.filter((i) => i.done).length
+  if (!done && hideDone) setHideDone(false)
 
   const add = () => {
     const text = draft.replace(/\s+/g, ' ').trim()
     if (!text) return
     if (onChange([...items, { text, done: false }])) setDraft('')
+  }
+
+  const toggleItem = (i: number, input: HTMLInputElement) => {
+    const next = items.map((x, j) => j === i ? { ...x, done: !x.done } : x)
+    if (!onChange(next)) return
+    // Checking a visible item while hiding completed steps removes its row.
+    // Move keyboard focus to a surviving row or the add-item field.
+    if (hideDone && next[i]?.done && input === document.activeElement) {
+      const following = next.findIndex((item, j) => j > i && !item.done)
+      const preceding = next.reduce((last, item, j) => j < i && !item.done ? j : last, -1)
+      const target = checkboxRefs.current.get(following >= 0 ? following : preceding) ?? inputRef.current
+      target?.focus()
+    }
   }
 
   const finishEdit = () => {
@@ -44,17 +60,23 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
     <section aria-label="Checklist" className="mt-2 px-5">
       {items.length > 0 && (
         <>
-          <div className="mb-1 flex items-center gap-3">
+          <div className="mb-1 flex items-center gap-2">
             <h3 className="font-display text-[16px] font-bold">Checklist</h3>
             <span className="text-[13px] text-ink-3 tabular">
               {done} of {items.length}
             </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+            <div className="h-1.5 min-w-3 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
               <div className="h-full rounded-full bg-success transition-[width] duration-300" style={{ width: `${(done / items.length) * 100}%` }} />
             </div>
+            {done > 0 && (
+              <button type="button" disabled={!!activeEdit} onClick={() => setHideDone((hide) => !hide)}
+                className="min-h-9 shrink-0 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40">
+                {hideDone ? 'Show done' : 'Hide done'}
+              </button>
+            )}
           </div>
           <ul>
-            {items.map((item, i) => (
+            {items.map((item, i) => hideDone && item.done ? null : (
               <li key={i} className="group flex items-center gap-1 rounded-lg hover:bg-surface-2/60">
                 {activeEdit?.index === i ? (
                   <div className="flex min-h-9 min-w-0 flex-1 items-center gap-1 px-1.5 py-1">
@@ -89,7 +111,8 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
                       <input
                         type="checkbox"
                         checked={item.done}
-                        onChange={() => onChange(items.map((x, j) => (j === i ? { ...x, done: !x.done } : x)))}
+                        ref={(el) => { if (el) checkboxRefs.current.set(i, el); else checkboxRefs.current.delete(i) }}
+                        onChange={(e) => toggleItem(i, e.currentTarget)}
                         className="peer sr-only"
                       />
                       <span
