@@ -857,3 +857,25 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(doing.getByRole('button', { name: 'Finish review notes', exact: true })).toBeVisible()
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`fold and unfold all list groups on a phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    const rows = board.locator('li[data-task]')
+    const collapse = board.getByRole('button', { name: 'Collapse all groups' })
+    const expand = board.getByRole('button', { name: 'Expand all groups' })
+    await expect(rows).toHaveCount(8)
+    await collapse.tap()
+    await expect(rows).toHaveCount(0)
+    await expect(expand).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await expand.tap()
+    await expect(rows).toHaveCount(8)
+    await expect(collapse).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await board.getByLabel('Group by').selectOption('none')
+    await expect(rows).toHaveCount(8)
+    await expect(board.getByRole('button', { name: /all groups/ })).toHaveCount(0)
+  })
+}

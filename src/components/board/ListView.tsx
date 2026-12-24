@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ListChecks, MessageSquare, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListChecks, MessageSquare, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
 import { rangeBetween } from '../../lib/bulk'
@@ -87,6 +87,18 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
     setTicked((cur) => cur === null ? null : new Set([...cur].filter((id) => visibleIds.has(id))))
   }
 
+  const anyFolded = groups.some((group) => collapsed.has(group.key))
+  const toggleAllGroups = () => {
+    lastTicked.current = null
+    if (anyFolded) {
+      setCollapse({ filters, keys: new Set() })
+    } else {
+      setCollapse({ filters, keys: new Set(groups.map((group) => group.key)) })
+      // Nothing remains visible, so don't leave hidden tasks selected.
+      setTicked((cur) => cur === null ? null : new Set())
+    }
+  }
+
   const tickGroup = (tasks: Task[], on: boolean) => {
     lastTicked.current = null
     setTicked((cur) => {
@@ -141,6 +153,11 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
             lastTicked.current = null
           }}
         />
+        {groups.length > 1 && (
+          <IconButton label={anyFolded ? 'Expand all groups' : 'Collapse all groups'} onClick={toggleAllGroups}>
+            {anyFolded ? <ChevronsUpDown className="size-4" aria-hidden /> : <ChevronsDownUp className="size-4" aria-hidden />}
+          </IconButton>
+        )}
         <Choice
           name="Sort by"
           value={sort}
