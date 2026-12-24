@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
-import { column, expect, test } from './helpers'
+import { column, expect, expectFocusClock, savedFocusTimer, test } from './helpers'
 
 test('fits the screen, and the menu and tasks open', async ({ board }) => {
   const fits = () => board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
@@ -531,3 +531,27 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
   })
 }
+
+test('a focus timer survives a phone refresh', async ({ board }) => {
+  await board.clock.install()
+  const title = 'Keyboard shortcuts for the whole board'
+  await board.getByText(title, { exact: true }).tap()
+  await board.getByRole('button', { name: 'Focus on this task' }).tap()
+  const focus = board.getByRole('dialog', { name: `Focus: ${title}` })
+  await focus.getByRole('button', { name: 'Start' }).tap()
+  await expect(focus.getByRole('button', { name: 'Pause' })).toBeVisible()
+  const { endsAt } = await savedFocusTimer(board)
+  expect(endsAt).not.toBeNull()
+  await board.clock.runFor(60_000)
+  await board.reload()
+  // A task detail link can still reopen on reload, so close it before using the board timer.
+  await board.getByLabel('Close', { exact: true }).tap()
+  const resume = board.getByRole('button', { name: `Return to focus: ${title}` })
+  await expect(resume).toBeVisible()
+  expect((await savedFocusTimer(board)).endsAt).toBe(endsAt)
+  await expectFocusClock(board, resume, endsAt!)
+  await resume.tap()
+  await expectFocusClock(board, focus.getByRole('timer'), endsAt!)
+  await expect(focus.getByRole('button', { name: 'Pause' })).toBeVisible()
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})

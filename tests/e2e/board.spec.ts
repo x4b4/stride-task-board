@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { card, column, expect, test, undo } from './helpers'
+import { card, column, expect, expectFocusClock, savedFocusTimer, test, undo } from './helpers'
 
 test('quick add puts tasks on top; Escape discards', async ({ board }) => {
   await column(board, 'To Do').getByText('Quick add').click()
@@ -1672,4 +1672,76 @@ test('the arrow keys carry a task into a folded Done column', async ({ board }) 
   await board.waitForTimeout(300)
   await board.keyboard.press('Space')
   await expect(column(board, 'Done').getByText('in_review 12', { exact: true })).toBeVisible()
+})
+
+test('focus timer survives a refresh while running or paused, and dismissing clears it', async ({ board }) => {
+  await board.clock.install()
+  const title = 'Keyboard shortcuts for the whole board'
+  await card(board, title).focus()
+  await board.keyboard.press('f')
+  const focus = board.getByRole('dialog', { name: `Focus: ${title}` })
+  await focus.getByRole('button', { name: 'Start' }).click()
+  await expect(focus.getByRole('button', { name: 'Pause' })).toBeVisible()
+  const { endsAt } = await savedFocusTimer(board)
+  expect(endsAt).not.toBeNull()
+  await board.clock.runFor(60_000)
+  await board.reload()
+  const resume = board.getByRole('button', { name: `Return to focus: ${title}` })
+  await expect(resume).toBeVisible()
+  expect((await savedFocusTimer(board)).endsAt).toBe(endsAt)
+  await expectFocusClock(board, resume, endsAt!)
+  await board.clock.runFor(60_000)
+  await expectFocusClock(board, resume, endsAt!)
+  await resume.click()
+  await focus.getByRole('button', { name: 'Pause' }).click()
+  await expect(focus.getByRole('button', { name: 'Start' })).toBeVisible()
+  const paused = await savedFocusTimer(board)
+  expect(paused.endsAt).toBeNull()
+  const seconds = Math.ceil(paused.left / 1000)
+  const label = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · Paused`
+  await board.reload()
+  await expect(resume).toContainText(label)
+  expect(await savedFocusTimer(board)).toEqual(paused)
+  await board.clock.runFor(60_000)
+  await expect(resume).toContainText(label)
+  await board.getByRole('button', { name: 'Dismiss focus timer' }).click()
+  await board.reload()
+  await expect(card(board, title)).toBeVisible()
+  await expect(resume).toHaveCount(0)
+})
+
+test('a finished task does not bring back its old focus timer on reload', async ({ board }) => {
+  const title = 'Keyboard shortcuts for the whole board'
+  await card(board, title).focus()
+  await board.keyboard.press('f')
+  const focus = board.getByRole('dialog', { name: `Focus: ${title}` })
+  await focus.getByRole('button', { name: 'Start' }).click()
+  await focus.getByRole('button', { name: 'Mark done' }).click()
+  await expect(column(board, 'Done').getByText(title)).toBeVisible()
+  await expect(board.getByRole('button', { name: /Return to focus:/ })).toHaveCount(0)
+  await board.reload()
+  await expect(column(board, 'Done').getByText(title)).toBeVisible()
+  await expect(board.getByRole('button', { name: /Return to focus:/ })).toHaveCount(0)
+  await card(board, title).focus()
+  await board.keyboard.press('f')
+  await expect(focus.getByRole('timer')).toHaveText('25:00')
+})
+
+test('a removed task cannot restore an old timer after refresh', async ({ board }) => {
+  const title = 'Keyboard shortcuts for the whole board'
+  await card(board, title).focus()
+  await board.keyboard.press('f')
+  await board.getByRole('dialog', { name: `Focus: ${title}` }).getByRole('button', { name: 'Start' }).click()
+  await board.keyboard.press('Escape')
+  await expect(board.getByRole('button', { name: `Return to focus: ${title}` })).toBeVisible()
+  // A different visit to the board removed the task while this tab was open.
+  await board.evaluate((title) => {
+    const store = JSON.parse(localStorage.getItem('stride-demo')!)
+    store.tasks = store.tasks.filter((t: { title: string }) => t.title !== title)
+    localStorage.setItem('stride-demo', JSON.stringify(store))
+  }, title)
+  await board.reload()
+  await expect(board.getByText('Weekly digest email', { exact: true })).toBeVisible()
+  await expect(board.getByRole('button', { name: /Return to focus:/ })).toHaveCount(0)
+  expect(await board.evaluate(() => sessionStorage.getItem('stride-focus-session'))).toBeNull()
 })

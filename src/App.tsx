@@ -27,7 +27,7 @@ import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
-import type { FocusTimer } from './lib/focusTimer'
+import { readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { waitingTasks } from './lib/waiting'
 import { prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
@@ -135,7 +135,7 @@ function Workspace({ userId }: { userId: string }) {
     else requestAnimationFrame(restore)
   }, [taskMenu])
   const [focusId, setFocusId] = useState<string | null>(null)
-  const [session, setSession] = useState<{ taskId: string; timer: FocusTimer } | null>(null)
+  const [session, setSession] = useState<FocusSession | null>(() => readFocusSession(userId))
   const fromResume = useRef(false)
   const closeFocus = useCallback(() => {
     setFocusId(null)
@@ -153,6 +153,10 @@ function Workspace({ userId }: { userId: string }) {
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
   const sessionTask = session && allTasks.find((t) => t.id === session.taskId && t.status !== 'done')
+  // Don't erase a session while the board is still loading or unavailable.
+  // Once a successful query shows it is finished or missing, clear it before rendering.
+  if (session && tasksQuery.isSuccess && !sessionTask) setSession(null)
+  useEffect(() => saveFocusSession(userId, session), [userId, session])
   const menuTask = taskMenu ? allTasks.find((t) => t.id === taskMenu.id) : undefined
   // Deleted elsewhere, or an old link.
   const missing = tasksQuery.isSuccess && !!openTaskId && !openTask
