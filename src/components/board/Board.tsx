@@ -12,15 +12,18 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
   type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
+import { getEventCoordinates } from '@dnd-kit/utilities'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { readColumnLimits, writeColumnLimits } from '../../lib/columnLimits'
+import { dropPatch, spotAt, type DropSpot } from '../../lib/dropOn'
 import { between } from '../../lib/position'
 import { STATUSES, type NewTask, type Status, type Task } from '../../lib/types'
 import type { OpenTaskMenu } from '../task/TouchTaskMenuButton'
@@ -28,6 +31,12 @@ import { Column } from './Column'
 import { DragPreviewCard, type CardLookups } from './TaskCard'
 
 type ColumnMap = Record<Status, string[]>
+
+/** The card being dragged, and the sidebar row it's over. */
+export interface Carried {
+  task: Task
+  over?: DropSpot
+}
 
 /** Finished tasks shown before the rest fold away. */
 const DONE_SHOWN = 10
@@ -55,13 +64,16 @@ interface BoardProps extends CardLookups {
   onOpen: (id: string) => void
   onMenu: OpenTaskMenu
   onMove: (id: string, status: Status, position: number) => void
+  /** The card in hand changed, or reached or left a sidebar row. */
+  onCarry: (carried: Carried | null) => void
+  onDropOn: (task: Task, spot: DropSpot) => void
   onQuickAdd: (task: NewTask) => void
   onOpenCreate: (status: Status) => void
   onPasteList: (status: Status, text: string) => void
   onToggleDone: (task: Task) => void
 }
 
-export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: BoardProps) {
+export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onCarry, onDropOn, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -86,6 +98,16 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
   useLayoutEffect(() => {
     visibleDoneRef.current = visibleDone
   }, [visibleDone])
+
+  // Where the pointer is on screen while it holds a card. The keyboard has no pointer.
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  const [spot, setSpot] = useState<DropSpot>()
+  /** Where on the card it was picked up. */
+  const [grip, setGrip] = useState('50% 50%')
+  const spotFor = (task: Task | undefined) => {
+    const at = pointer.current ? spotAt(pointer.current) : undefined
+    return task && dropPatch(task, at) ? at : undefined
+  }
 
   const [limits, setLimits] = useState(() => readColumnLimits(workspaceId))
   const changeLimit = (status: Status, limit?: number) => {
@@ -147,6 +169,8 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
    * flips between two lists.
    */
   const collisionDetection: CollisionDetection = useCallback((args) => {
+    pointer.current = args.pointerCoordinates
+    if (pointer.current && spotAt(pointer.current)) return []
     const cols = columnsRef.current
     const hits = pointerWithin(args)
     const pool = hits.length > 0 ? hits : rectIntersection(args)
@@ -161,13 +185,34 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     return closest.length > 0 ? closest : [{ id: column }]
   }, [])
 
-  const onDragStart = ({ active }: DragStartEvent) => {
+  const onDragStart = ({ active, activatorEvent }: DragStartEvent) => {
+    const at = getEventCoordinates(activatorEvent)
+    const card = document.querySelector(`[data-task="${CSS.escape(String(active.id))}"]`)?.getBoundingClientRect()
+    if (at && card) setGrip(`${at.x - card.left}px ${at.y - card.top}px`)
     setActiveId(String(active.id))
     setDragColumns(baseColumns)
+    const task = taskById.get(String(active.id))
+    if (task) onCarry({ task })
+  }
+
+  const onDragMove = ({ active }: DragMoveEvent) => {
+    const task = taskById.get(String(active.id))
+    const next = spotFor(task)
+    if (!task || next === spot) return
+    setSpot(next)
+    onCarry({ task, over: next })
+  }
+
+  const letGo = () => {
+    setActiveId(null)
+    setDragColumns(null)
+    setSpot(undefined)
+    onCarry(null)
   }
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over) return
+    // Over the sidebar the card isn't moving anywhere, so it goes back to its place.
+    if (!over) return setDragColumns((prev) => prev && baseColumns)
     setDragColumns((prev) => {
       if (!prev) return prev
       const from = findColumn(prev, active.id)
@@ -194,8 +239,10 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const cols = dragColumns
     const id = String(active.id)
-    setActiveId(null)
-    setDragColumns(null)
+    const held = taskById.get(id)
+    const target = spotFor(held)
+    letGo()
+    if (held && target) return onDropOn(held, target)
     if (!over || !cols) return
 
     const to = findColumn(cols, over.id)
@@ -221,11 +268,6 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     onMove(id, to, position)
   }
 
-  const onDragCancel = () => {
-    setActiveId(null)
-    setDragColumns(null)
-  }
-
   /** For screen readers: "To Do, position 2 of 3". */
   const place = (id: UniqueIdentifier) => {
     const column = findColumn(columnsRef.current, id)
@@ -243,9 +285,10 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
       collisionDetection={collisionDetection}
       measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
       onDragStart={onDragStart}
+      onDragMove={onDragMove}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
-      onDragCancel={onDragCancel}
+      onDragCancel={letGo}
       accessibility={{
         announcements: {
           onDragStart: ({ active }) => `Picked up ${taskById.get(String(active.id))?.title ?? 'task'}.`,
@@ -281,7 +324,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
         ))}
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
-        {activeTask && <DragPreviewCard task={activeTask} members={members} labels={labels} waiting={waiting} />}
+        {activeTask && <DragPreviewCard shrinkTo={spot && grip} task={activeTask} members={members} labels={labels} waiting={waiting} />}
       </DragOverlay>
     </DndContext>
   )

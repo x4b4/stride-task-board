@@ -45,6 +45,7 @@ New tasks appear at the top of their column.
 
 - **Mouse:** drag a card to another column or place.
 - **Touch:** press and hold a card for a moment, then drag. A quick swipe scrolls instead.
+- **To the sidebar:** drop a card on a person or label to add it, or on **Nobody** to unassign it. The card stays in its column.
 - **Keyboard:** see [below](#keyboard-shortcuts).
 - **One click:** the circle on a card marks it done. Click again to send it back to To Do. A message at the bottom lets you undo either.
 

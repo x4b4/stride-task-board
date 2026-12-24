@@ -7,6 +7,7 @@ import { useGuestSession } from '../../hooks/useGuestSession'
 import { useTheme } from '../../hooks/useTheme'
 import { DUE_META, STATUS_META, SWATCHES } from '../../lib/constants'
 import { cn } from '../../lib/cn'
+import { dropPatch, NOBODY, type DropSpot } from '../../lib/dropOn'
 import { todayISO } from '../../lib/dates'
 import { matchesDue, toggleIn } from '../../lib/filters'
 import { isDemo } from '../../lib/mode'
@@ -16,6 +17,7 @@ import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
 import { writeColumnLimits } from '../../lib/columnLimits'
 import { writeSavedFilters } from '../../lib/savedFilters'
 import { UNASSIGNED, type DueFilter, type Filters, type Status, type Task } from '../../lib/types'
+import type { Carried } from '../board/Board'
 import { Avatar } from '../ui/Avatar'
 import { IconButton, Kbd } from '../ui/Button'
 import { Logo } from '../ui/Logo'
@@ -26,6 +28,8 @@ interface SidebarProps {
   tasks: Task[]
   filters: Filters
   onFiltersChange: (f: Filters) => void
+  /** A card being dragged, which can be dropped on a person or label. */
+  carried: Carried | null
   onOpenMenu: () => void
   onAddList: () => void
   onStatusUpdate: () => void
@@ -36,7 +40,7 @@ interface SidebarProps {
   onHide?: () => void
 }
 
-export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onStatusUpdate, onOpenFinished, onOpenShortcuts, onExportTasks, onClose, onHide }: SidebarProps) {
+export function Sidebar({ tasks, filters, onFiltersChange, carried, onOpenMenu, onAddList, onStatusUpdate, onOpenFinished, onOpenShortcuts, onExportTasks, onClose, onHide }: SidebarProps) {
   const counts = useMemo(() => openCounts(tasks), [tasks])
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -68,8 +72,8 @@ export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList
           </span>
         </button>
         <Progress tasks={tasks} filters={filters} onFiltersChange={onFiltersChange} onOpenFinished={onOpenFinished} />
-        <TeamSection counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
-        <LabelSection counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
+        <TeamSection carried={carried} counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
+        <LabelSection carried={carried} counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
       </div>
 
       <GuestFooter onAddList={onAddList} onStatusUpdate={onStatusUpdate} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} />
@@ -163,10 +167,10 @@ function Progress({ tasks, filters, onFiltersChange, onOpenFinished }: Pick<Side
 
 // ---------------------------------------------------------------- team & labels
 
-type SectionProps = Pick<SidebarProps, 'filters' | 'onFiltersChange'> & { counts: Map<string, OpenCount> }
+type SectionProps = Pick<SidebarProps, 'filters' | 'onFiltersChange' | 'carried'> & { counts: Map<string, OpenCount> }
 const NONE: OpenCount = { open: 0, overdue: 0 }
 
-function TeamSection({ counts, filters, onFiltersChange }: SectionProps) {
+function TeamSection({ carried, counts, filters, onFiltersChange }: SectionProps) {
   const { data: members = [], isPending } = useMembers()
   const create = useCreateMember()
   const save = useUpdateMember()
@@ -211,6 +215,8 @@ function TeamSection({ counts, filters, onFiltersChange }: SectionProps) {
             return (
               <SidebarRow
                 key={m.id}
+                spot={`person:${m.id}`}
+                carried={carried}
                 count={counts.get(m.id)}
                 active={active}
                 onClick={() => onFiltersChange({ ...filters, memberIds: toggleIn(filters.memberIds, m.id) })}
@@ -227,6 +233,8 @@ function TeamSection({ counts, filters, onFiltersChange }: SectionProps) {
           })}
           {members.length > 0 && (nobody || counts.has(UNASSIGNED)) && (
             <SidebarRow
+              spot={NOBODY}
+              carried={carried}
               count={counts.get(UNASSIGNED)}
               active={nobody}
               onClick={() => onFiltersChange({ ...filters, memberIds: toggleIn(filters.memberIds, UNASSIGNED) })}
@@ -265,7 +273,7 @@ function TeamSection({ counts, filters, onFiltersChange }: SectionProps) {
   )
 }
 
-function LabelSection({ counts, filters, onFiltersChange }: SectionProps) {
+function LabelSection({ carried, counts, filters, onFiltersChange }: SectionProps) {
   const { data: labels = [], isPending } = useLabels()
   const create = useCreateLabel()
   const save = useUpdateLabel()
@@ -309,6 +317,8 @@ function LabelSection({ counts, filters, onFiltersChange }: SectionProps) {
             return (
               <SidebarRow
                 key={l.id}
+                spot={`label:${l.id}`}
+                carried={carried}
                 count={counts.get(l.id)}
                 active={active}
                 onClick={() => onFiltersChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) })}
@@ -356,6 +366,8 @@ const rowAction = 'inline-flex size-7 items-center justify-center rounded-lg tex
 
 /** A person or label that filters by itself. Its open tasks make way for the edit buttons, which only some rows have. */
 function SidebarRow({
+  spot,
+  carried,
   active,
   count = NONE,
   onClick,
@@ -366,6 +378,8 @@ function SidebarRow({
   title,
   children,
 }: {
+  spot: DropSpot
+  carried: Carried | null
   active: boolean
   count?: OpenCount
   onClick: () => void
@@ -376,8 +390,10 @@ function SidebarRow({
   title: string
   children: ReactNode
 }) {
+  const takes = !!dropPatch(carried?.task, spot)
+  const over = carried?.over === spot
   return (
-    <li className="group relative">
+    <li className="group relative" data-drop={spot}>
       <button
         type="button"
         onClick={onClick}
@@ -386,7 +402,9 @@ function SidebarRow({
         className={cn(
           'flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2 text-left text-[13px] transition-colors',
           onEdit ? 'pr-16 pointer-coarse:pr-24' : 'pr-9',
-          active ? 'bg-accent-soft font-medium text-accent-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
+          active || over ? 'bg-accent-soft font-medium text-accent-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
+          takes && 'outline-1 -outline-offset-1 outline-dashed outline-line-strong',
+          over && 'outline-2 outline-solid outline-accent',
         )}
       >
         {children}

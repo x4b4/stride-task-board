@@ -4,6 +4,8 @@
 
 ### Added
 
+- Drag a card onto a person or label in the sidebar to add it.
+
 - A focus timer survives a refresh in the same browser tab.
 
 - The board's Done column shows the ten tasks at the top. **Show more** opens the rest.
