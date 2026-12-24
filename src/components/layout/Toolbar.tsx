@@ -5,7 +5,7 @@ import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
 import { BOARD_NAME_KEY, DEFAULT_BOARD_NAME, prefs } from '../../lib/storage'
 import { VIEW_META, VIEWS, type View } from '../../lib/views'
-import { AVAILABILITY_FILTERS, DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, type AvailabilityFilter, type Filters, type Label, type TeamMember } from '../../lib/types'
+import { AVAILABILITY_FILTERS, DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, UNLABELLED, type AvailabilityFilter, type Filters, type Label, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
@@ -112,27 +112,26 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
                 </CheckRow>
               ))}
             </FilterGroup>
-            {labels.length > 0 && (
-              <FilterGroup title="Label">
-                {labels.map((l) => (
-                  <CheckRow key={l.id} checked={filters.labelIds.includes(l.id)} onChange={() => toggle('labelIds', l.id)}>
-                    <Dot color={l.color} /> {l.name}
-                  </CheckRow>
-                ))}
-              </FilterGroup>
-            )}
-            {members.length > 0 && (
-              <FilterGroup title="Assignee">
-                <CheckRow checked={filters.memberIds.includes(UNASSIGNED)} onChange={() => toggle('memberIds', UNASSIGNED)}>
-                  <span className="size-4 rounded-full border border-dashed border-ink-3" aria-hidden /> Nobody
+            <FilterGroup title="Label">
+              <CheckRow checked={filters.labelIds.includes(UNLABELLED)} onChange={() => toggle('labelIds', UNLABELLED)}>
+                <span className="mx-[3px] size-2.5 shrink-0 rounded-[3px] border border-dashed border-ink-3" aria-hidden /> No label
+              </CheckRow>
+              {labels.map((l) => (
+                <CheckRow key={l.id} checked={filters.labelIds.includes(l.id)} onChange={() => toggle('labelIds', l.id)}>
+                  <Dot color={l.color} /> {l.name}
                 </CheckRow>
-                {members.map((m) => (
-                  <CheckRow key={m.id} checked={filters.memberIds.includes(m.id)} onChange={() => toggle('memberIds', m.id)}>
-                    <Avatar member={m} size={16} /> {m.name}
-                  </CheckRow>
-                ))}
-              </FilterGroup>
-            )}
+              ))}
+            </FilterGroup>
+            <FilterGroup title="Assignee">
+              <CheckRow checked={filters.memberIds.includes(UNASSIGNED)} onChange={() => toggle('memberIds', UNASSIGNED)}>
+                <span className="size-4 rounded-full border border-dashed border-ink-3" aria-hidden /> Nobody
+              </CheckRow>
+              {members.map((m) => (
+                <CheckRow key={m.id} checked={filters.memberIds.includes(m.id)} onChange={() => toggle('memberIds', m.id)}>
+                  <Avatar member={m} size={16} /> {m.name}
+                </CheckRow>
+              ))}
+            </FilterGroup>
             <SavedFilters workspaceId={workspaceId} filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
             {count > 0 && (
               <button
@@ -350,6 +349,14 @@ function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Pick<T
       ),
       remove: () => onFiltersChange({ ...filters, priorities: filters.priorities.filter((x) => x !== p) }),
     })),
+    ...(filters.labelIds.includes(UNLABELLED)
+      ? [{
+          key: 'unlabelled',
+          name: 'No label',
+          label: 'No label' as ReactNode,
+          remove: () => onFiltersChange({ ...filters, labelIds: filters.labelIds.filter((x) => x !== UNLABELLED) }),
+        }]
+      : []),
     ...filters.labelIds.flatMap((id) => {
       const l = labels.find((x) => x.id === id)
       return l

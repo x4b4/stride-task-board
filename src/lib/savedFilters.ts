@@ -1,6 +1,6 @@
 import { isFiltering } from './filters'
 import { prefs } from './storage'
-import { AVAILABILITY_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, type Filters } from './types'
+import { AVAILABILITY_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, UNLABELLED, type Filters } from './types'
 
 export interface SavedFilter {
   name: string
@@ -51,7 +51,7 @@ export function parseSavedFilters(raw: string | null): SavedFilter[] {
 /** A deleted label or person must never quietly broaden a saved search. */
 export function savedFilterAvailable(f: Filters, memberIds: string[], labelIds: string[]): boolean {
   return f.memberIds.every((id) => id === UNASSIGNED || memberIds.includes(id)) &&
-    f.labelIds.every((id) => labelIds.includes(id))
+    f.labelIds.every((id) => id === UNLABELLED || labelIds.includes(id))
 }
 
 export function sameFilters(a: Filters, b: Filters): boolean {

@@ -640,3 +640,32 @@ test('tick a checklist on a card on a phone', async ({ board }) => {
   await expect(step).toBeChecked()
   await expect(board.getByRole('dialog')).toHaveCount(0)
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('unlabelled and unassigned filters work on an empty-label board (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    // A synthetic board with no labels or people still has useful triage filters.
+    await board.evaluate(() => {
+      const store = JSON.parse(localStorage.getItem('stride-demo')!)
+      store.labels = []
+      store.members = []
+      for (const task of store.tasks) { task.label_ids = []; task.assignee_ids = [] }
+      localStorage.setItem('stride-demo', JSON.stringify(store))
+    })
+    await board.reload()
+    await expect(board.getByText('Weekly digest email', { exact: true })).toBeVisible()
+    await board.getByRole('button', { name: /^Filter/ }).tap()
+    const noLabel = board.getByRole('checkbox', { name: 'No label', exact: true })
+    const nobody = board.getByRole('checkbox', { name: 'Nobody', exact: true })
+    await noLabel.tap()
+    await nobody.tap()
+    await expect(noLabel).toBeChecked()
+    await expect(nobody).toBeChecked()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await board.keyboard.press('Escape')
+    await expect(board.getByRole('button', { name: 'Remove filter: No label' })).toBeVisible()
+    await expect(board.getByRole('button', { name: 'Remove filter: Nobody assigned' })).toBeVisible()
+    await board.getByRole('button', { name: 'Remove filter: No label' }).tap()
+    await expect(board.getByRole('button', { name: 'Remove filter: No label' })).toHaveCount(0)
+  })
+}

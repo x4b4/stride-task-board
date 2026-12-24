@@ -1,7 +1,7 @@
 import { matchesTaskSearch } from './taskSearch'
 import { getDueState } from './dates'
 import { dueGroup } from './group'
-import { UNASSIGNED, type DueFilter, type Filters, type Task } from './types'
+import { UNASSIGNED, UNLABELLED, type DueFilter, type Filters, type Task } from './types'
 
 export const activeFilterCount = (f: Filters) =>
   f.statuses.length + f.availability.length + f.due.length + f.priorities.length + f.labelIds.length + f.memberIds.length
@@ -31,7 +31,7 @@ export function matchesFilters(task: Task, f: Filters, waiting: ReadonlyMap<stri
       !(f.availability.includes(waiting.has(task.id) ? 'waiting' : 'ready') || (f.availability.includes('stuck') && stuck?.has(task.id))))) return false
   if (f.due.length && !f.due.some((d) => matchesDue(task, d))) return false
   if (f.priorities.length && !f.priorities.includes(task.priority)) return false
-  if (f.labelIds.length && !f.labelIds.some((id) => task.label_ids.includes(id))) return false
+  if (f.labelIds.length && !f.labelIds.some((id) => id === UNLABELLED ? task.label_ids.length === 0 : task.label_ids.includes(id))) return false
   if (
     f.memberIds.length &&
     !f.memberIds.some((id) => (id === UNASSIGNED ? task.assignee_ids.length === 0 : task.assignee_ids.includes(id)))

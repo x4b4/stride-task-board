@@ -4,6 +4,8 @@
 
 ### Added
 
+- Filter tasks by **No label** or **Nobody** even if the board has no labels or people.
+
 - Choose **Group by: None** to sort all tasks in a single list across statuses.
 
 - Click the calendar month to choose another month or year.
