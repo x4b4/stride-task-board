@@ -776,3 +776,35 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`checklist progress filters fit and update on a phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    const filter = board.getByRole('button', { name: /^Filter/ })
+    const design = 'Design onboarding empty states'
+    await filter.tap()
+    await board.getByRole('checkbox', { name: 'Open steps', exact: true }).check()
+    await filter.tap()
+    await expect(board.locator('[data-task]')).toHaveCount(2)
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await board.getByText(design, { exact: true }).tap()
+    const drawer = board.getByRole('dialog')
+    const checklist = drawer.getByRole('region', { name: 'Checklist' })
+    await checklist.getByText('Empty columns', { exact: true }).tap()
+    await checklist.getByText('Search with no results', { exact: true }).tap()
+    await expect(checklist.getByText('3 of 3', { exact: true })).toBeVisible()
+    await drawer.getByRole('button', { name: 'Close', exact: true }).tap()
+    await expect(board.locator('[data-task]')).toHaveCount(1)
+    await expect(board.getByText(design, { exact: true })).toHaveCount(0)
+    await board.getByRole('button', { name: 'Remove filter: Open steps' }).tap()
+    await filter.tap()
+    await board.getByRole('checkbox', { name: 'All checked', exact: true }).check()
+    await board.getByRole('checkbox', { name: 'No checklist', exact: true }).check()
+    await filter.tap()
+    await board.getByRole('button', { name: 'List view' }).tap()
+    await expect(board.locator('li[data-task]')).toHaveCount(7)
+    await board.getByRole('button', { name: 'Remove filter: All checked' }).tap()
+    await expect(board.locator('li[data-task]')).toHaveCount(6)
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}

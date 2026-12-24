@@ -18,6 +18,21 @@ describe('saved filters', () => {
     expect(parseSavedFilters(JSON.stringify([{ name: 'Bad', filters: { ...EMPTY_FILTERS, availability: ['blocked'] } }]))).toEqual([])
     expect(sameFilters({ ...EMPTY_FILTERS, availability: ['ready'] }, { ...EMPTY_FILTERS, availability: ['waiting'] })).toBe(false)
   })
+  it('round trips checklist choices, keeps legacy presets and rejects malformed choices', () => {
+    const { checklist: _missing, ...legacy } = EMPTY_FILTERS
+    expect(parseSavedFilters(JSON.stringify([{ name: 'Old', filters: { ...legacy, search: 'review' } }]))).toEqual([
+      { name: 'Old', filters: { ...EMPTY_FILTERS, search: 'review' } },
+    ])
+    const entry = { name: 'Steps', filters: { ...EMPTY_FILTERS, checklist: ['open', 'none'] } }
+    expect(parseSavedFilters(JSON.stringify([entry]))).toEqual([entry])
+    expect(parseSavedFilters(JSON.stringify([{ name: 'Steps', filters: { ...entry.filters, checklist: ['open', 'open'] } }]))).toEqual([
+      { name: 'Steps', filters: { ...EMPTY_FILTERS, checklist: ['open'] } },
+    ])
+    expect(parseSavedFilters(JSON.stringify([{ name: 'Bad', filters: { ...EMPTY_FILTERS, statuses: ['todo'], checklist: ['wrong'] } }]))).toEqual([])
+    expect(parseSavedFilters(JSON.stringify([{ name: 'Bad', filters: { ...EMPTY_FILTERS, search: 'review', checklist: null } }]))).toEqual([])
+    expect(sameFilters({ ...EMPTY_FILTERS, checklist: ['open', 'none'] }, { ...EMPTY_FILTERS, checklist: ['none', 'open'] })).toBe(true)
+    expect(sameFilters({ ...EMPTY_FILTERS, checklist: ['open'] }, { ...EMPTY_FILTERS, checklist: ['complete'] })).toBe(false)
+  })
   it('retains the new date filters in saved combinations', () => {
     const entry = { name: 'Plan ahead', filters: { ...EMPTY_FILTERS, due: ['today', 'week'] } }
     expect(parseSavedFilters(JSON.stringify([entry]))).toEqual([entry])

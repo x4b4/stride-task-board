@@ -4,6 +4,8 @@
 
 ### Added
 
+- Filter tasks by open checklist steps, all steps checked, or no checklist.
+
 - Move an open task straight to the top or bottom of its board column from its menu.
 
 - Select all visible tasks in a list group with the checkbox beside its heading.

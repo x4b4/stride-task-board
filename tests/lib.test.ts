@@ -122,6 +122,22 @@ describe('filters', () => {
     expect(activeFilterCount(f)).toBe(2)
     expect(isFiltering(f)).toBe(true)
   })
+  it('matches checklist progress independently of task status and intersects other facets', () => {
+    const open = task({ id: 'open', description: 'Notes\n- [x] First\n- [ ] Second' })
+    const complete = task({ id: 'complete', description: '- [x] First\n- [X] Second', priority: 'high' })
+    const none = task({ id: 'none', description: 'Notes\nRepeats every week\nWaiting on #abc' })
+    const all = [open, complete, none]
+    const ids = (filters: Filters) => all.filter((t) => matchesFilters(t, filters)).map((t) => t.id)
+    expect(ids({ ...EMPTY_FILTERS, checklist: ['open'] })).toEqual(['open'])
+    expect(ids({ ...EMPTY_FILTERS, checklist: ['complete'] })).toEqual(['complete'])
+    expect(ids({ ...EMPTY_FILTERS, checklist: ['none'] })).toEqual(['none'])
+    expect(ids({ ...EMPTY_FILTERS, checklist: ['open', 'complete'], priorities: ['high'] })).toEqual(['complete'])
+    expect(matchesFilters({ ...open, status: 'done' }, { ...EMPTY_FILTERS, checklist: ['open'] })).toBe(true)
+    expect(matchesFilters(task({ description: null }), { ...EMPTY_FILTERS, checklist: ['none'] })).toBe(true)
+    expect(matchesFilters(task({ description: '- ordinary bullet' }), { ...EMPTY_FILTERS, checklist: ['none'] })).toBe(true)
+    expect(activeFilterCount({ ...EMPTY_FILTERS, checklist: ['open', 'none'] })).toBe(2)
+    expect(isFiltering({ ...EMPTY_FILTERS, checklist: ['complete'] })).toBe(true)
+  })
   it('matches unlabelled tasks alone or alongside selected labels, intersecting other facets', () => {
     const f = { ...EMPTY_FILTERS, labelIds: [UNLABELLED] }
     expect(matchesFilters(task(), f)).toBe(true)
