@@ -4,6 +4,8 @@
 
 ### Added
 
+- Move an open task straight to the top or bottom of its board column from its menu.
+
 - Select all visible tasks in a list group with the checkbox beside its heading.
 
 - Paste multiple lines into the checklist field to add separate steps with their checkmarks.

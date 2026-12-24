@@ -748,3 +748,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(todo.getByTitle(/Due tomorrow/i)).toHaveCount(3)
   })
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`move a card to the column edge with the phone menu (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    const title = 'Interview five people about weekly planning'
+    const change = board.getByRole('button', { name: `Change “${title}”` }).filter({ visible: true })
+    const menu = board.getByRole('dialog', { name: `Change “${title}”` })
+    const cards = column(board, 'To Do').locator('[data-task]')
+    await change.tap()
+    await menu.getByRole('button', { name: 'Move to top of column' }).tap()
+    await expect(cards).toHaveText([/Interview five/, /Design onboarding/, /Let people/])
+    await expect(change).toBeFocused()
+    await board.reload()
+    await expect(cards).toHaveText([/Interview five/, /Design onboarding/, /Let people/])
+    await change.tap()
+    await expect(menu.getByRole('button', { name: 'Move to top of column' })).toHaveCount(0)
+    const box = (await menu.boundingBox())!
+    const screen = board.viewportSize()!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(screen.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(screen.height)
+    await menu.getByRole('button', { name: 'Move to bottom of column' }).tap()
+    await expect(cards).toHaveText([/Design onboarding/, /Let people/, /Interview five/])
+    await board.getByRole('button', { name: 'Undo' }).first().tap()
+    await expect(cards).toHaveText([/Interview five/, /Design onboarding/, /Let people/])
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}

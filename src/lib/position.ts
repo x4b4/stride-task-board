@@ -16,3 +16,15 @@ export function between(before: number | undefined, after: number | undefined): 
   if (after !== undefined) return after - GAP
   return GAP
 }
+
+
+export type ColumnEdge = 'top' | 'bottom'
+
+/** Respect the real column, including tasks hidden by filters. Already at the edge is a no-op. */
+export function columnEdgePosition(tasks: Task[], task: Task, edge: ColumnEdge): number | undefined {
+  const column = tasks.filter((t) => t.status === task.status).sort((a, b) => a.position - b.position)
+  const index = column.findIndex((t) => t.id === task.id)
+  if (index < 0) return
+  if (edge === 'top') return index === 0 ? undefined : between(undefined, column[0].position)
+  return index === column.length - 1 ? undefined : between(column[column.length - 1].position, undefined)
+}

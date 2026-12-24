@@ -69,11 +69,12 @@ function download(name: string, text: string, type: string) {
 const taskAt = (el: Element | null | undefined) => el?.closest<HTMLElement>('[data-task]') ?? undefined
 
 /** Focuses a task on screen, wherever it is now. Leaves an open window alone. */
-function focusTask(id: string, onMenuButton = false) {
+function focusTask(id: string, onMenuButton = false, reveal = false) {
   if (document.querySelector('[role="dialog"]')) return
   const el = [...document.querySelectorAll<HTMLElement>(`[data-task="${CSS.escape(id)}"]`)].find((node) => node.getClientRects().length > 0)
   const button = onMenuButton ? el?.querySelector<HTMLElement>('[data-task-menu]') : undefined
   ;(button ?? el?.querySelector<HTMLElement>('[data-open]') ?? el)?.focus({ preventScroll: true })
+  if (reveal) el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
 /** Focuses the task beside what's focused, or the first on screen. False when focus is outside the board. */
@@ -129,15 +130,15 @@ function Workspace({ userId }: { userId: string }) {
   const [taskMenu, setTaskMenu] = useState<{ id: string; at: Point; fromButton?: boolean } | null>(null)
   const openMenuOn = useCallback((el: HTMLElement | undefined, at: Point) => setTaskMenu(el ? { id: el.dataset.task!, at } : null), [])
   const openTouchMenu = useCallback((id: string, at: Point) => setTaskMenu({ id, at, fromButton: true }), [])
-  const closeTaskMenu = useCallback(() => {
+  const closeTaskMenu = useCallback((reveal = false) => {
     setTaskMenu(null)
     // The task may have moved to another column, so find it again once it has.
     const id = taskMenu?.id
     if (!id) return
-    const restore = () => focusTask(id, taskMenu?.fromButton)
-    // A phone may defer paint callbacks. Restore focus once the menu is gone
-    // even if WebKit does not deliver another animation frame.
-    if (taskMenu?.fromButton) window.setTimeout(restore, 0)
+    const restore = () => focusTask(id, taskMenu?.fromButton, reveal)
+    // WebKit may defer paint callbacks when the menu closes without moving
+    // a visible card. Use the next task to restore and reveal focus.
+    if (taskMenu?.fromButton || reveal) window.setTimeout(restore, 0)
     else requestAnimationFrame(restore)
   }, [taskMenu])
   const [focusId, setFocusId] = useState<string | null>(null)
@@ -394,6 +395,7 @@ function Workspace({ userId }: { userId: string }) {
           at={taskMenu.at}
           members={members}
           labels={labels}
+          orderTasks={view === 'board' && menuTask.status !== 'done' ? allTasks : undefined}
           onClose={closeTaskMenu}
           onFocus={() => setFocusId(menuTask.id)}
           onCalendar={menuTask.due_date ? () => {
