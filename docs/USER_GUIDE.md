@@ -50,6 +50,8 @@ New tasks appear at the top of their column.
 
 **Limit a column:** click the number beside its name and type the most tasks it should hold. The number turns red when there are more, but nothing stops you adding them. Clear the box to remove the limit. Limits are remembered in this browser only.
 
+**Done** shows the ten tasks at the top. **Show more** at the bottom of the column opens the rest, and a search always looks through all of them.
+
 The circle also shows progress: dashed for To Do, half full for In Progress, three quarters for In Review and a tick for Done.
 
 ## Task details

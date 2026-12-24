@@ -1610,3 +1610,66 @@ test('resume a focus timer from the board even when search hides the task', asyn
   await expect(board).toHaveTitle(/Stride/)
   await expect(board.getByRole('textbox', { name: 'Search tasks' })).toBeFocused()
 })
+
+test('a long Done column folds after ten, and still takes drops, searches and opens in full', async ({ board }) => {
+  await board.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem('stride-demo')!)
+    const like = store.tasks[0]
+    const last = Math.max(...store.tasks.map((t: { position: number }) => t.position))
+    for (let i = 1; i <= 12; i++) store.tasks.push({ ...like, id: `old-${i}`, title: `Old task ${i}`, status: 'done', position: last + i * 1024 })
+    localStorage.setItem('stride-demo', JSON.stringify(store))
+  })
+  await board.reload()
+  const done = column(board, 'Done')
+  const cards = done.getByRole('group')
+  await expect(cards).toHaveCount(10)
+  await expect(done.getByRole('heading', { name: 'Done' }).locator('..')).toContainText('14')
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+
+  // The keyboard carries on from the first task that was hidden.
+  await done.getByRole('button', { name: 'Show 4 more' }).focus()
+  await board.keyboard.press('Enter')
+  await expect(cards).toHaveCount(14)
+  await expect(card(board, 'Old task 9')).toBeFocused()
+  await done.getByRole('button', { name: 'Show fewer' }).click()
+  await expect(cards).toHaveCount(10)
+
+  // Search looks through the folded ones too.
+  await board.getByRole('textbox', { name: 'Search tasks' }).fill('old task')
+  await expect(cards).toHaveCount(12)
+  await expect(done.getByRole('button', { name: /^Show/ })).toHaveCount(0)
+  await board.getByRole('textbox', { name: 'Search tasks' }).fill('')
+
+  // Under the last one shown: it lands there, not below the folded ones, and stays in sight.
+  await card(board, 'Old task 8').scrollIntoViewIfNeeded()
+  const from = (await card(board, 'Weekly digest email').boundingBox())!
+  const to = (await card(board, 'Old task 8').boundingBox())!
+  await board.mouse.move(from.x + 120, from.y + 20)
+  await board.mouse.down()
+  await board.mouse.move(from.x + 140, from.y + 30, { steps: 4 })
+  await board.mouse.move(to.x + 120, to.y + to.height - 4, { steps: 12 })
+  await board.mouse.up()
+  await expect(cards).toHaveCount(11)
+  await expect(cards.last()).toContainText('Weekly digest email')
+  await done.getByRole('button', { name: 'Show 4 more' }).click()
+  await expect(cards.nth(11)).toContainText('Old task 9')
+})
+
+test('the arrow keys carry a task into a folded Done column', async ({ board }) => {
+  await board.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem('stride-demo')!)
+    const like = store.tasks[0]
+    for (let i = 1; i <= 12; i++) for (const status of ['in_review', 'done']) store.tasks.push({ ...like, id: `${status}-${i}`, title: `${status} ${i}`, status, position: 1e6 + i * 1024 })
+    localStorage.setItem('stride-demo', JSON.stringify(store))
+  })
+  await board.reload()
+  await card(board, 'in_review 12').focus()
+  await board.keyboard.press('Space')
+  await expect(board.locator('[id^=DndLiveRegion]')).toContainText('In Review, position 13 of 13')
+  await board.waitForTimeout(300)
+  await board.keyboard.press('ArrowRight')
+  await expect(board.locator('[id^=DndLiveRegion]')).toContainText(/Done, position 1\d of 15/)
+  await board.waitForTimeout(300)
+  await board.keyboard.press('Space')
+  await expect(column(board, 'Done').getByText('in_review 12', { exact: true })).toBeVisible()
+})
