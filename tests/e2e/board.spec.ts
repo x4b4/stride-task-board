@@ -1987,3 +1987,45 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(panel.getByLabel('Add a description…')).toHaveValue('Illustrations and copy for the first-run board.')
   })
 }
+
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('paste checklist lines without losing prior steps (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await card(board, 'Design onboarding empty states').click()
+    const panel = board.getByRole('dialog')
+    await panel.getByRole('button', { name: 'Repeat: Never' }).click()
+    await panel.getByRole('button', { name: 'Every week', exact: true }).click()
+    const list = panel.getByRole('region', { name: 'Checklist' })
+    const add = list.getByLabel('New checklist item')
+    await add.fill('Draft ')
+    await add.evaluate((input: HTMLInputElement) => input.setSelectionRange(input.value.length, input.value.length))
+    await paste(board, 'first\n- [x] Pasted done\r\n2. Last step')
+    await expect(add).toHaveValue('')
+    await expect(add).toBeFocused()
+    await expect(list.getByRole('checkbox')).toHaveCount(6)
+    await expect(list.getByRole('checkbox').nth(0)).toHaveAccessibleName('First-run board')
+    await expect(list.getByRole('checkbox').nth(0)).toBeChecked()
+    await expect(list.getByRole('checkbox').nth(3)).toHaveAccessibleName('Draft first')
+    await expect(list.getByRole('checkbox').nth(4)).toHaveAccessibleName('Pasted done')
+    await expect(list.getByRole('checkbox').nth(4)).toBeChecked()
+    await expect(list.getByRole('checkbox').nth(5)).toHaveAccessibleName('Last step')
+    // Keep the draft intact instead of truncating or partially saving a long pasted line.
+    await add.fill('Still drafting')
+    await paste(board, 'New step\n' + 'x'.repeat(201))
+    await expect(add).toHaveValue('Still drafting')
+    await expect(list.getByRole('checkbox')).toHaveCount(6)
+    await expect(board.getByText('A checklist item is too long', { exact: true })).toBeVisible()
+    await add.press('Escape')
+    await expect(add).toHaveValue('')
+    // The existing 5,000 character description guard must apply atomically.
+    await paste(board, Array.from({ length: 30 }, (_, i) => String(i).padEnd(180, 'x')).join('\n'))
+    await expect(list.getByRole('checkbox')).toHaveCount(6)
+    await expect(board.getByText('That’s too long', { exact: true })).toBeVisible()
+    await board.reload()
+    await expect(list.getByRole('checkbox')).toHaveCount(6)
+    await expect(list.getByRole('checkbox').nth(4)).toBeChecked()
+    await expect(panel.getByRole('button', { name: 'Repeat: Every week' })).toBeVisible()
+    await expect(panel.getByLabel('Add a description…')).toHaveValue('Illustrations and copy for the first-run board.')
+  })
+}

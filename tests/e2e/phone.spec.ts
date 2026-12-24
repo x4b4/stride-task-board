@@ -695,3 +695,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(list.getByRole('checkbox').nth(1)).toBeChecked()
   })
 }
+
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('paste checklist steps on a phone (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByText('Design onboarding empty states', { exact: true }).tap()
+    const list = board.getByRole('region', { name: 'Checklist' })
+    const add = list.getByLabel('New checklist item')
+    await add.tap()
+    await add.evaluate(input => {
+      const data = new DataTransfer()
+      data.setData('text/plain', '- [x] Review calls\n• Call back\nCall back')
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    })
+    await expect(list.getByRole('checkbox')).toHaveCount(6)
+    await expect(list.getByRole('checkbox', { name: 'Review calls' })).toBeChecked()
+    await expect(list.getByRole('checkbox', { name: 'Call back' })).toHaveCount(2)
+    await expect(add).toHaveValue('')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await list.getByText('Call back', { exact: true }).first().tap()
+    await board.reload()
+    await expect(list.getByRole('checkbox', { name: 'Review calls' })).toBeChecked()
+    await expect(list.getByRole('checkbox', { name: 'Call back' }).first()).toBeChecked()
+    await expect(list.getByRole('checkbox', { name: 'Call back' }).last()).not.toBeChecked()
+  })
+}
