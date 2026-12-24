@@ -432,6 +432,41 @@ test.describe('calendar view', () => {
     await expect(page.getByRole('dialog', { name: 'Safari' })).toBeVisible()
   })
 
+  test('a dated task jumps to its calendar month, unfolds a busy day and retains the month across views', async ({ page }) => {
+    await page.getByRole('button', { name: 'Next month' }).click()
+    const cell = day(page, '2026-07-17')
+    // New tasks arrive at the top; create the one we want first so it is folded.
+    for (const title of ['First July task', 'Second July task', 'Third July task', 'Fourth July task', 'Fifth July task']) {
+      await cell.getByRole('button', { name: 'New task due July 17' }).click()
+      await page.getByLabel('Task title').fill(title)
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+    await expect(cell.getByRole('listitem')).toHaveCount(3)
+    await expect(cell.getByRole('button', { name: /^First July task/ })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Board view' }).click()
+    await card(page, 'First July task').focus()
+    await page.keyboard.press('m')
+    await page.getByRole('button', { name: 'Show on calendar' }).press('Enter')
+    await expect(page.getByRole('heading', { name: 'July 2026' })).toBeVisible()
+    const target = cell.getByRole('button', { name: /^First July task/ })
+    await expect(target).toBeFocused()
+    await expect(cell.getByRole('listitem')).toHaveCount(5)
+    await target.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'First July task' })).toBeVisible()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await page.getByRole('button', { name: 'List view' }).click()
+    await page.getByRole('button', { name: 'Calendar view' }).click()
+    await expect(page.getByRole('heading', { name: 'July 2026' })).toBeVisible()
+    await page.getByRole('button', { name: 'This month' }).click()
+    await expect(page.getByRole('heading', { name: 'June 2026' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Board view' }).click()
+    await card(page, 'Let people reorder labels').focus()
+    await page.keyboard.press('m')
+    await expect(page.getByRole('button', { name: 'Show on calendar' })).toHaveCount(0)
+  })
+
   test('dragging to another day changes the due date, with undo', async ({ page }) => {
     const from = (await day(page, '2026-06-12').getByRole('button', { name: /^Weekly digest/ }).boundingBox())!
     const to = (await day(page, '2026-06-18').boundingBox())!

@@ -1,3 +1,4 @@
+import { parseISO, startOfMonth } from 'date-fns'
 import { ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board, type Carried } from './components/board/Board'
@@ -107,6 +108,9 @@ function Workspace({ userId }: { userId: string }) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [menuOpen, setMenuOpen] = useState(false)
   const [view, setView] = useState<View>(savedView)
+  const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(new Date()))
+  const [calendarAllDays, setCalendarAllDays] = useState(false)
+  const [calendarTarget, setCalendarTarget] = useState<string | null>(null)
   const [sidebarHidden, setSidebarHidden] = useState(() => prefs.get(SIDEBAR_KEY) === 'hidden')
   const [commandOpen, setCommandOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
@@ -340,6 +344,12 @@ function Workspace({ userId }: { userId: string }) {
           ) : view === 'calendar' ? (
             <CalendarView
               tasks={visibleTasks}
+              month={calendarMonth}
+              onMonthChange={setCalendarMonth}
+              showAllDays={calendarAllDays}
+              onShowAllDaysChange={setCalendarAllDays}
+              targetTaskId={calendarTarget}
+              onTargetShown={() => setCalendarTarget(null)}
               onOpen={setOpenTaskId}
               onMenu={openTouchMenu}
               onReschedule={reschedule}
@@ -385,6 +395,13 @@ function Workspace({ userId }: { userId: string }) {
           labels={labels}
           onClose={closeTaskMenu}
           onFocus={() => setFocusId(menuTask.id)}
+          onCalendar={menuTask.due_date ? () => {
+            // The calendar takes focus, not the menu button in the old view.
+            setTaskMenu(null)
+            setCalendarMonth(startOfMonth(parseISO(menuTask.due_date!)))
+            setCalendarTarget(menuTask.id)
+            changeView('calendar')
+          } : undefined}
           onContextMenu={(at) => openMenuOn(taskAt(document.elementsFromPoint(at.x, at.y).find(taskAt)), at)}
         />
       )}

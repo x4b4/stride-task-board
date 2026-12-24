@@ -138,6 +138,36 @@ for (const colorScheme of ['light', 'dark'] as const) {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`jump from a task menu to its future month on phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+    await board.evaluate(() => localStorage.clear())
+    await board.reload()
+    await board.getByRole('button', { name: 'Calendar view' }).tap()
+    await board.getByRole('button', { name: 'Next month' }).tap()
+    const all = board.getByRole('button', { name: 'Show all days' })
+    await all.tap()
+    await board.getByRole('button', { name: 'New task due July 17' }).tap()
+    await board.getByLabel('Task title').fill('Future appointment')
+    await board.getByRole('button', { name: 'Create task' }).tap()
+    await board.getByRole('button', { name: 'This month' }).tap()
+    await board.getByRole('button', { name: 'List view' }).tap()
+    await board.getByRole('button', { name: 'Change “Future appointment”' }).tap()
+    await board.getByRole('button', { name: 'Show on calendar' }).tap()
+    const task = board.getByRole('region', { name: 'Friday, July 17' }).getByRole('button', { name: /^Future appointment/ })
+    await expect(board.getByRole('heading', { name: 'July 2026' })).toBeVisible()
+    await expect(task).toBeFocused()
+    await expect(all).toHaveAttribute('aria-pressed', 'true')
+    await expect(board.getByRole('region', { name: 'Saturday, July 18' })).toBeVisible()
+    await board.getByRole('button', { name: 'List view' }).tap()
+    await board.getByRole('button', { name: 'Calendar view' }).tap()
+    await expect(board.getByRole('heading', { name: 'July 2026' })).toBeVisible()
+    await expect(all).toHaveAttribute('aria-pressed', 'true')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
   test('phone exports tasks from board options (' + colorScheme + ')', async ({ board }) => {
     await board.emulateMedia({ colorScheme })
     await board.getByLabel('Open menu').tap()
