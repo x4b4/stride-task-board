@@ -432,6 +432,32 @@ test.describe('calendar view', () => {
     await expect(page.getByRole('dialog', { name: 'Safari' })).toBeVisible()
   })
 
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`jump directly to a distant calendar month (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      const heading = page.getByRole('heading', { name: 'June 2026' })
+      const trigger = heading.getByRole('button')
+      await trigger.press('Enter')
+      const chooser = page.getByRole('group', { name: 'Choose month' })
+      await expect(chooser.getByRole('button', { name: 'June 2026' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(chooser.getByRole('button', { name: 'Previous year' })).toBeFocused()
+      await chooser.getByRole('button', { name: 'Next year' }).press('Enter')
+      await chooser.getByRole('button', { name: 'Next year' }).press('Enter')
+      await chooser.getByRole('button', { name: 'February 2028' }).press('Enter')
+      await expect(page.getByRole('heading', { name: 'February 2028' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'February 2028' }).getByRole('button')).toBeFocused()
+      await expect(day(page, '2028-02-29')).toBeVisible()
+      const future = page.getByRole('heading', { name: 'February 2028' }).getByRole('button')
+      await future.press('Enter')
+      await chooser.getByRole('button', { name: 'Previous year' }).press('Enter')
+      await page.keyboard.press('Escape')
+      await expect(chooser).toHaveCount(0)
+      await expect(future).toBeFocused()
+      await page.getByRole('button', { name: 'This month' }).click()
+      await expect(heading).toBeVisible()
+    })
+  }
+
   test('a dated task jumps to its calendar month, unfolds a busy day and retains the month across views', async ({ page }) => {
     await page.getByRole('button', { name: 'Next month' }).click()
     const cell = day(page, '2026-07-17')

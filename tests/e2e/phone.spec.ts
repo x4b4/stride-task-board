@@ -138,6 +138,32 @@ for (const colorScheme of ['light', 'dark'] as const) {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`jump directly to another calendar month on phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+    await board.evaluate(() => localStorage.clear())
+    await board.reload()
+    await board.getByRole('button', { name: 'Calendar view' }).tap()
+    await board.getByRole('heading', { name: 'June 2026' }).getByRole('button').tap()
+    const chooser = board.getByRole('group', { name: 'Choose month' })
+    await chooser.getByRole('button', { name: 'Next year' }).tap()
+    const target = chooser.getByRole('button', { name: 'October 2027' })
+    const box = (await target.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    const panel = (await chooser.boundingBox())!
+    expect(panel.x + panel.width).toBeLessThanOrEqual(await board.evaluate(() => innerWidth))
+    await target.tap()
+    await expect(board.getByRole('heading', { name: 'October 2027' })).toBeVisible()
+    await expect(board.getByText('Nothing is due in October.')).toBeVisible()
+    await board.getByRole('button', { name: 'Show all days' }).tap()
+    await expect(board.getByRole('region', { name: 'Friday, October 1', exact: true })).toBeVisible()
+    await board.getByRole('button', { name: 'This month' }).tap()
+    await expect(board.getByRole('heading', { name: 'June 2026' })).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
   test(`jump from a task menu to its future month on phone (${colorScheme})`, async ({ board }) => {
     await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await board.clock.setFixedTime(new Date(2026, 5, 10, 12))

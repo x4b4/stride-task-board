@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { format, startOfMonth } from 'date-fns'
-import { ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, type CalendarDay } from '../../lib/calendar'
@@ -11,6 +11,7 @@ import type { Task } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
+import { Popover } from '../ui/Popover'
 
 /** Tasks shown in a day before the rest fold into "more". */
 const PER_DAY = 3
@@ -36,6 +37,7 @@ interface CalendarViewProps {
 export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowAllDaysChange, targetTaskId, onTargetShown, onOpen, onMenu, onReschedule, onAdd, onShowUndated, onExport }: CalendarViewProps) {
   const root = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const monthTrigger = useRef<HTMLButtonElement>(null)
   const [dragged, setDragged] = useState<Task | null>(null)
   const weeks = useMemo(() => monthWeeks(month, localWeekStart(navigator.language)), [month])
   const byDay = useMemo(() => tasksByDay(tasks), [tasks])
@@ -62,9 +64,24 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
   return (
     <div ref={root} className="flex h-full flex-col px-4 pb-4 sm:px-6">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2 pb-3">
-        <h2 ref={heading} tabIndex={-1} className="mr-2 font-display text-[18px] font-bold" aria-live="polite">
-          {format(month, 'MMMM yyyy')}
-        </h2>
+        <Popover
+          className="w-64"
+          trigger={({ open, toggle }) => (
+            <h2 ref={heading} tabIndex={-1} className="mr-2 font-display text-[18px] font-bold" aria-live="polite">
+              <button ref={monthTrigger} type="button" title="Choose month" aria-expanded={open} onClick={toggle}
+                className="flex min-h-10 items-center gap-1 rounded-lg px-1 hover:bg-surface-2">
+                {format(month, 'MMMM yyyy')}
+                <ChevronDown className="size-4 text-ink-3" aria-hidden />
+              </button>
+            </h2>
+          )}
+        >
+          {(close) => <MonthChooser month={month} onChoose={(next) => {
+            onMonthChange(next)
+            close()
+            monthTrigger.current?.focus()
+          }} />}
+        </Popover>
         <IconButton label="Previous month" onClick={() => onMonthChange(shiftMonth(month, -1))}>
           <ChevronLeft className="size-4" />
         </IconButton>
@@ -156,6 +173,38 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
           )
         })}
         {listed.length === 0 && <p className="px-6 py-16 text-center text-[14px] text-ink-3">Nothing is due in {format(month, 'MMMM')}.</p>}
+      </div>
+    </div>
+  )
+}
+
+/** Choose a month without stepping through every month in between. */
+function MonthChooser({ month, onChoose }: { month: Date; onChoose: (month: Date) => void }) {
+  const [year, setYear] = useState(month.getFullYear())
+  return (
+    <div role="group" aria-label="Choose month" className="p-1">
+      <div className="flex items-center justify-between pb-1">
+        <IconButton label="Previous year" className="size-11" onClick={() => setYear((y) => y - 1)}>
+          <ChevronLeft className="size-4" />
+        </IconButton>
+        <span className="font-semibold tabular" aria-live="polite">{year}</span>
+        <IconButton label="Next year" className="size-11" onClick={() => setYear((y) => y + 1)}>
+          <ChevronRight className="size-4" />
+        </IconButton>
+      </div>
+      <div className="grid grid-cols-3 gap-1">
+        {Array.from({ length: 12 }, (_, i) => {
+          const next = shiftMonth(month, (year - month.getFullYear()) * 12 + i - month.getMonth())
+          const chosen = year === month.getFullYear() && i === month.getMonth()
+          return (
+            <button key={i} type="button" aria-label={format(next, 'MMMM yyyy')} aria-pressed={chosen}
+              onClick={() => onChoose(next)}
+              className={cn('min-h-11 rounded-lg px-2 text-[13px] font-medium hover:bg-surface-2',
+                chosen && 'bg-accent-soft text-accent-ink')}>
+              {format(next, 'MMM')}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
