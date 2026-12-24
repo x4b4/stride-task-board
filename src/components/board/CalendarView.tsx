@@ -39,6 +39,8 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
   const heading = useRef<HTMLHeadingElement>(null)
   const monthTrigger = useRef<HTMLButtonElement>(null)
   const [dragged, setDragged] = useState<Task | null>(null)
+  const [todayRequest, setTodayRequest] = useState(0)
+  const handledToday = useRef(0)
   const weeks = useMemo(() => monthWeeks(month, localWeekStart(navigator.language)), [month])
   const byDay = useMemo(() => tasksByDay(tasks), [tasks])
   const undated = tasks.filter((t) => !t.due_date).length
@@ -53,6 +55,17 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
     ;(button ?? heading.current)?.focus()
     onTargetShown()
   }, [targetTaskId, onTargetShown])
+
+  // The month may have changed; find the current day only after the new grid/list is rendered.
+  useEffect(() => {
+    if (todayRequest === handledToday.current) return
+    const target = [...root.current!.querySelectorAll<HTMLElement>(`[data-calendar-date="${today}"]`)]
+      .find((el) => el.getClientRects().length > 0)
+    if (!target) return
+    handledToday.current = todayRequest
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    target.focus({ preventScroll: true })
+  }, [todayRequest, month, today])
 
   // The same feel as the board: a few px before a mouse drag, press-and-hold on touch.
   // There's no keyboard drag here; the date can be changed in the task itself.
@@ -88,8 +101,11 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
         <IconButton label="Next month" onClick={() => onMonthChange(shiftMonth(month, 1))}>
           <ChevronRight className="size-4" />
         </IconButton>
-        <Button size="sm" disabled={format(month, 'yyyy-MM') === today.slice(0, 7)} onClick={() => onMonthChange(startOfMonth(new Date()))}>
-          This month
+        <Button size="sm" onClick={() => {
+          onMonthChange(startOfMonth(new Date()))
+          setTodayRequest((n) => n + 1)
+        }}>
+          Today
         </Button>
         <Button size="sm" className="ml-auto" disabled={forCalendar(tasks).length === 0} onClick={onExport} title="Open the file to add these due dates to your own calendar app">
           <Download className="size-4" />
@@ -151,7 +167,7 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
           return (
             <section key={d.iso} aria-label={format(d.date, 'EEEE, MMMM d')} className="mb-4">
               <div className="flex h-9 items-center justify-between">
-                <h3 className={cn('text-[14px] font-semibold', d.iso === today && 'text-accent-ink')}>
+                <h3 data-calendar-date={d.iso} tabIndex={-1} className={cn('rounded-sm text-[14px] font-semibold', d.iso === today && 'text-accent-ink')}>
                   {format(d.date, 'EEE, MMM d')}
                   {d.iso === today && ' · Today'}
                 </h3>
@@ -241,15 +257,16 @@ function DayCell({ day, today, tasks, revealTaskId, onOpen, onAdd }: DayCellProp
     >
       <div className="flex h-7 items-center justify-between">
         <span
-          aria-hidden
+          data-calendar-date={day.iso}
+          tabIndex={-1}
           className={cn(
             'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12.5px] font-medium tabular',
             isToday ? 'bg-accent text-white' : day.inMonth ? 'text-ink-2' : 'text-ink-3',
           )}
         >
-          {format(day.date, day.date.getDate() === 1 ? 'MMM d' : 'd')}
+          <span aria-hidden>{format(day.date, day.date.getDate() === 1 ? 'MMM d' : 'd')}</span>
+          <span className="sr-only">{format(day.date, 'MMMM d')}{isToday && ', Today'}</span>
         </span>
-        <span className="sr-only">{format(day.date, 'MMMM d')}</span>
         <AddButton day={day} onAdd={onAdd} className="opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" />
       </div>
       {tasks.length > 0 && (
