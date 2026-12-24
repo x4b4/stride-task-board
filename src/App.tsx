@@ -1,4 +1,4 @@
-import { Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
+import { ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
@@ -6,6 +6,7 @@ import { ListView } from './components/board/ListView'
 import { CommandMenu, type Command } from './components/layout/CommandMenu'
 import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
 import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
+import { StatusUpdateDialog } from './components/layout/StatusUpdateDialog'
 import { Sidebar } from './components/layout/Sidebar'
 import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
 import { AddListModal } from './components/task/AddListModal'
@@ -98,6 +99,7 @@ function Workspace({ userId }: { userId: string }) {
   const [sidebarHidden, setSidebarHidden] = useState(() => prefs.get(SIDEBAR_KEY) === 'hidden')
   const [commandOpen, setCommandOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [updateOpen, setUpdateOpen] = useState(false)
   const { theme, toggle: toggleTheme } = useTheme()
   const toggleDone = useToggleDone()
   const reschedule = useReschedule()
@@ -203,6 +205,7 @@ function Workspace({ userId }: { userId: string }) {
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
+    { id: 'update', label: 'Write a status update', icon: <ClipboardList className="size-4" />, run: () => setUpdateOpen(true) },
     ...(canUndo() ? [{ id: 'undo', label: 'Undo the last change', icon: <Undo2 className="size-4" />, hint: `${MOD} Z`, run: undoLast }] : []),
     // In the order V goes through them, so the first is the one it would pick.
     ...VIEWS.map((_, i) => VIEWS[(VIEWS.indexOf(view) + i) % VIEWS.length]).slice(1).map((v, i) => {
@@ -235,6 +238,7 @@ function Workspace({ userId }: { userId: string }) {
     onFiltersChange: setFilters,
     onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
+    onStatusUpdate: () => (setMenuOpen(false), setUpdateOpen(true)),
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
     onExportTasks: exportTasks ? () => exportTasks(visibleTasks) : undefined,
   }
@@ -329,6 +333,7 @@ function Workspace({ userId }: { userId: string }) {
         <CommandMenu tasks={allTasks} commands={commands} onOpenTask={setOpenTaskId} onClose={() => setCommandOpen(false)} />
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} onClose={() => setCreating(null)} />}
       {listing && <AddListModal initialStatus={listing.status} initialText={listing.text} onClose={() => setListing(null)} />}
       {menuTask && taskMenu && (

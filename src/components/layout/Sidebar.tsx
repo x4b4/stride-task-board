@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, Ellipsis, Keyboard, ListPlus, Moon, PanelLeftClose, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
+import { ClipboardList, Download, Ellipsis, Keyboard, ListPlus, Moon, PanelLeftClose, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
@@ -28,13 +28,14 @@ interface SidebarProps {
   onFiltersChange: (f: Filters) => void
   onOpenMenu: () => void
   onAddList: () => void
+  onStatusUpdate: () => void
   onOpenShortcuts: () => void
   onExportTasks?: () => void
   onClose?: () => void
   onHide?: () => void
 }
 
-export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onOpenShortcuts, onExportTasks, onClose, onHide }: SidebarProps) {
+export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList, onStatusUpdate, onOpenShortcuts, onExportTasks, onClose, onHide }: SidebarProps) {
   const counts = useMemo(() => openCounts(tasks), [tasks])
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -70,7 +71,7 @@ export function Sidebar({ tasks, filters, onFiltersChange, onOpenMenu, onAddList
         <LabelSection counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
       </div>
 
-      <GuestFooter onAddList={onAddList} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} />
+      <GuestFooter onAddList={onAddList} onStatusUpdate={onStatusUpdate} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} />
     </div>
   )
 }
@@ -519,7 +520,7 @@ async function downloadBackup() {
   toast.success('Backup saved', { description: 'It’s in your downloads.' })
 }
 
-function GuestFooter({ onAddList, onOpenShortcuts, onExportTasks }: { onAddList: () => void; onOpenShortcuts: () => void; onExportTasks?: () => void }) {
+function GuestFooter({ onAddList, onStatusUpdate, onOpenShortcuts, onExportTasks }: { onAddList: () => void; onStatusUpdate: () => void; onOpenShortcuts: () => void; onExportTasks?: () => void }) {
   const { state, startNewGuest } = useGuestSession()
   const { theme, toggle } = useTheme()
   const qc = useQueryClient()
@@ -569,6 +570,9 @@ function GuestFooter({ onAddList, onOpenShortcuts, onExportTasks }: { onAddList:
               )}
               <MenuButton icon={<ListPlus className="size-4" />} onClick={() => (close(), onAddList())}>
                 Add a list of tasks
+              </MenuButton>
+              <MenuButton icon={<ClipboardList className="size-4" />} onClick={() => (close(), onStatusUpdate())}>
+                Write a status update
               </MenuButton>
               {isDemo && (
                 <>
