@@ -39,6 +39,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test('ungrouped list fits the phone (' + colorScheme + ')', async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    const group = board.getByLabel('Group by')
+    await group.selectOption('none')
+    const all = board.getByRole('region', { name: 'All tasks' })
+    await expect(all.getByRole('listitem')).toHaveCount(8)
+    await board.getByLabel('Sort by').selectOption('title')
+    await expect(all.getByRole('listitem').last()).toContainText('Weekly digest email')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await all.getByRole('button', { name: 'Weekly digest email', exact: true }).tap()
+    await expect(board.getByRole('dialog')).toBeVisible()
+    await board.getByLabel('Close', { exact: true }).tap()
+    await board.reload()
+    await expect(group).toHaveValue('none')
+    await expect(all.getByRole('listitem')).toHaveCount(8)
+  })
+}
+
 test('calendar lists the month’s busy days on a phone', async ({ board }) => {
   await board.clock.setFixedTime(new Date()) // the day can't change mid-test
   await board.getByRole('button', { name: 'Calendar view' }).tap()
