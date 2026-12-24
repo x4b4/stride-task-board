@@ -79,6 +79,9 @@ export type DueFilter = (typeof DUE_FILTERS)[number]
 export const AVAILABILITY_FILTERS = ['ready', 'waiting', 'stuck'] as const
 export type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number]
 
+export const CHECKLIST_FILTERS = ['open', 'complete', 'none'] as const
+export type ChecklistFilter = (typeof CHECKLIST_FILTERS)[number]
+
 /** Stands in for a member id in filters to match tasks nobody is assigned to. */
 export const UNASSIGNED = 'unassigned'
 
@@ -89,10 +92,11 @@ export interface Filters {
   search: string
   statuses: Status[]
   availability: AvailabilityFilter[]
+  checklist: ChecklistFilter[]
   due: DueFilter[]
   priorities: Priority[]
   labelIds: string[]
   memberIds: string[]
 }
 
-export const EMPTY_FILTERS: Filters = { search: '', statuses: [], availability: [], due: [], priorities: [], labelIds: [], memberIds: [] }
+export const EMPTY_FILTERS: Filters = { search: '', statuses: [], availability: [], checklist: [], due: [], priorities: [], labelIds: [], memberIds: [] }

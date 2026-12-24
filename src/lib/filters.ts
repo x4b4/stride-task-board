@@ -1,10 +1,11 @@
+import { parseDescription } from './checklist'
 import { matchesTaskSearch } from './taskSearch'
 import { getDueState } from './dates'
 import { dueGroup } from './group'
 import { UNASSIGNED, UNLABELLED, type DueFilter, type Filters, type Task } from './types'
 
 export const activeFilterCount = (f: Filters) =>
-  f.statuses.length + f.availability.length + f.due.length + f.priorities.length + f.labelIds.length + f.memberIds.length
+  f.statuses.length + f.availability.length + f.checklist.length + f.due.length + f.priorities.length + f.labelIds.length + f.memberIds.length
 
 export const isFiltering = (f: Filters) => f.search.trim() !== '' || activeFilterCount(f) > 0
 
@@ -29,6 +30,12 @@ export function matchesFilters(task: Task, f: Filters, waiting: ReadonlyMap<stri
   // Availability is about unfinished work, using dependencies from the whole board.
   if (f.availability.length && (task.status === 'done' ||
       !(f.availability.includes(waiting.has(task.id) ? 'waiting' : 'ready') || (f.availability.includes('stuck') && stuck?.has(task.id))))) return false
+  // A checklist can be unfinished even on a completed task. Keep the two facets independent.
+  if (f.checklist.length) {
+    const { items } = parseDescription(task.description)
+    const state = items.length === 0 ? 'none' : items.every((item) => item.done) ? 'complete' : 'open'
+    if (!f.checklist.includes(state)) return false
+  }
   if (f.due.length && !f.due.some((d) => matchesDue(task, d))) return false
   if (f.priorities.length && !f.priorities.includes(task.priority)) return false
   if (f.labelIds.length && !f.labelIds.some((id) => id === UNLABELLED ? task.label_ids.length === 0 : task.label_ids.includes(id))) return false
