@@ -4,6 +4,8 @@
 
 ### Added
 
+- Click the calendar month to choose another month or year.
+
 - Tick checklist steps right on a card: click its count, such as **1/3**.
 
 - **Stuck 9 days** on a card means it has sat in In Progress or In Review for a week or more. **Filter** can show just those.

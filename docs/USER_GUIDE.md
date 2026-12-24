@@ -109,6 +109,7 @@ One message covers the whole change, and its **Undo** puts every task back. Only
 
 Calendar view shows the month, with each task on its due date. Search and filters apply here too. Choose **Show on calendar** in a dated task’s menu to jump to it. Switching views keeps the displayed month.
 
+- **Choose a month:** click the month heading to jump to another month or year.
 - **Change a date:** drag a task to another day. A message lets you undo it. Without a mouse, open the task and change its due date there.
 - **Add a task:** use the **+** on a day. The due date is filled in for you.
 - **Busy days** show the first three tasks. **More** shows the rest.
