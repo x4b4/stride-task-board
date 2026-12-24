@@ -452,3 +452,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(board.getByText('Interview five people about weekly planning', { exact: true })).toBeVisible()
   })
 }
+
+test('copy a task bookmark from the phone menu', async ({ board, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await board.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  const title = 'Weekly digest email'
+  const button = board.getByRole('button', { name: `Change “${title}”` }).filter({ visible: true })
+  await button.tap()
+  const menu = board.getByRole('dialog', { name: `Change “${title}”` })
+  const copy = menu.getByRole('button', { name: 'Copy task link' })
+  await expect(copy).toBeVisible()
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await copy.tap()
+  await expect(board.getByText('Task link copied')).toBeVisible()
+  const bookmark = await board.evaluate(() => navigator.clipboard.readText())
+  expect(bookmark).toContain('#task=')
+  await board.goto(bookmark)
+  await expect(board.getByRole('dialog', { name: `Task: ${title}` })).toBeVisible()
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
