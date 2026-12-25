@@ -550,6 +550,34 @@ for (const colorScheme of ['light', 'dark'] as const) {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`find blockers by notes and words in any order on a phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.getByText('Design onboarding empty states', { exact: true }).tap()
+    const drawer = board.getByRole('dialog')
+    await drawer.getByRole('button', { name: 'Waiting on: Nothing' }).tap()
+    const search = drawer.getByLabel('Find a task')
+    await search.fill('private guest')
+    await expect(drawer.getByText('No open tasks found.')).toBeVisible() // finished tasks can't block progress
+    await search.fill('monday digest')
+    await expect(drawer.getByRole('button', { name: 'Weekly digest email', exact: true })).toBeVisible()
+    await search.press('Enter')
+    await expect(drawer.getByRole('button', { name: 'Stop waiting on Weekly digest email' })).toBeVisible()
+    await drawer.getByRole('button', { name: 'Wait on another task' }).tap()
+    await search.fill('page shortcuts')
+    await drawer.getByRole('button', { name: 'Keyboard shortcuts for the whole board', exact: true }).tap()
+    await expect(drawer.getByRole('button', { name: 'Stop waiting on Keyboard shortcuts for the whole board' })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Stop waiting on Weekly digest email' })).toBeVisible()
+    await drawer.getByRole('button', { name: 'Weekly digest email', exact: true }).tap()
+    await drawer.getByRole('button', { name: 'Waiting on: Nothing' }).tap()
+    await search.fill('states onboarding')
+    await expect(drawer.getByText('No open tasks found.')).toBeVisible() // no cycle
+    await search.press('Escape')
+    await expect(drawer.getByRole('button', { name: 'Waiting on: Nothing' })).toBeFocused()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`availability filter (${colorScheme})`, () => {
     test.use({ colorScheme, reducedMotion: 'reduce' })
     test('phone can find waiting work without showing its hidden blocker', async ({ board }) => {

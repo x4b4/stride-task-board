@@ -1,9 +1,9 @@
 import { matchesWords, normalizeSearch, searchFields, type SearchTask } from './taskSearch'
 
-/** Keep the best title matches first, then look in the description and checklist. */
-export function searchCommandTasks<T extends SearchTask>(tasks: readonly T[], query: string): T[] {
+/** Keep all matching tasks, best title matches first, then descriptions and checklists. */
+export function rankTaskMatches<T extends SearchTask>(tasks: readonly T[], query: string): T[] {
   const q = normalizeSearch(query)
-  if (!q) return tasks.slice(0, 5)
+  if (!q) return [...tasks]
 
   const words = q.split(' ')
   return tasks
@@ -19,6 +19,10 @@ export function searchCommandTasks<T extends SearchTask>(tasks: readonly T[], qu
     })
     // Array sort is stable: equal matches keep their input order.
     .sort((a, b) => a.rank - b.rank)
-    .slice(0, 20)
     .map(({ task }) => task)
+}
+
+/** Keep the command menu short; a full picker can use rankTaskMatches instead. */
+export function searchCommandTasks<T extends SearchTask>(tasks: readonly T[], query: string): T[] {
+  return rankTaskMatches(tasks, query).slice(0, normalizeSearch(query) ? 20 : 5)
 }
