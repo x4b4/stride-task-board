@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { parseDescription, putStepBack, serializeDescription, takeStep, toggleChecklistItem } from '../src/lib/checklist'
 import { formatEstimate, formatHours, parseEstimate } from '../src/lib/duration'
-import { totalEstimate, withEstimate } from '../src/lib/estimate'
+import { timeFilterOf, totalEstimate, withEstimate } from '../src/lib/estimate'
+import { activeFilterCount, isFiltering, matchesFilters } from '../src/lib/filters'
 import { parseQuickAdd, quickAddEstimate } from '../src/lib/quickAdd'
 import { nextTask, withRepeat } from '../src/lib/repeat'
+import { parseSavedFilters, sameFilters } from '../src/lib/savedFilters'
+import { sortTasks } from '../src/lib/sort'
 import { copyTask } from '../src/lib/taskCopy'
 import { listedTasks, parseTaskList } from '../src/lib/taskList'
-import type { Task } from '../src/lib/types'
+import { EMPTY_FILTERS, type Task, type TimeFilter } from '../src/lib/types'
 import { withWaiting } from '../src/lib/waiting'
 
 const full = 'Notes.\n\n- [x] First\n- [ ] Second\n\nTakes 1h 30m\n\nRepeats every week\n\nWaiting on #a'
@@ -50,5 +53,35 @@ describe('estimates', () => {
     expect(parseQuickAdd('Report ~2h', { ...people, keep: ['~2h'] }).title).toBe('Report ~2h')
     const { tasks } = parseTaskList('- Report ~2h\n  - Draft', people)
     expect(listedTasks(tasks, 'todo', [])[0].description).toBe('- [ ] Draft\n\nTakes 2h')
+  })
+})
+
+describe('finding tasks by time needed', () => {
+  const task = (id: string, description: string | null, position = 0) =>
+    ({ id, title: id, description, position, status: 'todo', due_date: null, priority: 'normal', label_ids: [], assignee_ids: [] }) as unknown as Task
+  const tasks = [task('none', null, 1), task('long', 'Takes 2h 1m', 2), task('two', 'Takes 2h', 3), task('half', 'Takes 30m', 4), task('quick', 'Takes 5m', 5), task('over', 'Takes 31m', 6)]
+
+  it('puts each length in one group', () => {
+    expect(tasks.map(timeFilterOf)).toEqual(['none', 'long', 'medium', 'short', 'short', 'medium'])
+  })
+  it('filters, and adds up with other choices', () => {
+    const ids = (time: TimeFilter[], search = '') => tasks.filter((t) => matchesFilters(t, { ...EMPTY_FILTERS, search, time }, new Map())).map((t) => t.id)
+    expect(ids([])).toHaveLength(6)
+    expect(ids(['short'])).toEqual(['half', 'quick'])
+    expect(ids(['none', 'long'])).toEqual(['none', 'long'])
+    expect(ids(['short'], 'half')).toEqual(['half'])
+    expect(activeFilterCount({ ...EMPTY_FILTERS, time: ['short', 'none'] })).toBe(2)
+    expect(isFiltering({ ...EMPTY_FILTERS, time: ['short'] })).toBe(true)
+  })
+  it('sorts shortest first, with no time last', () => {
+    expect(sortTasks(tasks, 'shortest').map((t) => t.id)).toEqual(['quick', 'half', 'over', 'two', 'long', 'none'])
+  })
+  it('saves the choice, and filters saved before it still open', () => {
+    const { time: _missing, ...older } = { ...EMPTY_FILTERS, search: 'plan' }
+    const read = (filters: object) => parseSavedFilters(JSON.stringify([{ name: 'A', filters }]))[0]?.filters
+    expect(read(older)).toEqual({ ...EMPTY_FILTERS, search: 'plan' })
+    expect(read({ ...EMPTY_FILTERS, time: ['short', 'short'] })).toEqual({ ...EMPTY_FILTERS, time: ['short'] })
+    expect(read({ ...EMPTY_FILTERS, time: ['soon'] })).toBeUndefined()
+    expect(sameFilters({ ...EMPTY_FILTERS, time: ['short'] }, EMPTY_FILTERS)).toBe(false)
   })
 })

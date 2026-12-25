@@ -1,6 +1,6 @@
 import { isFiltering } from './filters'
 import { prefs } from './storage'
-import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, UNLABELLED, type Filters } from './types'
+import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type Filters } from './types'
 
 export interface SavedFilter {
   name: string
@@ -23,8 +23,9 @@ function readFilters(v: unknown): Filters | null {
   // Older presets have no constraint on these newer facets.
   const availability = v.availability === undefined ? [] : v.availability
   const checklist = v.checklist === undefined ? [] : v.checklist
-  if (!allowed(availability, AVAILABILITY_FILTERS) || !allowed(checklist, CHECKLIST_FILTERS)) return null
-  return { search: v.search, statuses: [...new Set(v.statuses)], availability: [...new Set(availability)], checklist: [...new Set(checklist)], due: [...new Set(v.due)],
+  const time = v.time === undefined ? [] : v.time
+  if (!allowed(availability, AVAILABILITY_FILTERS) || !allowed(checklist, CHECKLIST_FILTERS) || !allowed(time, TIME_FILTERS)) return null
+  return { search: v.search, statuses: [...new Set(v.statuses)], availability: [...new Set(availability)], checklist: [...new Set(checklist)], time: [...new Set(time)], due: [...new Set(v.due)],
     priorities: [...new Set(v.priorities)], labelIds: [...new Set(v.labelIds)], memberIds: [...new Set(v.memberIds)] }
 }
 
@@ -57,7 +58,7 @@ export function savedFilterAvailable(f: Filters, memberIds: string[], labelIds: 
 
 export function sameFilters(a: Filters, b: Filters): boolean {
   const same = (x: string[], y: string[]) => x.length === y.length && x.every((v) => y.includes(v))
-  return a.search === b.search && same(a.statuses, b.statuses) && same(a.availability, b.availability) && same(a.checklist, b.checklist) && same(a.due, b.due) &&
+  return a.search === b.search && same(a.statuses, b.statuses) && same(a.availability, b.availability) && same(a.checklist, b.checklist) && same(a.time, b.time) && same(a.due, b.due) &&
     same(a.priorities, b.priorities) && same(a.labelIds, b.labelIds) && same(a.memberIds, b.memberIds)
 }
 

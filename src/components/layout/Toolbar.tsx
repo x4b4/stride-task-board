@@ -1,11 +1,11 @@
-import { Check, Clock, Hourglass, ListChecks, ListFilter, ListTodo, ListX, Menu, PanelLeftOpen, Plus, Search, X } from 'lucide-react'
+import { Check, Clock, Hourglass, ListChecks, ListFilter, ListTodo, ListX, Menu, PanelLeftOpen, Plus, Search, Timer, X } from 'lucide-react'
 import { forwardRef, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
 import { BOARD_NAME_KEY, DEFAULT_BOARD_NAME, prefs } from '../../lib/storage'
 import { VIEW_META, VIEWS, type View } from '../../lib/views'
-import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, UNLABELLED, type AvailabilityFilter, type ChecklistFilter, type Filters, type Label, type TeamMember } from '../../lib/types'
+import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type AvailabilityFilter, type ChecklistFilter, type Filters, type Label, type TeamMember, type TimeFilter } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
@@ -45,7 +45,7 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
     },
   }), [])
   const count = activeFilterCount(filters)
-  const toggle = <K extends 'statuses' | 'availability' | 'checklist' | 'due' | 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) =>
+  const toggle = <K extends 'statuses' | 'availability' | 'checklist' | 'time' | 'due' | 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) =>
     onFiltersChange({ ...filters, [key]: toggleIn(filters[key] as string[], id) })
 
   return (
@@ -111,6 +111,13 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
               {CHECKLIST_FILTERS.map((value) => (
                 <CheckRow key={value} checked={filters.checklist.includes(value)} onChange={() => toggle('checklist', value)}>
                   <ChecklistFilterIcon value={value} /> {CHECKLIST_LABELS[value]}
+                </CheckRow>
+              ))}
+            </FilterGroup>
+            <FilterGroup title="Time needed">
+              {TIME_FILTERS.map((value) => (
+                <CheckRow key={value} checked={filters.time.includes(value)} onChange={() => toggle('time', value)}>
+                  <TimeFilterIcon value={value} /> {TIME_LABELS[value]}
                 </CheckRow>
               ))}
             </FilterGroup>
@@ -275,6 +282,12 @@ function AvailabilityIcon({ value }: { value: AvailabilityFilter }) {
 
 const CHECKLIST_LABELS: Record<ChecklistFilter, string> = { open: 'Open steps', complete: 'All checked', none: 'No checklist' }
 const CHECKLIST_ICONS = { open: ListTodo, complete: ListChecks, none: ListX }
+const TIME_LABELS: Record<TimeFilter, string> = { short: '30 minutes or less', medium: '30 minutes to 2 hours', long: 'Over 2 hours', none: 'No time set' }
+
+function TimeFilterIcon({ value }: { value: TimeFilter }) {
+  return <Timer className={cn('mx-px size-3.5 shrink-0 text-ink-3', value === 'none' && 'opacity-40')} aria-hidden />
+}
+
 function ChecklistFilterIcon({ value }: { value: ChecklistFilter }) {
   const Icon = CHECKLIST_ICONS[value]
   return <Icon className="mx-px size-3.5 shrink-0 text-ink-3" aria-hidden />
@@ -349,6 +362,12 @@ function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Pick<T
       name: CHECKLIST_LABELS[value],
       label: <><ChecklistFilterIcon value={value} /> {CHECKLIST_LABELS[value]}</>,
       remove: () => onFiltersChange({ ...filters, checklist: filters.checklist.filter((x) => x !== value) }),
+    })),
+    ...filters.time.map((value) => ({
+      key: `t-${value}`,
+      name: TIME_LABELS[value],
+      label: <><TimeFilterIcon value={value} /> {TIME_LABELS[value]}</>,
+      remove: () => onFiltersChange({ ...filters, time: filters.time.filter((x) => x !== value) }),
     })),
     ...filters.due.map((d) => ({
       key: `d-${d}`,
