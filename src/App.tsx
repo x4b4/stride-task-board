@@ -1,4 +1,4 @@
-import { parseISO, startOfMonth } from 'date-fns'
+import { parseISO } from 'date-fns'
 import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board, type Carried } from './components/board/Board'
@@ -110,7 +110,8 @@ function Workspace({ userId }: { userId: string }) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [menuOpen, setMenuOpen] = useState(false)
   const [view, setView] = useState<View>(savedView)
-  const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(new Date()))
+  // Any day in the month or week on show.
+  const [calendarDate, setCalendarDate] = useState(() => new Date())
   const [calendarAllDays, setCalendarAllDays] = useState(false)
   const [calendarTarget, setCalendarTarget] = useState<string | null>(null)
   const [sidebarHidden, setSidebarHidden] = useState(() => prefs.get(SIDEBAR_KEY) === 'hidden')
@@ -351,8 +352,9 @@ function Workspace({ userId }: { userId: string }) {
           ) : view === 'calendar' ? (
             <CalendarView
               tasks={visibleTasks}
-              month={calendarMonth}
-              onMonthChange={setCalendarMonth}
+              date={calendarDate}
+              onDateChange={setCalendarDate}
+              members={lookups.members}
               showAllDays={calendarAllDays}
               onShowAllDaysChange={setCalendarAllDays}
               targetTaskId={calendarTarget}
@@ -407,7 +409,7 @@ function Workspace({ userId }: { userId: string }) {
           onCalendar={menuTask.due_date ? () => {
             // The calendar takes focus, not the menu button in the old view.
             setTaskMenu(null)
-            setCalendarMonth(startOfMonth(parseISO(menuTask.due_date!)))
+            setCalendarDate(parseISO(menuTask.due_date!))
             setCalendarTarget(menuTask.id)
             changeView('calendar')
           } : undefined}

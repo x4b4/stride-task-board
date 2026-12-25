@@ -20,6 +20,8 @@ export const prefs = {
 export const VIEW_KEY = 'stride-view'
 /** Set to 'hidden' when the sidebar is folded away on a wide screen. */
 export const SIDEBAR_KEY = 'stride-sidebar'
+/** Set to 'week' when the calendar shows one week. */
+export const CALENDAR_KEY = 'stride-calendar'
 export const SORT_KEY = 'stride-sort'
 export const GROUP_KEY = 'stride-group'
 export const BOARD_NAME_KEY = 'stride-board-name'

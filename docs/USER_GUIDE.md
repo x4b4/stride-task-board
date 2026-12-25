@@ -112,14 +112,15 @@ One message covers the whole change, and its **Undo** puts every task back. Only
 
 ## Calendar
 
-Calendar view shows the month, with each task on its due date. Search and filters apply here too. Choose **Show on calendar** in a dated task’s menu to jump to it. Switching views keeps the displayed month.
+Calendar view shows the month, with each task on its due date. Search and filters apply here too. Choose **Show on calendar** in a dated task’s menu to jump to it. Switching views keeps your place.
 
+- **Month or Week:** Week shows whole titles, who has each task and every task in a day. Stride remembers your choice.
 - **Choose a month:** click the month heading to jump to another month or year. **Today** jumps straight to the current day.
 - **Change a date:** drag a task to another day. A message lets you undo it. Without a mouse, open the task and change its due date there.
 - **Add a task:** use the **+** on a day. The due date is filled in for you.
 - **Busy days** show the first three tasks. **More** shows the rest.
 - **Use your own calendar app:** **Export** saves unfinished tasks from every month as a calendar file (.ics). Open or import it in Apple, Google or Outlook Calendar. It's a copy, so later changes in Stride need a new export.
-- **Plan tasks without a due date:** drag them from the strip above the month onto a day. Drag a task back to the strip to take its date off. On a phone, tap **without a due date** to list them.
+- **Plan tasks without a due date:** drag them from the strip above the days onto a day. Drag a task back to the strip to take its date off. On a phone, tap **without a due date** to list them.
 
 On a phone it's a list of the days that have something due. Tap **Show all days** to plan something on an empty date, including a future month.
 

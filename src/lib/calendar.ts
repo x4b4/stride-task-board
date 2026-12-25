@@ -1,7 +1,9 @@
-import { addDays, addMonths, eachDayOfInterval, endOfMonth, format, getDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns'
+import { addDays, addMonths, eachDayOfInterval, endOfMonth, format, getDay, isSameMonth, isSameYear, startOfMonth, startOfWeek } from 'date-fns'
 import { PRIORITIES, type Task } from './types'
 
 export type WeekStart = 0 | 1 | 6
+
+export type CalendarSpan = 'month' | 'week'
 
 export interface CalendarDay {
   iso: string // YYYY-MM-DD, the same shape as a task's due date
@@ -32,6 +34,22 @@ export function monthWeeks(month: Date, weekStartsOn: WeekStart = 0): CalendarDa
   }))
   return Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7))
 }
+
+/** The seven days of the week a date falls in. */
+export function weekOf(date: Date, weekStartsOn: WeekStart = 0): CalendarDay[] {
+  const start = startOfWeek(date, { weekStartsOn })
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((d) => ({ iso: format(d, 'yyyy-MM-dd'), date: d, inMonth: true }))
+}
+
+/** Such as "June 7 – 13, 2026", naming the second month or year only when it changes. */
+export function weekLabel(week: CalendarDay[]): string {
+  const [from, to] = [week[0].date, week[6].date]
+  if (!isSameYear(from, to)) return `${format(from, 'MMM d, yyyy')} – ${format(to, 'MMM d, yyyy')}`
+  return isSameMonth(from, to) ? `${format(from, 'MMMM d')} – ${format(to, 'd, yyyy')}` : `${format(from, 'MMM d')} – ${format(to, 'MMM d, yyyy')}`
+}
+
+/** Where the calendar goes when it changes to showing weeks: this week if it's in view, or the month's first. */
+export const weekWithin = (month: Date, today: Date) => (isSameMonth(month, today) ? today : startOfMonth(month))
 
 export const shiftMonth = (month: Date, by: number) => addMonths(startOfMonth(month), by)
 
