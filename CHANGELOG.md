@@ -4,6 +4,8 @@
 
 ### Added
 
+- Turn a checklist step into its own task with the arrow beside it. It keeps the people, labels and priority.
+
 - Misleading web addresses and addresses containing login credentials remain plain text instead of becoming links.
 
 - Open web links in a task's description and checklist with one click.

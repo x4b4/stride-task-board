@@ -2554,3 +2554,38 @@ test('misleading addresses stay plain text in notes, checklists and comments', a
   await expect(panel.getByRole('link', { name: safe, exact: true })).toHaveCount(2)
   expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('a checklist step becomes its own task, and Undo puts it back in place', async ({ board }) => {
+  await card(board, 'Design onboarding empty states').click()
+  const list = board.getByRole('dialog').getByRole('region', { name: 'Checklist' })
+  await expect(list.getByRole('button', { name: 'Make “First-run board” its own task' })).toHaveCount(0) // already ticked
+  const make = list.getByRole('button', { name: 'Make “Empty columns” its own task' })
+  await make.focus()
+  await make.press('Enter')
+  await expect(list.getByRole('checkbox')).toHaveCount(2)
+  await expect(list.getByRole('checkbox', { name: 'Search with no results' })).toBeFocused()
+  await expect(new AxeBuilder({ page: board }).include('[role=dialog]').analyze().then((r) => r.violations)).resolves.toEqual([])
+  await board.getByRole('button', { name: 'Close', exact: true }).click()
+  const made = card(board, 'Empty columns')
+  await expect(made).toContainText('Design')
+  await expect(made.getByLabel('Assigned to Mia Lopez')).toBeVisible()
+  await undo(board)
+  await expect(made).toHaveCount(0)
+  await card(board, 'Design onboarding empty states').click()
+  await expect(list.getByRole('checkbox').nth(1)).toHaveAccessibleName('Empty columns')
+  await expect(list.getByRole('checkbox')).toHaveCount(3)
+})
+
+test('undoing a step made into a task keeps the task if it has changed since', async ({ board }) => {
+  await card(board, 'Design onboarding empty states').click()
+  const panel = board.getByRole('dialog')
+  await panel.getByRole('button', { name: 'Make “Empty columns” its own task' }).dblclick()
+  await expect(panel.getByRole('checkbox', { name: 'Search with no results' })).toHaveCount(1) // a double click makes one task
+  await panel.getByRole('button', { name: 'Close', exact: true }).click()
+  await card(board, 'Empty columns').click()
+  await panel.getByLabel('Add a description…').fill('Mine now')
+  await panel.getByRole('button', { name: 'Close', exact: true }).click()
+  await undo(board)
+  await expect(board.getByText('Couldn’t undo that')).toBeVisible()
+  await expect(card(board, 'Empty columns')).toHaveCount(1)
+})

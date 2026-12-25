@@ -59,6 +59,21 @@ export function toggleChecklistItem(description: string | null, index: number): 
   return serializeDescription(prose, items.map((item, i) => (i === index ? { ...item, done: !item.done } : item)), repeat, waitsOn)
 }
 
+/** The description without one step, and where that step was. Undefined if it's no longer there. */
+export function takeStep(description: string | null, index: number, text: string): { description: string | null; index: number } | undefined {
+  const { prose, items, repeat, waitsOn } = parseDescription(description)
+  // The list may have changed since: the same place first, then the same words.
+  const at = items[index]?.text === text ? index : items.findIndex((item) => item.text === text)
+  if (at < 0) return
+  return { description: serializeDescription(prose, items.filter((_, i) => i !== at), repeat, waitsOn), index: at }
+}
+
+/** Puts a step back where it was, or at the end of a list that's now shorter. */
+export function putStepBack(description: string | null, index: number, step: ChecklistItem): string | null {
+  const { prose, items, repeat, waitsOn } = parseDescription(description)
+  return serializeDescription(prose, [...items.slice(0, index), step, ...items.slice(index)], repeat, waitsOn)
+}
+
 /** The next visible step in a checklist. Hidden completed items keep their original slots. */
 export function checklistMoveTarget(items: ChecklistItem[], from: number, direction: -1 | 1, hideDone = false): number {
   if (!items[from] || (hideDone && items[from].done)) return from
