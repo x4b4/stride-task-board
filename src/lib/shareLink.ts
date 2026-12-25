@@ -1,6 +1,7 @@
 import { changeDescription, withoutIds } from './checklist'
 import { tasksCsv } from './taskCsv'
 import { MAX_LIST } from './taskList'
+import { parseTaskTable } from './taskTable'
 import type { Label, Task, TeamMember } from './types'
 
 /** Tasks sent as a link travel in the address itself, `#add=<tasks>`. The part after # never reaches a server. */
@@ -46,10 +47,15 @@ export const isShareHash = (hash: string) => hash.startsWith(PREFIX)
 
 /** The table of tasks a link carries, or null when it's damaged. */
 export async function readShare(hash: string): Promise<string | null> {
+  if (!isShareHash(hash) || hash.length > MAX_LINK) return null
   try {
-    const packed = Uint8Array.from(atob(hash.slice(PREFIX.length).replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+    const code = hash.slice(PREFIX.length)
+    if (!/^[a-zA-Z0-9_-]+$/.test(code)) return null
+    const packed = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
     const text = new TextDecoder('utf-8', { fatal: true }).decode(await through(packed, new DecompressionStream('deflate-raw'), MAX_TEXT))
-    return text.trim() ? text : null
+    // A share contains a task table, not arbitrary text. Validate before opening the preview.
+    const table = parseTaskTable(text, { members: [], labels: [] })
+    return table && table.tasks.length > 0 && table.tasks.length <= MAX_LIST ? text : null
   } catch {
     return null
   }

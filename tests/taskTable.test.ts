@@ -11,7 +11,7 @@ const read = (text: string, locale = 'en-US') => parseTaskTable(text, { labels, 
 const made = (text: string, locale?: string) => listedTasks(read(text, locale)!.tasks, 'todo', [])
 
 describe('reading a spreadsheet of tasks', () => {
-  it.each(['Buy milk, eggs and bread\nCall Sam', 'Task, notes and a pen\nCall Sam', 'Title,Status', 'One\nTwo', '', 'Name, email\nSam, s@example.com'])('leaves an ordinary list alone: %j', (text) => {
+  it.each(['Buy milk, eggs and bread\nCall Sam', 'Task, notes and a pen\nCall Sam', 'Title,Status', 'One\nTwo', '', 'Name, email\nSam, s@example.com', ',', ';', '\t,\n,', '"",""\n,'])('leaves an ordinary list alone: %j', (text) => {
     expect(read(text)).toBeNull()
   })
   it('reads pasted cells into every field', () => {
