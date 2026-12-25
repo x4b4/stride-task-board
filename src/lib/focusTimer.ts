@@ -1,4 +1,18 @@
-export const FOCUS_MINUTES = [15, 25, 50] as const
+const FOCUS_MINUTES = [15, 25, 50] as const
+/** Longer than this isn't one sitting, so the usual lengths are offered instead. */
+const LONGEST = 120
+
+/** The lengths to offer, with the task's own estimate among them, and the one to begin with. */
+export function focusLengths(estimate?: number): { choices: number[]; first: number } {
+  if (!estimate || estimate > LONGEST) return { choices: [...FOCUS_MINUTES], first: 25 }
+  return { choices: [...new Set([...FOCUS_MINUTES, estimate])].sort((a, b) => a - b), first: estimate }
+}
+
+/** Where a task is in a run of several, and the next one still to do. Null when it isn't part of one. */
+export function focusPlace(queue: readonly string[], taskId: string, isOpen: (id: string) => boolean): { at: number; of: number; next?: string } | null {
+  const at = queue.indexOf(taskId)
+  return queue.length < 2 || at < 0 ? null : { at: at + 1, of: queue.length, next: queue.slice(at + 1).find(isOpen) }
+}
 
 /** Counts down to a clock time, because browsers slow timers in tabs nobody is looking at. */
 export interface FocusTimer {
@@ -43,7 +57,7 @@ export function parseFocusSession(raw: string | null, workspaceId: string, now =
     if (!object(value) || value.workspaceId !== workspaceId || typeof value.taskId !== 'string' || !value.taskId ||
         !object(value.timer)) return null
     const { length, left, endsAt } = value.timer
-    if (!FOCUS_MINUTES.some((minutes) => length === minutes * 60_000) || typeof length !== 'number' ||
+    if (!nonnegativeInteger(length) || length === 0 || length % 60_000 !== 0 || length > LONGEST * 60_000 ||
         !nonnegativeInteger(left) || left > length ||
         (endsAt !== null && (!nonnegativeInteger(endsAt) || endsAt > now + length))) return null
     return { taskId: value.taskId, timer: { length, left, endsAt } }

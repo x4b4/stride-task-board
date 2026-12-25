@@ -77,10 +77,11 @@ interface BoardProps extends CardLookups {
   ticked: Set<string> | null
   onTick: (id: string) => void
   onTickedChange: (ticked: Set<string> | null) => void
+  onFocusTasks: (ids: string[]) => void
   onExportTasks?: (tasks: Task[]) => void
 }
 
-export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onCarry, onDropOn, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, onTickedChange, onExportTasks, members, labels, waiting, stuck, small }: BoardProps) {
+export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onCarry, onDropOn, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, onTickedChange, onFocusTasks, onExportTasks, members, labels, waiting, stuck, small }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -328,6 +329,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
               selectAllRef={selectAllRef}
               onSelectAll={(on) => onTickedChange(new Set(on ? onScreen.map((t) => t.id) : []))}
               onChange={(change, done) => bulkUpdate(selected, change, done)}
+              onFocus={onFocusTasks}
               onExport={onExportTasks ? () => onExportTasks(selected) : undefined}
               onDelete={() => (deleteTasks(selected), onTickedChange(null))}
               onClose={() => onTickedChange(null)}

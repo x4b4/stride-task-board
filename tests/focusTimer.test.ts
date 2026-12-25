@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatLeft, isRunning, newTimer, pause, start, timeLeft, parseFocusSession } from '../src/lib/focusTimer'
+import { focusLengths, focusPlace, formatLeft, isRunning, newTimer, pause, start, timeLeft, parseFocusSession } from '../src/lib/focusTimer'
 
 const min = 60_000
 
@@ -49,4 +49,26 @@ test('ignores malformed or impossible saved timers', () => {
   }
   expect(parseFocusSession(JSON.stringify({ ...session, taskId: '' }), 'board-a', min)).toBeNull()
   for (const raw of [null, '', '{', '[]', '{}']) expect(parseFocusSession(raw, 'board-a', min)).toBeNull()
+})
+
+test('offers the time a task needs, unless it is too long for one sitting', () => {
+  expect(focusLengths()).toEqual({ choices: [15, 25, 50], first: 25 })
+  expect(focusLengths(45)).toEqual({ choices: [15, 25, 45, 50], first: 45 })
+  expect(focusLengths(15)).toEqual({ choices: [15, 25, 50], first: 15 })
+  expect(focusLengths(120).first).toBe(120)
+  expect(focusLengths(121)).toEqual(focusLengths())
+})
+
+test('a timer set to a task’s own time survives a refresh, and an unreasonable one does not', () => {
+  const saved = (minutes: number) => parseFocusSession(JSON.stringify({ workspaceId: 'a', taskId: 't', timer: newTimer(minutes) }), 'a', 0)
+  expect(saved(45)?.timer.length).toBe(45 * min)
+  expect([0, 0.5, 121].map(saved)).toEqual([null, null, null])
+})
+
+test('goes through the picked tasks in order, past any already finished', () => {
+  const open = (id: string) => id !== 'b'
+  expect(focusPlace(['a', 'b', 'c'], 'a', open)).toEqual({ at: 1, of: 3, next: 'c' })
+  expect(focusPlace(['a', 'b', 'c'], 'c', open)).toEqual({ at: 3, of: 3, next: undefined })
+  expect(focusPlace(['a'], 'a', open)).toBeNull()
+  expect(focusPlace(['a', 'c'], 'z', open)).toBeNull()
 })

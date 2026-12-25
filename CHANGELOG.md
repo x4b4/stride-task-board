@@ -4,6 +4,8 @@
 
 ### Added
 
+- Select several tasks and choose **Focus** to work through them one after another. The timer starts at each task's **Time needed**, up to 2 hours.
+
 - See the estimated unfinished work in the board or list selection bar; a + means some tasks have no estimate.
 
 - Got 30 minutes? **Filter** can show only tasks that fit, under **Time needed**. List view can sort by **Shortest first**.
