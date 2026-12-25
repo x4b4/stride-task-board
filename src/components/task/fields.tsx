@@ -1,9 +1,10 @@
-import { Check, ChevronDown, Plus, Repeat as RepeatIcon, X } from 'lucide-react'
+import { Check, ChevronDown, Plus, Repeat as RepeatIcon, Timer, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { rankTaskMatches } from '../../lib/commandSearch'
 import { inDays } from '../../lib/dates'
+import { ESTIMATES, formatEstimate, parseEstimate } from '../../lib/duration'
 import { toggleIn } from '../../lib/filters'
 import { repeatLabel } from '../../lib/repeat'
 import { PRIORITIES, REPEATS, STATUSES, type Label, type Priority, type Repeat, type Status, type Task, type TeamMember } from '../../lib/types'
@@ -77,6 +78,62 @@ export function RepeatPicker({ value, onChange }: { value: Repeat | undefined; o
           </MenuItem>
         ))
       }
+    </Popover>
+  )
+}
+
+/** How long a task should take: one click, or typed. */
+export function EstimatePicker({ value, onChange }: { value: number | undefined; onChange: (minutes: number | undefined) => void }) {
+  const [text, setText] = useState('')
+  const [wrong, setWrong] = useState(false)
+  const label = value ? formatEstimate(value) : 'Not set'
+  return (
+    <Popover
+      className="w-44"
+      trigger={({ open, toggle }) => (
+        <button type="button" onClick={() => (setText(''), setWrong(false), toggle())} aria-expanded={open} aria-label={`Time needed: ${label}`} className={cn(pillTrigger, !value && 'text-ink-3')}>
+          <Timer className="size-3.5 text-ink-3" />
+          {label}
+          <ChevronDown className="size-3.5 text-ink-3" />
+        </button>
+      )}
+    >
+      {(close) => {
+        const pick = (minutes: number | undefined) => (onChange(minutes), close())
+        return (
+          <>
+            <input
+              value={text}
+              onChange={(e) => (setText(e.target.value), setWrong(false))}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                const minutes = parseEstimate(text)
+                if (minutes) pick(minutes)
+                else setWrong(true)
+              }}
+              placeholder="1h 30m"
+              aria-label="Type a time, such as 1h 30m"
+              aria-invalid={wrong}
+              className={cn('mb-1 h-9 w-full rounded-lg bg-surface-2 px-2.5 text-[13.5px] outline-none placeholder:text-ink-3 focus:ring-2', wrong ? 'text-danger focus:ring-danger' : 'focus:ring-accent')}
+            />
+            <div className="grid grid-cols-3 gap-1">
+              {ESTIMATES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={m === value}
+                  onClick={() => pick(m)}
+                  className={cn('h-9 rounded-lg text-[13px] font-medium tabular pointer-coarse:h-11', m === value ? 'bg-accent-soft text-accent-ink' : 'bg-surface-2 text-ink-2 hover:text-ink')}
+                >
+                  {formatEstimate(m)}
+                </button>
+              ))}
+            </div>
+            {value && <MenuItem onClick={() => pick(undefined)}>Clear</MenuItem>}
+          </>
+        )
+      }}
     </Popover>
   )
 }

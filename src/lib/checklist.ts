@@ -1,3 +1,4 @@
+import { formatEstimate } from './duration'
 import { REPEATS, type Repeat } from './types'
 
 /**
@@ -5,7 +6,7 @@ import { REPEATS, type Repeat } from './types'
  * (`- [ ] Write tests`), so they need no extra table and stay readable anywhere
  * the description is shown. The UI edits the prose and the items separately.
  * A repeating task has a line of its own, `Repeats every week`, for the same reason,
- * and one that waits on others has `Waiting on #<id>, #<id>`.
+ * one that waits on others has `Waiting on #<id>, #<id>`, and an estimate is `Takes 1h 30m`.
  */
 export interface ChecklistItem {
   text: string
@@ -15,30 +16,38 @@ export interface ChecklistItem {
 const ITEM = /^\s*[-*] \[([ xX])\] (.*)$/
 const REPEAT = /^Repeats every (.+)$/i
 const WAITING = /^Waiting on (#[\w-]+(?:, #[\w-]+)*)$/
+const TAKES = /^Takes (?=\d)(?:(\d{1,2})h)?(?: ?([1-5]?\d)m)?$/
 const waitsOf = (line: string) => WAITING.exec(line.trim())?.[1].split(', ').map((id) => id.slice(1))
 const repeatOf = (line: string) => REPEATS.find((r) => r === REPEAT.exec(line.trim())?.[1].toLowerCase())
+const minutesOf = (line: string) => {
+  const m = TAKES.exec(line.trim())
+  return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : 0
+}
 
-export function parseDescription(description: string | null): { prose: string; items: ChecklistItem[]; repeat?: Repeat; waitsOn?: string[] } {
+export function parseDescription(description: string | null): { prose: string; items: ChecklistItem[]; repeat?: Repeat; waitsOn?: string[]; /** Minutes. */ estimate?: number } {
   const prose: string[] = []
   const items: ChecklistItem[] = []
   let repeat: Repeat | undefined
   let waitsOn: string[] | undefined
+  let estimate: number | undefined
   for (const line of (description ?? '').split('\n')) {
     const m = ITEM.exec(line)
     const every = repeatOf(line)
     const waits = waitsOf(line)
+    const minutes = minutesOf(line)
     if (m) items.push({ done: m[1] !== ' ', text: m[2].trim() })
     else if (every) repeat = every
     else if (waits) waitsOn = [...new Set([...(waitsOn ?? []), ...waits])]
+    else if (minutes) estimate = minutes
     else prose.push(line)
   }
-  return { prose: prose.join('\n').trim(), items, repeat, waitsOn }
+  return { prose: prose.join('\n').trim(), items, repeat, waitsOn, estimate }
 }
 
-export function serializeDescription(prose: string, items: ChecklistItem[], repeat?: Repeat, waitsOn: string[] = []): string | null {
+export function serializeDescription(prose: string, items: ChecklistItem[], repeat?: Repeat, waitsOn: string[] = [], estimate?: number): string | null {
   const list = items.map((i) => `- [${i.done ? 'x' : ' '}] ${i.text}`).join('\n')
   const waits = waitsOn.length > 0 && `Waiting on ${waitsOn.map((id) => `#${id}`).join(', ')}`
-  return [prose.trim(), list, repeat && `Repeats every ${repeat}`, waits].filter(Boolean).join('\n\n') || null
+  return [prose.trim(), list, estimate && `Takes ${formatEstimate(estimate)}`, repeat && `Repeats every ${repeat}`, waits].filter(Boolean).join('\n\n') || null
 }
 
 /** One step per pasted line, with optional list bullets and task markers. */
@@ -55,23 +64,23 @@ export function parsePastedChecklist(text: string): ChecklistItem[] {
 
 /** The same description with one checklist item ticked or unticked. */
 export function toggleChecklistItem(description: string | null, index: number): string | null {
-  const { prose, items, repeat, waitsOn } = parseDescription(description)
-  return serializeDescription(prose, items.map((item, i) => (i === index ? { ...item, done: !item.done } : item)), repeat, waitsOn)
+  const { prose, items, repeat, waitsOn, estimate } = parseDescription(description)
+  return serializeDescription(prose, items.map((item, i) => (i === index ? { ...item, done: !item.done } : item)), repeat, waitsOn, estimate)
 }
 
 /** The description without one step, and where that step was. Undefined if it's no longer there. */
 export function takeStep(description: string | null, index: number, text: string): { description: string | null; index: number } | undefined {
-  const { prose, items, repeat, waitsOn } = parseDescription(description)
+  const { prose, items, repeat, waitsOn, estimate } = parseDescription(description)
   // The list may have changed since: the same place first, then the same words.
   const at = items[index]?.text === text ? index : items.findIndex((item) => item.text === text)
   if (at < 0) return
-  return { description: serializeDescription(prose, items.filter((_, i) => i !== at), repeat, waitsOn), index: at }
+  return { description: serializeDescription(prose, items.filter((_, i) => i !== at), repeat, waitsOn, estimate), index: at }
 }
 
 /** Puts a step back where it was, or at the end of a list that's now shorter. */
 export function putStepBack(description: string | null, index: number, step: ChecklistItem): string | null {
-  const { prose, items, repeat, waitsOn } = parseDescription(description)
-  return serializeDescription(prose, [...items.slice(0, index), step, ...items.slice(index)], repeat, waitsOn)
+  const { prose, items, repeat, waitsOn, estimate } = parseDescription(description)
+  return serializeDescription(prose, [...items.slice(0, index), step, ...items.slice(index)], repeat, waitsOn, estimate)
 }
 
 /** The next visible step in a checklist. Hidden completed items keep their original slots. */

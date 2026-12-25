@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useCreateTask, useLabels, useMembers } from '../../hooks/queries'
 import { MOD } from '../../lib/platform'
+import { withEstimate } from '../../lib/estimate'
 import { withRepeat } from '../../lib/repeat'
 import type { Priority, Repeat, Status } from '../../lib/types'
 import { Button, Kbd } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
-import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker } from './fields'
+import { DateField, EstimatePicker, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker } from './fields'
 
 let draft: {
   title: string
@@ -13,6 +14,7 @@ let draft: {
   priority: Priority
   dueDate: string | null
   repeat: Repeat | undefined
+  estimate: number | undefined
   assigneeIds: string[]
   labelIds: string[]
 } | null = null
@@ -28,6 +30,7 @@ export function CreateTaskModal({ initialStatus, initialDue, returnFocus, onClos
   const [priority, setPriority] = useState<Priority>(draft?.priority ?? 'normal')
   const [dueDate, setDueDate] = useState<string | null>(initialDue ?? draft?.dueDate ?? null)
   const [repeat, setRepeat] = useState<Repeat | undefined>(draft?.repeat)
+  const [estimate, setEstimate] = useState<number | undefined>(draft?.estimate)
   const [assigneeIds, setAssigneeIds] = useState<string[]>(draft?.assigneeIds ?? [])
   const [labelIds, setLabelIds] = useState<string[]>(draft?.labelIds ?? [])
 
@@ -37,7 +40,7 @@ export function CreateTaskModal({ initialStatus, initialDue, returnFocus, onClos
     onClose()
   }
   const dismiss = () => {
-    draft = title.trim() || description.trim() ? { title, description, priority, dueDate, repeat, assigneeIds, labelIds } : null
+    draft = title.trim() || description.trim() ? { title, description, priority, dueDate, repeat, estimate, assigneeIds, labelIds } : null
     onClose()
   }
 
@@ -46,10 +49,11 @@ export function CreateTaskModal({ initialStatus, initialDue, returnFocus, onClos
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
     if (!canSubmit) return
+    const notes = estimate ? withEstimate(description, estimate) : description.trim() || null
     create.mutate(
       {
         title: title.trim(),
-        description: repeat && status !== 'done' ? withRepeat(description, repeat) : description.trim() || null,
+        description: repeat && status !== 'done' ? withRepeat(notes, repeat) : notes,
         status,
         priority,
         due_date: dueDate,
@@ -82,8 +86,8 @@ export function CreateTaskModal({ initialStatus, initialDue, returnFocus, onClos
           />
           <textarea
             value={description}
-            // Leaves room for the repeat line.
-            maxLength={4970}
+            // Leaves room for the repeat and time lines.
+            maxLength={4950}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Add a description…"
             aria-label="Description"
@@ -101,6 +105,9 @@ export function CreateTaskModal({ initialStatus, initialDue, returnFocus, onClos
           </FieldRow>
           <FieldRow label="Due date">
             <DateField value={dueDate} onChange={setDueDate} />
+          </FieldRow>
+          <FieldRow label="Time needed">
+            <EstimatePicker value={estimate} onChange={setEstimate} />
           </FieldRow>
           {status !== 'done' && (
             <FieldRow label="Repeat">

@@ -20,6 +20,7 @@ Click the board's name to change it. The name is remembered in this browser only
   | `#bug` | A label you already have |
   | `@mia` | A person on your board, by first name |
   | `!high`, `!normal` or `!low` | Priority |
+  | `~2h`, `~45m` or `~1h30m` | Time needed |
 
   What Stride picked up shows under the box before you add the task. Click one to keep it in the title instead. A day in the middle of a title, as in "Prepare Monday report", is left alone. Day and month names are in English.
 
@@ -64,6 +65,7 @@ Click a card to open it. Changes save as you go; there's no save button. The bro
 - **Title and description:** click the text to edit. `Esc` cancels. Web links in a description appear under it, ready to open. Addresses containing login credentials or ambiguous separators stay as text.
 - **Checklist:** type an item and press `Enter`, or paste a list of steps (one per line, with optional checkmarks). Use the pencil to edit an item in place, or the arrow to make it a task of its own. Choose **Reorder**, then use the arrows to move steps; hidden completed steps keep their places. Choose **Reorder** again to finish. The card shows how many are done; click that count to tick items without opening the task. **Hide done** keeps finished steps out of the way; **Show done** brings them back in their original order. Pasting lines like `- [ ] Call Sam` into the description turns them into items.
 - **Due date:** pick a date, or use Today, Tomorrow or In a week.
+- **Time needed:** pick a length, or type one such as `1h 30m`. It shows on the card, and the top of each board column adds up the tasks you see there.
 - **Repeat:** choose every day, weekday, week, 2 weeks or month. When you finish the task, a new one appears in To Do with the next date and an unticked checklist. Dates you missed are skipped. **Undo**, or reopening the task before you reload, takes the new one back unless you've changed it.
 - **Waiting on:** pick the tasks that must be finished first. The card says Waiting until they're done. **Holding up** lists the tasks waiting on this one.
 - **Activity:** all comments and the latest three routine updates, oldest first. Choose **Show earlier updates** to reveal the full history. Links work in comments and checklists too.

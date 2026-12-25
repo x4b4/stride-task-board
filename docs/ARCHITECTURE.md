@@ -24,7 +24,7 @@ src/
     api.ts             The Backend interface, and which implementation to load
     demoApi.ts         localStorage implementation and the sample board
     supabaseApi.ts     Supabase implementation
-    activityFeed, bulk, calendar, checklist, columnLimits, commandSearch, dates, filters, finishedWeeks, focusTimer, group, linkify, nextTask, openCounts, paper, position, quickAdd, repeat, sort, statusUpdate, stuck, taskIcs, taskLink, taskList, taskSearch, taskTable, undo, waiting    Pure helpers, covered by tests
+    activityFeed, bulk, calendar, checklist, columnLimits, commandSearch, dates, duration, estimate, filters, finishedWeeks, focusTimer, group, linkify, nextTask, openCounts, paper, position, quickAdd, repeat, sort, statusUpdate, stuck, taskIcs, taskLink, taskList, taskSearch, taskTable, undo, waiting    Pure helpers, covered by tests
   components/
     board/             Board (drag and drop), Column, TaskCard, ListView, SelectionBar, CalendarView
     task/              Create form, list of tasks, details panel, focus screen, checklist, field pickers
@@ -51,7 +51,7 @@ tests/                 Unit tests
 
 **Repeats are a line of text too.** A repeating task has `Repeats every week` in its description, for the same reason. `useUpdateTask` sees every way a task can be finished, so that's where the next one is added.
 
-**So is waiting on another task:** `Waiting on #<id>`. Search leaves the ids out and the CSV export shows titles.
+**So are an estimate** (`Takes 1h 30m`) **and waiting on another task** (`Waiting on #<id>`). Search leaves the ids out and the CSV export shows titles.
 
 **Drag and drop.** While dragging, `Board` renders from a local copy of the columns. Collision detection picks the column first and then the closest card inside it, which stops cards flickering between two columns. Keyboard moves use a custom coordinate function, because dnd-kit's default can jump to an unexpected column.
 

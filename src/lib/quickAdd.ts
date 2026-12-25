@@ -1,10 +1,12 @@
 import { addDays, format, isValid } from 'date-fns'
+import { parseEstimate } from './duration'
 import { PRIORITIES, type Label, type Priority, type TeamMember } from './types'
 
 /** Something recognized in quick add text. `raw` is what was typed, so it can be put back in the title. */
 export type QuickAddMatch = { raw: string } & (
   | { kind: 'due'; date: string }
   | { kind: 'priority'; priority: Priority }
+  | { kind: 'estimate'; minutes: number }
   | { kind: 'label'; label: Label }
   | { kind: 'member'; member: TeamMember }
 )
@@ -80,6 +82,12 @@ export function parseQuickAdd(
       matches.push({ kind: 'priority', raw: word, priority })
       return false
     }
+    if (word[0] === '~') {
+      const minutes = parseEstimate(name)
+      if (!minutes || matches.some((m) => m.kind === 'estimate')) return true
+      matches.push({ kind: 'estimate', raw: word, minutes })
+      return false
+    }
     if (word[0] === '#') {
       const label = findByName(labels, name)
       if (!label) return true
@@ -109,7 +117,10 @@ export function parseQuickAdd(
   return title ? { title, matches } : { title: text.trim(), matches: [] }
 }
 
-/** The matches as fields for a new task. */
+/** Minutes the text said the task takes. */
+export const quickAddEstimate = (matches: QuickAddMatch[]) => matches.find((m) => m.kind === 'estimate')?.minutes
+
+/** The matches as fields for a new task. The estimate goes in its description, so it isn't here. */
 export function quickAddFields(matches: QuickAddMatch[]) {
   return {
     due_date: matches.find((m) => m.kind === 'due')?.date ?? null,

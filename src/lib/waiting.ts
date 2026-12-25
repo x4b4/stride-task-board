@@ -39,6 +39,6 @@ export function readyAfter(task: Task, tasks: readonly Task[]): Task[] {
 
 /** The same description, waiting on these tasks. */
 export function withWaiting(description: string | null, ids: string[]): string | null {
-  const { prose, items, repeat } = parseDescription(description)
-  return serializeDescription(prose, items, repeat, ids)
+  const { prose, items, repeat, estimate } = parseDescription(description)
+  return serializeDescription(prose, items, repeat, ids, estimate)
 }
