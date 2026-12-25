@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, Moon, PanelLeftClose, Pencil, Plus, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
+import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, Moon, PanelLeftClose, Pencil, Plus, Printer, RotateCcw, Search, Sun, Upload, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
@@ -36,11 +36,12 @@ interface SidebarProps {
   onOpenFinished: () => void
   onOpenShortcuts: () => void
   onExportTasks?: () => void
+  onPrint?: () => void
   onClose?: () => void
   onHide?: () => void
 }
 
-export function Sidebar({ tasks, filters, onFiltersChange, carried, onOpenMenu, onAddList, onStatusUpdate, onOpenFinished, onOpenShortcuts, onExportTasks, onClose, onHide }: SidebarProps) {
+export function Sidebar({ tasks, filters, onFiltersChange, carried, onOpenMenu, onAddList, onStatusUpdate, onOpenFinished, onOpenShortcuts, onExportTasks, onPrint, onClose, onHide }: SidebarProps) {
   const counts = useMemo(() => openCounts(tasks), [tasks])
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -76,7 +77,7 @@ export function Sidebar({ tasks, filters, onFiltersChange, carried, onOpenMenu, 
         <LabelSection carried={carried} counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
       </div>
 
-      <GuestFooter onAddList={onAddList} onStatusUpdate={onStatusUpdate} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} />
+      <GuestFooter onAddList={onAddList} onStatusUpdate={onStatusUpdate} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} onPrint={onPrint} />
     </div>
   )
 }
@@ -544,7 +545,7 @@ async function downloadBackup() {
   toast.success('Backup saved', { description: 'It’s in your downloads.' })
 }
 
-function GuestFooter({ onAddList, onStatusUpdate, onOpenShortcuts, onExportTasks }: { onAddList: () => void; onStatusUpdate: () => void; onOpenShortcuts: () => void; onExportTasks?: () => void }) {
+function GuestFooter({ onAddList, onStatusUpdate, onOpenShortcuts, onExportTasks, onPrint }: { onAddList: () => void; onStatusUpdate: () => void; onOpenShortcuts: () => void; onExportTasks?: () => void; onPrint?: () => void }) {
   const { state, startNewGuest } = useGuestSession()
   const { theme, toggle } = useTheme()
   const qc = useQueryClient()
@@ -590,6 +591,11 @@ function GuestFooter({ onAddList, onStatusUpdate, onOpenShortcuts, onExportTasks
               {onExportTasks && (
                 <MenuButton icon={<Download className="size-4" />} onClick={() => (close(), onExportTasks())}>
                   Export tasks (CSV)
+                </MenuButton>
+              )}
+              {onPrint && (
+                <MenuButton icon={<Printer className="size-4" />} onClick={() => (close(), onPrint())}>
+                  Print tasks
                 </MenuButton>
               )}
               <MenuButton icon={<ListPlus className="size-4" />} onClick={() => (close(), onAddList())}>
