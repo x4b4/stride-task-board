@@ -33,11 +33,12 @@ import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
+import { chimeAt } from './lib/chime'
 import { countTime, focusPlace, readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
 import { isShareHash, readShare } from './lib/shareLink'
 import { waitingTasks } from './lib/waiting'
-import { CARDS_KEY, prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
+import { CARDS_KEY, prefs, SIDEBAR_KEY, SOUND_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, STATUSES, type Filters, type NewTask, type Status, type Task } from './lib/types'
 import { VIEW_META, VIEWS, type View } from './lib/views'
 
@@ -242,6 +243,9 @@ function Workspace({ userId }: { userId: string }) {
     return () => window.clearTimeout(id)
   }, [canCount, session, count])
   useEffect(() => saveFocusSession(userId, session), [userId, session])
+  const [sound, setSound] = useState(() => prefs.get(SOUND_KEY) !== 'off')
+  const ringsAt = sound && canCount ? session?.timer.endsAt : null
+  useEffect(() => (ringsAt ? chimeAt(ringsAt) : undefined), [ringsAt])
   const menuTask = taskMenu ? allTasks.find((t) => t.id === taskMenu.id) : undefined
   // Deleted elsewhere, or an old link.
   const missing = tasksQuery.isSuccess && !!openTaskId && !openTask
@@ -530,6 +534,8 @@ function Workspace({ userId }: { userId: string }) {
         timer={session?.taskId === focused.id ? session.timer : undefined}
         place={place ? `${place.at} of ${place.of}` : undefined}
         next={allTasks.find((t) => t.id === place?.next)}
+        sound={sound}
+        onSoundChange={(on) => (setSound(on), prefs.set(SOUND_KEY, on ? null : 'off'))}
         // Moving on ends this task's timer.
         onNext={() => (endSession(), setFocusId(place?.next ?? null))}
         onTimerChange={(timer) => {

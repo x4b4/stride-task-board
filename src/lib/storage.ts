@@ -24,6 +24,8 @@ export const SIDEBAR_KEY = 'stride-sidebar'
 export const CALENDAR_KEY = 'stride-calendar'
 /** Set to 'small' when board cards are small. */
 export const CARDS_KEY = 'stride-cards'
+/** Set to 'off' when the focus timer ends silently. */
+export const SOUND_KEY = 'stride-focus-sound'
 export const SORT_KEY = 'stride-sort'
 export const GROUP_KEY = 'stride-group'
 export const BOARD_NAME_KEY = 'stride-board-name'
