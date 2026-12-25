@@ -1,4 +1,5 @@
 import { addDays, addMonths, eachDayOfInterval, endOfMonth, format, getDay, isSameMonth, isSameYear, startOfMonth, startOfWeek } from 'date-fns'
+import { estimateOf } from './estimate'
 import { PRIORITIES, type Task } from './types'
 
 export type WeekStart = 0 | 1 | 6
@@ -65,4 +66,21 @@ export function tasksByDay(tasks: Task[]): Map<string, Task[]> {
   const done = (t: Task) => Number(t.status === 'done')
   for (const list of days.values()) list.sort((a, b) => done(a) - done(b) || byPriority(a, b))
   return days
+}
+
+/** Known time still due on a day. Don't count finished work or turn missing estimates into zero work. */
+export function dayWorkload(tasks: readonly Pick<Task, 'status' | 'description'>[]): { minutes: number; estimated: number; unestimated: number } {
+  let minutes = 0
+  let estimated = 0
+  let unestimated = 0
+  for (const task of tasks) {
+    if (task.status === 'done') continue
+    const estimate = estimateOf(task)
+    if (estimate === undefined) unestimated++
+    else {
+      minutes += estimate
+      estimated++
+    }
+  }
+  return { minutes, estimated, unestimated }
 }
