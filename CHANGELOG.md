@@ -4,6 +4,8 @@
 
 ### Added
 
+- Open task notes and their links without leaving Focus.
+
 - Search marks the words it found. If they're in a task's notes or checklist, the card shows that line.
 
 - Quickly reschedule an already-dated task directly from its details.
