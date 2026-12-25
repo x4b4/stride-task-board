@@ -59,6 +59,36 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`week shows assigned people on phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+    await board.evaluate(() => localStorage.clear())
+    await board.reload()
+    await board.getByRole('button', { name: 'Calendar view' }).tap()
+    await board.getByRole('button', { name: 'Week', exact: true }).tap()
+    const task = board.getByRole('button', { name: /^Keyboard shortcuts for the whole board/ }).filter({ visible: true })
+    const people = task.getByLabel('Assigned to Ava Chen, Leo Park')
+    await expect(people).toBeVisible()
+    expect((await task.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const late = board.getByRole('button', { name: /^Fix drag flicker in Safari/ }).filter({ visible: true })
+    await expect(late.getByLabel('Assigned to Leo Park')).toBeVisible()
+    await expect(late.getByText('Overdue', { exact: true })).toBeVisible()
+    await task.press('Enter')
+    await expect(board.getByRole('dialog')).toBeVisible()
+    await board.getByLabel('Close', { exact: true }).tap()
+    await board.getByRole('button', { name: 'Next week' }).tap()
+    const unassigned = board.getByRole('button', { name: /^Interview five people about weekly planning/ }).filter({ visible: true })
+    await expect(unassigned).toBeVisible()
+    await expect(unassigned.getByLabel(/^Assigned to/)).toHaveCount(0)
+    await board.getByRole('button', { name: 'Month', exact: true }).tap()
+    await expect(task).toBeVisible()
+    await expect(people).toHaveCount(0)
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
 test('a week lists all seven days on a phone', async ({ board }) => {
   await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
   await board.getByRole('button', { name: 'Calendar view' }).tap()
