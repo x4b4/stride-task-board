@@ -223,7 +223,7 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
                 <ul className="space-y-1.5">
                   {due.map((t) => (
                     <li key={t.id} data-task={t.id} className="flex items-center gap-1">
-                      <TaskButton task={t} onOpen={onOpen} roomy />
+                      <TaskButton task={t} members={byWeek ? members : undefined} onOpen={onOpen} roomy />
                       <TouchTaskMenuButton task={t} onMenu={onMenu} />
                     </li>
                   ))}
@@ -408,21 +408,20 @@ function TaskChip({ task, members, roomy, className }: { task: Task; members?: M
     <span
       className={cn(
         'flex gap-1.5 rounded-md font-medium',
-        members ? 'flex-wrap items-start p-1.5 text-[12.5px] leading-[18px]' : 'items-center',
-        members ? '' : roomy ? 'min-h-11 px-3 py-2 text-[14px] shadow-card' : 'h-6 px-1.5 text-[12px]',
+        roomy ? 'items-center min-h-11 px-3 py-2 text-[14px] shadow-card' : members ? 'flex-wrap items-start p-1.5 text-[12.5px] leading-[18px]' : 'items-center h-6 px-1.5 text-[12px]',
         overdue ? 'bg-danger-soft text-danger' : roomy ? 'bg-surface text-ink' : 'bg-surface-2 text-ink',
         done && 'text-ink-3',
         className,
       )}
     >
-      <span className={cn('flex shrink-0 items-center', members && 'h-[18px]')}><StatusIcon status={task.status} size={roomy ? 16 : members ? 14 : 12} /></span>
-      <span className={cn('min-w-0', members ? 'line-clamp-4 flex-1 break-words' : roomy ? 'break-words' : 'truncate', done && 'line-through decoration-ink-3/40')}>{task.title}</span>
+      <span className={cn('flex shrink-0 items-center', members && !roomy && 'h-[18px]')}><StatusIcon status={task.status} size={roomy ? 16 : members ? 14 : 12} /></span>
+      <span className={cn('min-w-0', roomy ? 'flex-1 break-words' : members ? 'line-clamp-4 flex-1 break-words' : 'truncate', done && 'line-through decoration-ink-3/40')}>{task.title}</span>
       <span className="sr-only">
         , {STATUS_META[task.status].label}
         {overdue && ', overdue'}
       </span>
       {roomy && overdue && <span className="ml-auto shrink-0 text-[12px]" aria-hidden>Overdue</span>}
-      {people.length > 0 && <span className="flex basis-full justify-end"><AvatarStack members={people} size={18} /></span>}
+      {people.length > 0 && <span className={cn('flex shrink-0 justify-end', !roomy && 'basis-full')}><AvatarStack members={people} size={roomy ? 20 : 18} /></span>}
     </span>
   )
 }
