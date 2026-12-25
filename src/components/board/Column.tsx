@@ -1,6 +1,6 @@
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Plus } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, Plus } from 'lucide-react'
 import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
@@ -23,6 +23,10 @@ interface ColumnProps extends CardLookups {
   shown?: number
   /** Shows the first few or every task. Left out when there's nothing to fold. */
   onFold?: (fold: boolean) => void
+  /** Shrinks the whole column to a narrow strip. */
+  folded: boolean
+  /** Left out while every column has to stay open. */
+  onToggleColumn?: () => void
   totalInColumn: number
   filtered: boolean
   isDragging: boolean
@@ -40,7 +44,7 @@ interface ColumnProps extends CardLookups {
   onTick: (id: string) => void
 }
 
-export function Column({ status, tasks, shown = tasks.length, onFold, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, members, labels, waiting, stuck, small }: ColumnProps) {
+export function Column({ status, tasks, shown = tasks.length, onFold, folded, onToggleColumn, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, members, labels, waiting, stuck, small }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: 'column' } })
   const meta = STATUS_META[status]
   const [adding, setAdding] = useState(false)
@@ -55,8 +59,44 @@ export function Column({ status, tasks, shown = tasks.length, onFold, totalInCol
     window.setTimeout(() => list.current?.querySelectorAll<HTMLElement>('[data-task]')[next]?.focus(), 0)
   }
 
+  const section = useRef<HTMLElement>(null)
+  const toggleColumn = () => {
+    onToggleColumn?.()
+    // The button is a new one in the other layout, so the keyboard's place moves along.
+    window.setTimeout(() => section.current?.querySelector<HTMLElement>('[data-fold-column]')?.focus(), 0)
+  }
+
+  if (folded) {
+    const over = limit !== undefined && tasks.length > limit
+    return (
+      <section ref={section} aria-label={`${meta.label} column`} className="h-full w-12 shrink-0 snap-start">
+        <button
+          ref={setNodeRef}
+          type="button"
+          data-fold-column
+          aria-expanded={false}
+          title={`Open ${meta.label}`}
+          onClick={toggleColumn}
+          className={cn(
+            'group flex size-full flex-col items-center gap-2.5 rounded-2xl pt-4 transition-colors',
+            isOver ? 'bg-accent-soft ring-2 ring-accent/40 ring-inset' : 'bg-column hover:bg-surface-2',
+          )}
+        >
+          <span className="h-4 w-1.5 shrink-0 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: meta.color }} aria-hidden />
+          <span className="font-display text-[15px] font-bold whitespace-nowrap text-ink [writing-mode:vertical-rl]">{meta.label}</span>
+          <span className={cn('text-[13px] font-medium tabular', over ? 'text-danger' : 'text-ink-3')}>
+            {tasks.length}
+            <span className="sr-only"> {tasks.length === 1 ? 'task' : 'tasks'}{over && ', over the limit'}</span>
+          </span>
+          <ChevronsRight className="mt-auto mb-4 size-4 shrink-0 text-ink-3 group-hover:text-ink" aria-hidden />
+        </button>
+      </section>
+    )
+  }
+
   return (
     <section
+      ref={section}
       aria-label={`${meta.label} column`}
       className="flex h-full w-[85vw] max-w-[320px] shrink-0 snap-start flex-col sm:w-auto sm:min-w-[224px] sm:max-w-[360px] sm:flex-1"
     >
@@ -69,7 +109,16 @@ export function Column({ status, tasks, shown = tasks.length, onFold, totalInCol
       >
         <header className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-3.5">
           <span className="h-4 w-1.5 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: meta.color }} aria-hidden />
-          <h2 className="-mr-1 font-display text-[15px] font-bold whitespace-nowrap tracking-[-0.005em] text-ink">{meta.label}</h2>
+          <h2 className="-mr-1 font-display text-[15px] font-bold whitespace-nowrap tracking-[-0.005em] text-ink">
+            {onToggleColumn ? (
+              <button type="button" data-fold-column aria-expanded title={`Fold ${meta.label}`} onClick={toggleColumn} className="group -mx-1.5 flex h-8 items-center gap-0.5 rounded-lg px-1.5 hover:bg-surface">
+                {meta.label}
+                <ChevronsLeft className="size-3.5 text-ink-3 group-hover:text-ink" aria-hidden />
+              </button>
+            ) : (
+              meta.label
+            )}
+          </h2>
           {onLimitChange ? (
             <ColumnCount column={meta.label} shown={tasks.length} total={filtered ? totalInColumn : tasks.length} limit={limit} onLimitChange={onLimitChange} />
           ) : (

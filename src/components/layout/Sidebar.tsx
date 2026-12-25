@@ -15,6 +15,7 @@ import { countText, openCounts, type OpenCount } from '../../lib/openCounts'
 import { MOD } from '../../lib/platform'
 import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
 import { writeColumnLimits } from '../../lib/columnLimits'
+import { writeFoldedColumns } from '../../lib/foldedColumns'
 import { writeSavedFilters } from '../../lib/savedFilters'
 import { UNASSIGNED, type DueFilter, type Filters, type Status, type Task } from '../../lib/types'
 import type { Carried } from '../board/Board'
@@ -655,6 +656,7 @@ function GuestFooter({ onAddList, onStatusUpdate, onOpenShortcuts, onExportTasks
             if (state.status === 'ready') {
               writeSavedFilters(state.user.id, [])
               writeColumnLimits(state.user.id, {})
+              writeFoldedColumns(state.user.id, [])
             }
             void startNewGuest()
           }}
