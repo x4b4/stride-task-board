@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Pasted tasks added to Done keep their full repeat words without picking up an unintended date. Keeping an alternating-weekday repeat in a title also keeps the weekday.
+
 - Code examples in notes stay as written, instead of turning into checklist steps or changing task fields.
 
 ### Added

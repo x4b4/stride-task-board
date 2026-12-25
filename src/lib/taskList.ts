@@ -55,7 +55,7 @@ export const isList = (text: string) => text.split(/\r?\n/).filter((l) => l.trim
  */
 export function parseTaskList(
   text: string,
-  { members, labels, keep = {}, now }: { members: TeamMember[]; labels: Label[]; keep?: Record<string, string[]>; now?: Date },
+  { members, labels, keep = {}, now, defaultStatus = 'todo' }: { members: TeamMember[]; labels: Label[]; keep?: Record<string, string[]>; now?: Date; defaultStatus?: Status },
 ): { tasks: ListedTask[]; headings: string[] } {
   const tasks: ListedTask[] = []
   const headings: string[] = []
@@ -85,7 +85,7 @@ export function parseTaskList(
     } else {
       parentIndent = indent
     }
-    const { title, matches } = parseQuickAdd(line, { members, labels, keep: keep[line], done, now })
+    const { title, matches } = parseQuickAdd(line, { members, labels, keep: keep[line], done: done || defaultStatus === 'done', now })
     const short = shorten(title)
     tasks.push({ source: raw, line, title: short, matches, done, full: short === title ? null : title.slice(0, MAX_DESCRIPTION - 50), checklist: [] })
   }

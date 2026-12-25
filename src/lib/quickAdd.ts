@@ -128,7 +128,8 @@ export function parseQuickAdd(
     matches.unshift({ kind: 'repeat', raw: every[1], ...readRepeat(every, now) })
   }
   takeRepeat()
-  const due = DUE.exec(title)
+  // A repeat phrase left in the title cannot be mistaken for an ordinary due date.
+  const due = EVERY.test(title) ? null : DUE.exec(title)
   if (due && !keep.includes(due[1])) {
     const rest = title.slice(0, due.index).trim()
     const date = rest && !NEEDS_NEXT_WORD.test(rest) ? readDate(due[2], now) : null

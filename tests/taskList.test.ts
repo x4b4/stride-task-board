@@ -42,6 +42,33 @@ describe('reading a list of tasks', () => {
     expect(parseDescription(rent.description!)).toMatchObject({ repeat: 'month', estimate: 15 })
     expect(listedTasks(read('Water plants every friday').tasks, 'done', [])[0].description).toBeNull()
   })
+  it('keeps recurrence words and only explicit dates when the list destination is Done', () => {
+    const text = '- Water plants every friday\n  - Fern\n- Pay rent every month on Jan 1\n- [x] Read email every weekday'
+    const done = parseTaskList(text, { labels, members, now, defaultStatus: 'done' }).tasks
+    const [plants, rent, email] = listedTasks(done, 'done', [])
+    expect(plants).toMatchObject({ title: 'Water plants every friday', status: 'done', due_date: null })
+    expect(parseDescription(plants.description)).toMatchObject({ items: [{ text: 'Fern', done: false }], repeat: undefined })
+    expect(rent).toMatchObject({ title: 'Pay rent every month', status: 'done', due_date: '2027-01-01', description: null })
+    expect(email).toMatchObject({ title: 'Read email every weekday', status: 'done', due_date: null, description: null })
+    expect(done.every((t) => !t.matches.some((m) => m.kind === 'repeat'))).toBe(true)
+    const open = listedTasks(parseTaskList(text, { labels, members, now, defaultStatus: 'todo' }).tasks, 'todo', [])
+    expect(open[0]).toMatchObject({ title: 'Water plants', due_date: '2026-12-25' })
+    expect(parseDescription(open[0].description).repeat).toBe('week')
+    expect(open[2]).toMatchObject({ title: 'Read email every weekday', status: 'done' })
+  })
+  it('does not read the weekday as a date when the complete repeat phrase is kept', () => {
+    const text = 'Check supplies every other wednesday'
+    const keep = { [text]: ['every other wednesday'] }
+    const kept = read(text, keep).tasks[0]
+    expect(kept.title).toBe(text)
+    expect(kept.matches).toEqual([])
+    const done = parseTaskList(text, { labels, members, now, defaultStatus: 'done' }).tasks[0]
+    expect(done.title).toBe(text)
+    expect(listedTasks([done], 'done', [])[0]).toMatchObject({ title: text, due_date: null, description: null })
+    const active = listedTasks(read(text).tasks, 'todo', [])[0]
+    expect(active).toMatchObject({ title: 'Check supplies', due_date: '2026-12-30' })
+    expect(parseDescription(active.description).repeat).toBe('2 weeks')
+  })
   it('turns indented lines into the checklist of the task above', () => {
     const { tasks } = read('  - Party\n    - [x] Cake\n\t- Music\n        - Speakers\n  - Tidy up')
     expect(tasks.map((t) => t.title)).toEqual(['Party', 'Tidy up'])
