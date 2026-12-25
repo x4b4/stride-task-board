@@ -10,6 +10,8 @@
 
 ### Added
 
+- **Finished by week** estimates how long your open tasks would take at your recent pace.
+
 - Sort a board column by due date, priority or time needed: click the number beside its name.
 
 - Type how often a task repeats in quick add, such as “Water plants every friday” or “Pay rent every month”. It works in pasted lists too.

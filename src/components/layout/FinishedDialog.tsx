@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { localWeekStart } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
-import { finishedWeeks, weekStarts, WEEKS } from '../../lib/finishedWeeks'
+import { finishedWeeks, timeLeft, weekStarts, WEEKS } from '../../lib/finishedWeeks'
 import type { Task } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
@@ -23,6 +23,8 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
   const finished = useFinishedSince(tasks, starts[0])
   const weeks = finishedWeeks(finished.data ?? [], starts)
   const most = Math.max(1, ...weeks.map((w) => w.length))
+  const open = tasks.filter((t) => t.status !== 'done').length
+  const left = finished.data ? timeLeft(open, weeks.map((w) => w.length)) : null
   const span = (i: number) => (i === WEEKS - 1 ? 'This week' : `${format(starts[i], 'MMM d')} – ${format(addDays(starts[i], 6), 'MMM d')}`)
 
   return (
@@ -65,6 +67,11 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
                 </button>
               ))}
             </div>
+            {left && (
+              <p className="mt-4 rounded-xl bg-surface-2 px-3 py-2 text-[13.5px]">
+                <b className="font-semibold tabular">{open} open</b> · {left} at your recent pace
+              </p>
+            )}
             <section aria-live="polite" className="mt-4">
               <h3 className="font-display text-[14px] font-bold">{span(week)}</h3>
               <ul className="scrollbar-thin -mx-2 mt-1 max-h-[32vh] overflow-y-auto">

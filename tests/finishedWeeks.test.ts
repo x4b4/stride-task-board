@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { finishedWeeks, weekStarts, WEEKS } from '../src/lib/finishedWeeks'
+import { finishedWeeks, timeLeft, weekStarts, WEEKS } from '../src/lib/finishedWeeks'
 import type { Task } from '../src/lib/types'
 
 const now = new Date(2026, 11, 23, 10) // a Wednesday
@@ -22,4 +22,27 @@ describe('finished by week', () => {
     expect(ids(weeks)).toEqual(['first', '', '', '', '', '', 'sunday', 'now monday'])
   })
   it('gives eight empty weeks for an empty board', () => expect(ids(finishedWeeks([], weekStarts(0, now)))).toEqual(Array(WEEKS).fill('')))
+})
+
+describe('time left at the recent pace', () => {
+  it('uses the last four full weeks, not this one or older ones', () => {
+    expect(timeLeft(12, [9, 9, 9, 4, 4, 4, 4, 0])).toBe('about 3 weeks')
+    expect(timeLeft(12, [9, 9, 9, 4, 4, 4, 4, 9])).toBe('about 3 weeks')
+  })
+  it('counts quiet weeks, but not the ones before the first finished task', () => {
+    expect(timeLeft(6, [0, 0, 0, 0, 6, 0, 0, 0])).toBe('about 3 weeks')
+    expect(timeLeft(6, [0, 0, 0, 0, 0, 2, 4, 1])).toBe('about 2 weeks')
+  })
+  it('rounds up and stops guessing far ahead', () => {
+    expect(timeLeft(1, [0, 0, 0, 4, 4, 4, 4, 0])).toBe('about a week')
+    expect(timeLeft(9, [0, 0, 0, 4, 4, 4, 4, 0])).toBe('about 3 weeks')
+    expect(timeLeft(200, [0, 0, 0, 1, 1, 1, 1, 0])).toBe('more than 6 months')
+  })
+  it('says nothing without open tasks or enough finished ones', () => {
+    expect(timeLeft(0, [4, 4, 4, 4, 4, 4, 4, 4])).toBeNull()
+    expect(timeLeft(5, [0, 0, 0, 0, 0, 0, 0, 8])).toBeNull()
+    expect(timeLeft(5, [0, 0, 0, 0, 0, 0, 8, 1])).toBeNull()
+    expect(timeLeft(5, [0, 0, 0, 0, 0, 1, 1, 1])).toBeNull()
+    expect(timeLeft(5, [3, 3, 3, 0, 0, 0, 0, 0])).toBeNull()
+  })
 })
