@@ -46,8 +46,8 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
   const heading = useRef<HTMLHeadingElement>(null)
   const monthTrigger = useRef<HTMLButtonElement>(null)
   const [dragged, setDragged] = useState<Task | null>(null)
-  const [todayRequest, setTodayRequest] = useState(0)
-  const handledToday = useRef(0)
+  const [dateRequest, setDateRequest] = useState<{ iso: string } | null>(null)
+  const handledDate = useRef<typeof dateRequest>(null)
   const [span, setSpan] = useState<CalendarSpan>(() => (prefs.get(CALENDAR_KEY) === 'week' ? 'week' : 'month'))
   const byWeek = span === 'week'
   const weeks = useMemo(() => {
@@ -69,16 +69,23 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
     onTargetShown()
   }, [targetTaskId, onTargetShown])
 
-  // The month may have changed; find the current day only after the new grid/list is rendered.
+  // Find the requested day only after the new month/week grid or list renders.
   useEffect(() => {
-    if (todayRequest === handledToday.current) return
-    const target = [...root.current!.querySelectorAll<HTMLElement>(`[data-calendar-date="${today}"]`)]
+    if (!dateRequest || dateRequest === handledDate.current) return
+    const target = [...root.current!.querySelectorAll<HTMLElement>(`[data-calendar-date="${dateRequest.iso}"]`)]
       .find((el) => el.getClientRects().length > 0)
     if (!target) return
-    handledToday.current = todayRequest
+    handledDate.current = dateRequest
     target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
     target.focus({ preventScroll: true })
-  }, [todayRequest, date, today])
+  }, [dateRequest, date, span])
+
+  const openWeek = (day: CalendarDay) => {
+    setSpan('week')
+    prefs.set(CALENDAR_KEY, 'week')
+    onDateChange(day.date)
+    setDateRequest({ iso: day.iso })
+  }
 
   // The same feel as the board: a few px before a mouse drag, press-and-hold on touch.
   // There's no keyboard drag here; the date can be changed in the task itself.
@@ -116,7 +123,7 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
         </IconButton>
         <Button size="sm" onClick={() => {
           onDateChange(new Date())
-          setTodayRequest((n) => n + 1)
+          setDateRequest({ iso: today })
         }}>
           Today
         </Button>
@@ -185,7 +192,7 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
               {weeks.map((week) => (
                 <tr key={week[0].iso}>
                   {week.map((d) => (
-                    <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} revealTaskId={targetTaskId} members={byWeek ? members : undefined} onOpen={onOpen} onAdd={onAdd} />
+                    <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} revealTaskId={targetTaskId} members={byWeek ? members : undefined} onOpen={onOpen} onAdd={onAdd} onWeek={byWeek ? undefined : openWeek} />
                   ))}
                 </tr>
               ))}
@@ -200,10 +207,15 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
           const due = byDay.get(d.iso) ?? []
           return (
             <section key={d.iso} aria-label={format(d.date, 'EEEE, MMMM d')} className="mb-4">
-              <div className="flex h-9 items-center justify-between">
-                <h3 data-calendar-date={d.iso} tabIndex={-1} className={cn('rounded-sm text-[14px] font-semibold', d.iso === today && 'text-accent-ink')}>
-                  {format(d.date, 'EEE, MMM d')}
-                  {d.iso === today && ' · Today'}
+              <div className={cn('flex items-center justify-between', byWeek ? 'h-9' : 'h-11')}>
+                <h3 className={cn('rounded-sm text-[14px] font-semibold', d.iso === today && 'text-accent-ink')}>
+                  {byWeek ? <span data-calendar-date={d.iso} tabIndex={-1}>{format(d.date, 'EEE, MMM d')}{d.iso === today && ' · Today'}</span> : (
+                    <button type="button" data-calendar-date={d.iso} onClick={() => openWeek(d)}
+                      aria-label={`${format(d.date, 'EEE, MMM d')}${d.iso === today ? ' · Today' : ''}, Show week of ${format(d.date, 'MMMM d, yyyy')}`} title="Show week"
+                      className="min-h-11 rounded-md px-1 text-left hover:bg-surface-2">
+                      {format(d.date, 'EEE, MMM d')}{d.iso === today && ' · Today'}
+                    </button>
+                  )}
                 </h3>
                 <AddButton day={d} onAdd={onAdd} />
               </div>
@@ -292,9 +304,10 @@ interface DayCellProps {
   members?: Map<string, TeamMember>
   onOpen: (id: string) => void
   onAdd: (due: string) => void
+  onWeek?: (day: CalendarDay) => void
 }
 
-function DayCell({ day, today, tasks, revealTaskId, members, onOpen, onAdd }: DayCellProps) {
+function DayCell({ day, today, tasks, revealTaskId, members, onOpen, onAdd, onWeek }: DayCellProps) {
   const { setNodeRef, isOver } = useDroppable({ id: day.iso })
   const [expanded, setExpanded] = useState(false)
   const reveal = !!revealTaskId && tasks.some((task) => task.id === revealTaskId)
@@ -315,17 +328,26 @@ function DayCell({ day, today, tasks, revealTaskId, members, onOpen, onAdd }: Da
       )}
     >
       <div className="flex h-7 items-center justify-between">
-        <span
-          data-calendar-date={day.iso}
-          tabIndex={-1}
-          className={cn(
-            'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12.5px] font-medium tabular',
-            isToday ? 'bg-accent text-white' : day.inMonth ? 'text-ink-2' : 'text-ink-3',
-          )}
-        >
-          <span aria-hidden>{format(day.date, day.date.getDate() === 1 ? 'MMM d' : 'd')}</span>
-          <span className="sr-only">{format(day.date, 'MMMM d')}{isToday && ', Today'}</span>
-        </span>
+        {onWeek ? (
+          <button type="button" data-calendar-date={day.iso} onClick={() => onWeek(day)}
+            aria-label={`${format(day.date, day.date.getDate() === 1 ? 'MMM d' : 'd')}, Show week of ${format(day.date, 'MMMM d, yyyy')}${isToday ? ', Today' : ''}`} title="Show week"
+            className={cn('inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12.5px] font-medium tabular hover:underline',
+              isToday ? 'bg-accent text-white' : day.inMonth ? 'text-ink-2 hover:bg-surface-2' : 'text-ink-3 hover:bg-surface-2')}>
+            {format(day.date, day.date.getDate() === 1 ? 'MMM d' : 'd')}
+          </button>
+        ) : (
+          <span
+            data-calendar-date={day.iso}
+            tabIndex={-1}
+            className={cn(
+              'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12.5px] font-medium tabular',
+              isToday ? 'bg-accent text-white' : day.inMonth ? 'text-ink-2' : 'text-ink-3',
+            )}
+          >
+            <span aria-hidden>{format(day.date, day.date.getDate() === 1 ? 'MMM d' : 'd')}</span>
+            <span className="sr-only">{format(day.date, 'MMMM d')}{isToday && ', Today'}</span>
+          </span>
+        )}
         <AddButton day={day} onAdd={onAdd} className="opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" />
       </div>
       {tasks.length > 0 && (

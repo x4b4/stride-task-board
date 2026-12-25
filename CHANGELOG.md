@@ -4,6 +4,8 @@
 
 ### Added
 
+- Select a date in Month view to open its week directly.
+
 - **Week** in the calendar shows seven days with whole titles and who has each task. Drag between days as in the month.
 
 - Plan undated tasks in the calendar: drag one from the strip above the month onto a day, or drag a task back to take its date off.
