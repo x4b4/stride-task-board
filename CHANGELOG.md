@@ -12,6 +12,8 @@
 
 ### Added
 
+- **Plan for me** in the calendar finds a day for every task without a due date.
+
 - **Finished by week** estimates how long your open tasks would take at your recent pace.
 
 - Sort a board column by due date, priority or time needed: click the number beside its name.

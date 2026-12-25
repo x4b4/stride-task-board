@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { withEstimate } from '../src/lib/estimate'
+import { planDates } from '../src/lib/planDates'
+import type { Task } from '../src/lib/types'
+
+const thursday = new Date(2026, 11, 24, 9)
+const task = (id: string, minutes?: number, extra: Partial<Task> = {}) =>
+  ({ id, due_date: null, status: 'todo', priority: 'normal', position: 1, assignee_ids: [], description: withEstimate(null, minutes), ...extra }) as Task
+const plan = (planning: Task[], { others = [] as Task[], waiting = {} as Record<string, Task[]>, perDay = 240, now = thursday } = {}) =>
+  Object.fromEntries(planDates(planning, [...planning, ...others], new Map(Object.entries(waiting)), perDay, now))
+
+describe('planning dates', () => {
+  it('fills each weekday in turn and skips the weekend', () => {
+    expect(plan([task('a', 180), task('b', 120), task('c', 180), task('d', 60)]))
+      .toEqual({ a: '2026-12-24', b: '2026-12-25', c: '2026-12-28', d: '2026-12-24' })
+  })
+
+  it('works around dated and late tasks, but not finished ones', () => {
+    const others = [task('late', 120, { due_date: '2026-12-01' }), task('today', 60, { due_date: '2026-12-24' }), task('done', 240, { due_date: '2026-12-25', status: 'done' })]
+    expect(plan([task('a', 120), task('b', 60)], { others })).toEqual({ a: '2026-12-25', b: '2026-12-24' })
+  })
+
+  it('gives each person their own day', () => {
+    const [ava, leo, both] = [{ assignee_ids: ['ava'] }, { assignee_ids: ['leo'] }, { assignee_ids: ['ava', 'leo'] }]
+    expect(plan([task('a', 240, ava), task('l', 240, leo), task('both', 60, both), task('a2', 60, ava)]))
+      .toEqual({ a: '2026-12-24', l: '2026-12-24', both: '2026-12-25', a2: '2026-12-25' })
+  })
+
+  it('puts a task no earlier than what it waits on', () => {
+    const first = task('first', 240)
+    const dated = task('dated', 30, { due_date: '2026-12-29' })
+    expect(plan([task('next', 60), first, task('after', 30)], { others: [dated], waiting: { next: [first], after: [dated] } }))
+      .toEqual({ first: '2026-12-24', next: '2026-12-25', after: '2026-12-29' })
+  })
+
+  it('still finishes when tasks wait on each other', () => {
+    const [a, b] = [task('a', 30), task('b', 30)]
+    expect(plan([a, b], { waiting: { a: [b], b: [a] } })).toEqual({ a: '2026-12-24', b: '2026-12-24' })
+  })
+
+  it('gives a long task a day of its own, and counts 25 minutes when no time is set', () => {
+    expect(plan([task('small'), task('long', 600), task('other')], { perDay: 120 })).toEqual({ small: '2026-12-24', long: '2026-12-25', other: '2026-12-24' })
+    expect(plan(['a', 'b', 'c'].map((id) => task(id)), { perDay: 60 })).toEqual({ a: '2026-12-24', b: '2026-12-24', c: '2026-12-25' })
+  })
+
+  it('starts with the next weekday after noon', () => {
+    expect(plan([task('a')], { now: new Date(2026, 11, 24, 12) })).toEqual({ a: '2026-12-25' })
+    expect(plan([task('a')], { now: new Date(2026, 11, 25, 15) })).toEqual({ a: '2026-12-28' })
+  })
+})

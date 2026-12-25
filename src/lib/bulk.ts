@@ -16,6 +16,7 @@ export type BulkChange =
   | { removeLabel: string }
   | { removeMember: string }
   | { sortBy: Sort }
+  | { dueDates: ReadonlyMap<string, string> }
 
 export interface TaskEdit {
   task: Task
@@ -39,6 +40,12 @@ export function bulkEdits(selected: Task[], change: BulkChange, all: Task[]): Ta
     return sortTasks(selected, change.sortBy)
       .map((task, i) => ({ task, patch: { position: shared ? places[0] + i * GAP : places[i] } }))
       .filter(({ task, patch }) => patch.position !== task.position)
+  }
+  if ('dueDates' in change) {
+    return selected.flatMap((task) => {
+      const due_date = change.dueDates.get(task.id)
+      return due_date && due_date !== task.due_date ? [{ task, patch: { due_date } }] : []
+    })
   }
   const edits: TaskEdit[] = []
   for (const task of selected) {
