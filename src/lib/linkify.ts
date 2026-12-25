@@ -8,7 +8,11 @@ export function linkify(text: string): TextPart[] {
     let url = m[0].replace(/[.,;:!?'’”]+$/, '')
     // "(see https://a.com)" — drop the bracket unless the address itself opened one.
     if (url.endsWith(')') && !url.includes('(')) url = url.slice(0, -1).replace(/[.,;:!?]+$/, '')
-    if (!URL.canParse(url)) continue
+    // Don't turn an address with misleading credentials, ambiguous separators or
+    // directional overrides into a clickable shortcut. Keep the original text.
+    if (!URL.canParse(url) || /^https?:\/\/\//.test(url) || /[\\\u202a-\u202e\u2066-\u2069]/u.test(url)) continue
+    const parsed = new URL(url)
+    if (parsed.username || parsed.password) continue
     if (m.index > last) parts.push({ text: text.slice(last, m.index) })
     parts.push({ text: url, href: url })
     last = m.index + url.length
