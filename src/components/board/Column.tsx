@@ -8,6 +8,7 @@ import { formatEstimate, formatHours } from '../../lib/duration'
 import { totalEstimate, withEstimate } from '../../lib/estimate'
 import { parseQuickAdd, quickAddEstimate, quickAddFields, quickAddRepeat } from '../../lib/quickAdd'
 import { withRepeat } from '../../lib/repeat'
+import type { Sort } from '../../lib/sort'
 import { isList } from '../../lib/taskList'
 import type { NewTask, Status, Task } from '../../lib/types'
 import { QuickAddMatches } from '../task/QuickAddMatches'
@@ -34,6 +35,7 @@ interface ColumnProps extends CardLookups {
   limit?: number
   /** Left out for columns that can't have a limit. */
   onLimitChange?: (limit?: number) => void
+  onSort: (sort: Sort, done: string) => void
   onOpen: (id: string) => void
   onMenu: OpenTaskMenu
   onQuickAdd: (task: NewTask) => void
@@ -45,7 +47,7 @@ interface ColumnProps extends CardLookups {
   onTick: (id: string) => void
 }
 
-export function Column({ status, tasks, shown = tasks.length, onFold, folded, onToggleColumn, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, members, labels, waiting, stuck, small }: ColumnProps) {
+export function Column({ status, tasks, shown = tasks.length, onFold, folded, onToggleColumn, totalInColumn, filtered, isDragging, limit, onLimitChange, onSort, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, members, labels, waiting, stuck, small }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: 'column' } })
   const meta = STATUS_META[status]
   const [adding, setAdding] = useState(false)
@@ -121,7 +123,7 @@ export function Column({ status, tasks, shown = tasks.length, onFold, folded, on
             )}
           </h2>
           {onLimitChange ? (
-            <ColumnCount column={meta.label} shown={tasks.length} total={filtered ? totalInColumn : tasks.length} limit={limit} onLimitChange={onLimitChange} />
+            <ColumnCount column={meta.label} shown={tasks.length} total={filtered ? totalInColumn : tasks.length} limit={limit} onLimitChange={onLimitChange} onSort={onSort} />
           ) : (
             <span className="px-1.5 text-[13px] font-medium text-ink-3 tabular">
               {filtered && tasks.length !== totalInColumn ? `${tasks.length} of ${totalInColumn}` : tasks.length}

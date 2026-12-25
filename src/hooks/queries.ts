@@ -354,7 +354,7 @@ export function useBulkUpdate() {
       }
       const opts = { errorTitle: 'Some tasks couldn’t be saved', errorId: `bulk-${Date.now()}`, quietNext: true, noUndo: true }
       edits.forEach((e) => update(e.task.id, e.patch, opts))
-      const message = `${countTasks(edits.length)} ${done}`
+      const message = 'sortBy' in change ? done[0].toUpperCase() + done.slice(1) : `${countTasks(edits.length)} ${done}`
       const undo = changes.add(message, () => {
         const now = new Map(qc.getQueryData<Task[]>(keys.tasks)?.map((t) => [t.id, t]))
         const left = edits.filter((e) => now.has(e.task.id))

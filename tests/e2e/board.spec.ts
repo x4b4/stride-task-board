@@ -1173,6 +1173,35 @@ test('save a named search and filter, then restore it after reload by keyboard',
   await expect(board.getByRole('button', { name: 'Digest review', exact: true })).toHaveCount(0)
 })
 
+test('a column sorts by due date, priority or time needed, with one undo', async ({ board }) => {
+  const todo = column(board, 'To Do')
+  const order = async () => (await todo.locator('[data-task]').allInnerTexts()).map((t) => t.match(/Design|Interview|reorder|Pay/)?.[0])
+  await todo.getByText('Quick add').click()
+  await board.keyboard.type('Pay the invoice !high ~15m')
+  await board.keyboard.press('Enter')
+  await board.keyboard.press('Escape')
+  const before = ['Pay', 'Design', 'Interview', 'reorder']
+  await expect.poll(order).toEqual(before)
+  const sortBy = async (name: string) => {
+    await todo.getByRole('button', { name: /Set a limit or sort/ }).press('Enter')
+    await todo.getByRole('button', { name: `Sort by ${name}` }).press('Enter')
+  }
+  await sortBy('due date')
+  await expect(board.getByText('Sorted by due date')).toBeVisible()
+  await expect.poll(order).toEqual(['Design', 'Interview', 'Pay', 'reorder'])
+  await sortBy('priority')
+  await expect.poll(async () => (await order())[0]).toBe('Pay')
+  await board.keyboard.press('ControlOrMeta+z')
+  await board.keyboard.press('ControlOrMeta+z')
+  await expect.poll(order).toEqual(before)
+  await sortBy('time needed')
+  await expect.poll(async () => (await order()).slice(0, 2)).toEqual(['Pay', 'Design'])
+  await sortBy('time needed')
+  await expect(board.getByText('Already sorted by time needed.').first()).toBeVisible()
+  await board.reload()
+  await expect.poll(async () => (await order()).slice(0, 2)).toEqual(['Pay', 'Design'])
+})
+
 test('a column limit warns when there are too many tasks', async ({ board }) => {
   const todo = column(board, 'To Do')
   const count = todo.getByRole('button', { name: /Set a limit/ })

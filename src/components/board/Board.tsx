@@ -371,6 +371,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
               isDragging={activeId !== null}
               limit={limits[status]}
               onLimitChange={status === 'done' ? undefined : (limit) => changeLimit(status, limit)}
+              onSort={(sortBy, done) => bulkUpdate(allTasks.filter((t) => t.status === status), { sortBy }, done)}
               onOpen={onOpen}
               onMenu={onMenu}
               onQuickAdd={onQuickAdd}
