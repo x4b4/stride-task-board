@@ -1130,3 +1130,18 @@ test('misleading addresses stay plain text in notes, checklists and comments', a
   await expect(panel.getByRole('link', { name: safe, exact: true })).toHaveCount(2)
   expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('select several cards from the task menu', async ({ board }) => {
+  await board.getByLabel('Change “Design onboarding empty states”').tap()
+  await board.getByRole('button', { name: 'Select', exact: true }).tap()
+  const bar = board.getByRole('group', { name: 'Selected tasks' })
+  await expect(bar.getByRole('status')).toHaveText('1 selected')
+  await board.getByRole('checkbox', { name: 'Let people reorder labels', exact: true }).tap()
+  await expect(bar.getByRole('status')).toHaveText('2 selected')
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await bar.getByRole('button', { name: 'Priority' }).tap()
+  await bar.getByRole('button', { name: 'High' }).tap()
+  await bar.getByRole('button', { name: 'Done', exact: true }).tap()
+  await expect(column(board, 'To Do').getByLabel('High priority')).toHaveCount(2)
+})

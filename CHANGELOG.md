@@ -6,6 +6,8 @@
 
 - Quickly reschedule an already-dated task directly from its details.
 
+- Select several cards on the board: `Ctrl`-click them, press `X`, or choose **Select** in a card's menu. Then change them all at once.
+
 - **Print tasks** in Board options, or `Ctrl P`, puts your open tasks on paper as a list to tick off.
 
 - Turn a checklist step into its own task with the arrow beside it. It keeps the people, labels and priority.

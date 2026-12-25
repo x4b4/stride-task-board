@@ -20,7 +20,8 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { getEventCoordinates } from '@dnd-kit/utilities'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
 import { STATUS_META } from '../../lib/constants'
 import { readColumnLimits, writeColumnLimits } from '../../lib/columnLimits'
 import { dropPatch, spotAt, type DropSpot } from '../../lib/dropOn'
@@ -28,6 +29,7 @@ import { between } from '../../lib/position'
 import { STATUSES, type NewTask, type Status, type Task } from '../../lib/types'
 import type { OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { Column } from './Column'
+import { SelectionBar } from './SelectionBar'
 import { DragPreviewCard, type CardLookups } from './TaskCard'
 
 type ColumnMap = Record<Status, string[]>
@@ -71,9 +73,14 @@ interface BoardProps extends CardLookups {
   onOpenCreate: (status: Status) => void
   onPasteList: (status: Status, text: string) => void
   onToggleDone: (task: Task) => void
+  /** Ids of ticked tasks, or null when not selecting. */
+  ticked: Set<string> | null
+  onTick: (id: string) => void
+  onTickedChange: (ticked: Set<string> | null) => void
+  onExportTasks?: (tasks: Task[]) => void
 }
 
-export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onCarry, onDropOn, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting, stuck }: BoardProps) {
+export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onCarry, onDropOn, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, onTickedChange, onExportTasks, members, labels, waiting, stuck }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -277,6 +284,18 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     return index < 0 ? STATUS_META[column].label : `${STATUS_META[column].label}, position ${index + 1} of ${ids.length}`
   }
 
+  // Only cards on screen count, so a filter or a fold can never leave you changing tasks you can't see.
+  const onScreen = STATUSES.flatMap((s) => (s === 'done' ? columns[s].slice(0, visibleDone) : columns[s])).map((id) => taskById.get(id)).filter((t): t is Task => !!t)
+  const selected = onScreen.filter((t) => ticked?.has(t.id))
+  const bulkUpdate = useBulkUpdate()
+  const deleteTasks = useDeleteTasks()
+  const selectAllRef = useRef<HTMLInputElement>(null)
+  const partly = selected.length > 0 && selected.length < onScreen.length
+  useEffect(() => {
+    // A half-ticked box can only be set from code.
+    if (selectAllRef.current) selectAllRef.current.indeterminate = partly
+  }, [partly, ticked])
+
   const activeTask = activeId ? taskById.get(activeId) : undefined
 
   return (
@@ -298,31 +317,51 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
         },
       }}
     >
-      <div className="scrollbar-thin flex h-full snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:gap-4 sm:px-6 sm:pb-6">
-        {STATUSES.map((status) => (
-          <Column
-            key={status}
-            status={status}
-            tasks={columns[status].map((id) => taskById.get(id)).filter((t): t is Task => !!t)}
-            shown={status === 'done' ? visibleDone : undefined}
-            onFold={status === 'done' && !filtered && doneCount > DONE_SHOWN ? (fold) => setDoneShown(fold ? DONE_SHOWN : Infinity) : undefined}
-            totalInColumn={totals[status]}
-            filtered={filtered}
-            isDragging={activeId !== null}
-            limit={limits[status]}
-            onLimitChange={status === 'done' ? undefined : (limit) => changeLimit(status, limit)}
-            onOpen={onOpen}
-            onMenu={onMenu}
-            onQuickAdd={onQuickAdd}
-            onOpenCreate={onOpenCreate}
-            onPasteList={onPasteList}
-            onToggleDone={onToggleDone}
-            members={members}
-            waiting={waiting}
-            stuck={stuck}
-            labels={labels}
-          />
-        ))}
+      <div className="flex h-full flex-col">
+        {ticked && (
+          <div className="shrink-0 px-4 sm:px-6">
+            <SelectionBar
+              selected={selected}
+              total={onScreen.length}
+              members={[...members.values()]}
+              labels={[...labels.values()]}
+              selectAllRef={selectAllRef}
+              onSelectAll={(on) => onTickedChange(new Set(on ? onScreen.map((t) => t.id) : []))}
+              onChange={(change, done) => bulkUpdate(selected, change, done)}
+              onExport={onExportTasks ? () => onExportTasks(selected) : undefined}
+              onDelete={() => (deleteTasks(selected), onTickedChange(null))}
+              onClose={() => onTickedChange(null)}
+            />
+          </div>
+        )}
+        <div className="scrollbar-thin flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:gap-4 sm:px-6 sm:pb-6">
+          {STATUSES.map((status) => (
+            <Column
+              key={status}
+              status={status}
+              tasks={columns[status].map((id) => taskById.get(id)).filter((t): t is Task => !!t)}
+              shown={status === 'done' ? visibleDone : undefined}
+              onFold={status === 'done' && !filtered && doneCount > DONE_SHOWN ? (fold) => setDoneShown(fold ? DONE_SHOWN : Infinity) : undefined}
+              totalInColumn={totals[status]}
+              filtered={filtered}
+              isDragging={activeId !== null}
+              limit={limits[status]}
+              onLimitChange={status === 'done' ? undefined : (limit) => changeLimit(status, limit)}
+              onOpen={onOpen}
+              onMenu={onMenu}
+              onQuickAdd={onQuickAdd}
+              onOpenCreate={onOpenCreate}
+              onPasteList={onPasteList}
+              onToggleDone={onToggleDone}
+              ticked={ticked}
+              onTick={onTick}
+              members={members}
+              waiting={waiting}
+              stuck={stuck}
+              labels={labels}
+            />
+          ))}
+        </div>
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
         {activeTask && <DragPreviewCard shrinkTo={spot && grip} task={activeTask} members={members} labels={labels} waiting={waiting} stuck={stuck} />}

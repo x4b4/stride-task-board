@@ -733,6 +733,57 @@ test('several tasks change together, with one undo', async ({ board }) => {
   await expect(board.getByRole('region', { name: 'To Do' }).getByText('Bug', { exact: true })).toHaveCount(3)
 })
 
+test('several cards on the board change together', async ({ board }) => {
+  const bar = board.getByRole('group', { name: 'Selected tasks' })
+  const tick = (title: string) => board.getByRole('checkbox', { name: title, exact: true })
+  await card(board, 'Design onboarding empty states').click({ modifiers: ['ControlOrMeta'] })
+  await expect(tick('Design onboarding empty states')).toBeChecked()
+  await expect(tick('Design onboarding empty states')).toBeFocused()
+  // Now a plain click ticks instead of opening, and the arrows and Space work too.
+  await tick('Weekly digest email').click()
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+  await tick('Interview five people about weekly planning').focus()
+  await board.keyboard.press('ArrowDown')
+  await board.keyboard.press('Space')
+  await expect(tick('Let people reorder labels')).toBeChecked()
+  await expect(bar.getByRole('status')).toHaveText('3 selected')
+  await board.keyboard.press('m')
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+
+  await bar.getByRole('button', { name: 'Status' }).click()
+  await bar.getByRole('button', { name: 'In Progress' }).click()
+  await expect(column(board, 'In Progress').getByRole('checkbox')).toHaveCount(5)
+  await undo(board)
+  await expect(column(board, 'In Progress').getByRole('checkbox')).toHaveCount(2)
+
+  // A filter leaves out what it hides.
+  await board.getByLabel('Search tasks').filter({ visible: true }).fill('Weekly digest email')
+  await expect(bar.getByRole('status')).toHaveText('1 selected')
+  await board.getByLabel('Search tasks').filter({ visible: true }).fill('')
+  await tick('Weekly digest email').focus()
+  await board.keyboard.press('Escape')
+  await expect(bar).toHaveCount(0)
+  await expect(card(board, 'Weekly digest email')).toBeVisible()
+})
+
+test('X selects a card, and changing view stops selecting', async ({ board }) => {
+  const bar = board.getByRole('group', { name: 'Selected tasks' })
+  await card(board, 'Weekly digest email').focus()
+  await board.keyboard.press('x')
+  await expect(bar.getByRole('status')).toHaveText('1 selected')
+  await board.keyboard.press('x')
+  await expect(bar.getByRole('status')).toHaveText('Select tasks')
+  await bar.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(card(board, 'Weekly digest email')).toBeFocused()
+  await board.keyboard.press('x')
+  await board.keyboard.press('v')
+  await expect(bar).toHaveCount(0)
+  await board.keyboard.press('v')
+  await board.keyboard.press('v')
+  await expect(card(board, 'Weekly digest email')).toBeVisible()
+})
+
 test('remove a label or person from selected tasks without dropping other links, and undo', async ({ board }) => {
   await board.getByRole('button', { name: 'List view' }).click()
   await board.getByRole('button', { name: 'Select', exact: true }).press('Enter')

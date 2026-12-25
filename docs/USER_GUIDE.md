@@ -102,6 +102,8 @@ In Filter, **Today** shows only tasks due today; **Next 7 days** covers tomorrow
 
 ## Changing several tasks at once
 
+On the board, `Ctrl`-click a card (`⌘`-click on a Mac), or press `X` on it. On a phone, tap its three dots and choose **Select**. Then click or tap the others.
+
 In list view, click **Select**, then tick the tasks you want. Clicking anywhere on a row works, `Shift`-click ticks everything in between, and the box at the top left ticks them all. Tick the box beside an open group’s heading to select just that group. Tasks in two groups are always selected together. The bar at the top can then:
 
 - move them to another status, or set their priority or due date. Under Due date, shift existing dates one day or week earlier or later (undated and finished tasks stay as they are)
@@ -147,6 +149,7 @@ Press `?` in Stride to see these.
 | Arrow keys | Go to another task, in any view |
 | `Enter` on a card | Open it |
 | `M` on a task | [Change it](#changing-a-task-without-opening-it) without opening it |
+| `X` on a card | [Select it](#changing-several-tasks-at-once) on the board |
 | `F` on a task | [Focus on it](#focusing-on-one-task) |
 | `Space` on a card | Pick it up, then drop it |
 | Arrow keys while holding a card | Left and right change column, up and down change place |
