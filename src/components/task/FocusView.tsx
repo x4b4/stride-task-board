@@ -1,5 +1,5 @@
-import { Check, Pause, Play, Timer, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, ChevronDown, Pause, Play, Timer, X } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 import { useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { parseDescription, toggleChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
@@ -60,7 +60,9 @@ export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
   const update = useUpdateTask()
   const setStatus = useSetStatus()
   const [timer, setTimer] = useState(() => initialTimer ?? newTimer(25))
-  const { items } = parseDescription(task.description)
+  const [notesOpen, setNotesOpen] = useState(false)
+  const notesId = useId()
+  const { prose, items } = parseDescription(task.description)
   const { running, left, clock, syncClock } = useFocusClock(timer, task.title)
   const change = (next: FocusTimer) => {
     setTimer(next)
@@ -104,6 +106,19 @@ export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
             </Button>
           ))}
         </div>
+
+        {prose && (
+          <div className="mt-6 w-full min-w-0 rounded-xl bg-surface">
+            <button type="button" aria-expanded={notesOpen} aria-controls={notesId} onClick={() => setNotesOpen((open) => !open)}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-[14px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+              Notes
+              <ChevronDown className={cn('size-4 shrink-0 transition-transform', notesOpen && 'rotate-180')} aria-hidden />
+            </button>
+            <div id={notesId} hidden={!notesOpen} className="px-3 pb-3 whitespace-pre-wrap text-[14px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+              <LinkedText text={prose} />
+            </div>
+          </div>
+        )}
 
         {items.length > 0 && (
           <ul aria-label="Checklist" className="mt-8 w-full">
