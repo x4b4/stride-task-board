@@ -1,11 +1,12 @@
 import { parseDescription } from './checklist'
 import { matchesTaskSearch } from './taskSearch'
 import { getDueState } from './dates'
+import { timeFilterOf } from './estimate'
 import { dueGroup } from './group'
 import { UNASSIGNED, UNLABELLED, type DueFilter, type Filters, type Task } from './types'
 
 export const activeFilterCount = (f: Filters) =>
-  f.statuses.length + f.availability.length + f.checklist.length + f.due.length + f.priorities.length + f.labelIds.length + f.memberIds.length
+  f.statuses.length + f.availability.length + f.checklist.length + f.time.length + f.due.length + f.priorities.length + f.labelIds.length + f.memberIds.length
 
 export const isFiltering = (f: Filters) => f.search.trim() !== '' || activeFilterCount(f) > 0
 
@@ -36,6 +37,7 @@ export function matchesFilters(task: Task, f: Filters, waiting: ReadonlyMap<stri
     const state = items.length === 0 ? 'none' : items.every((item) => item.done) ? 'complete' : 'open'
     if (!f.checklist.includes(state)) return false
   }
+  if (f.time.length && !f.time.includes(timeFilterOf(task))) return false
   if (f.due.length && !f.due.some((d) => matchesDue(task, d))) return false
   if (f.priorities.length && !f.priorities.includes(task.priority)) return false
   if (f.labelIds.length && !f.labelIds.some((id) => id === UNLABELLED ? task.label_ids.length === 0 : task.label_ids.includes(id))) return false
