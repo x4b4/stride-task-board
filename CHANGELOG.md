@@ -4,6 +4,8 @@
 
 ### Added
 
+- Bring a board from Trello: open its JSON export in **Add a list of tasks**. New labels and people can be added in one click, from a spreadsheet too.
+
 - Click a board column's name to fold it into a narrow strip, and give the others more room.
 
 - Focus adds up the time you spend on each task. See it beside **Time needed**, such as `40m / 1h 30m` on a card.

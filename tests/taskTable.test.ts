@@ -54,3 +54,11 @@ describe('reading a spreadsheet of tasks', () => {
     expect(task.description).toBe(`${long}\n\nExtra`)
   })
 })
+
+describe('names a board doesn’t have', () => {
+  it('offers each once, unless it’s too long or already there twice', () => {
+    const people = [named('s1', 'Sam'), named('s2', 'sam')]
+    const table = parseTaskTable(`Title,Owner,Labels\nA,"Sam, Jo Reed","Sales, ${'x'.repeat(31)}"\nB,jo reed,sales`, { labels, members: people })!
+    expect(table.missing).toEqual({ labels: ['Sales'], people: ['Jo Reed'] })
+  })
+})

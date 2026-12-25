@@ -1,12 +1,13 @@
-import { FileText, ListChecks } from 'lucide-react'
+import { FileText, ListChecks, Plus } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { useCreateTasks, useLabels, useMembers } from '../../hooks/queries'
+import { useCreateLabel, useCreateMember, useCreateTasks, useLabels, useMembers } from '../../hooks/queries'
 import { countTasks } from '../../lib/bulk'
-import { STATUS_META } from '../../lib/constants'
+import { STATUS_META, SWATCHES } from '../../lib/constants'
 import { LIST_TEMPLATES } from '../../lib/listTemplates'
 import { MOD } from '../../lib/platform'
 import { MAX_LIST, parseTaskList, statusOf } from '../../lib/taskList'
 import { parseTaskTable } from '../../lib/taskTable'
+import { readTrello } from '../../lib/trello'
 import type { Status } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
 import { Button, Kbd } from '../ui/Button'
@@ -20,6 +21,8 @@ const EXAMPLE = `- Book the venue friday
   - Check the guest list`
 
 const MAX_FILE = 1_000_000
+/** Trello's files carry the board's whole history along with its cards. */
+const MAX_TRELLO = 20_000_000
 
 let draft = ''
 
@@ -28,12 +31,17 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const { create, saving } = useCreateTasks()
+  const createLabel = useCreateLabel()
+  const createMember = useCreateMember()
+  const [naming, setNaming] = useState(false)
   const [text, setText] = useState(initialText ?? draft)
   const [status, setStatus] = useState(initialStatus)
   /** Recognized words to leave in a title, by line. */
   const [keep, setKeep] = useState<Record<string, string[]>>({})
   const [failed, setFailed] = useState(false)
   const [fileError, setFileError] = useState('')
+  /** How many cards a Trello board had, when that's more than fit. */
+  const [cards, setCards] = useState(0)
   const box = useRef<HTMLTextAreaElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
@@ -43,7 +51,12 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
     [table, text, members, labels, keep],
   )
   const tooMany = tasks.length > MAX_LIST
-  const canSubmit = tasks.length > 0 && !tooMany && !saving
+  const canSubmit = tasks.length > 0 && !tooMany && !saving && !naming
+  const missing = table?.missing ?? { labels: [], people: [] }
+  const newNames = [
+    missing.labels.length > 0 && `${missing.labels.length} ${missing.labels.length === 1 ? 'label' : 'labels'}`,
+    missing.people.length > 0 && `${missing.people.length} ${missing.people.length === 1 ? 'person' : 'people'}`,
+  ].filter(Boolean)
 
   // Closing by accident keeps the list for next time; adding it or cancelling clears it.
   const finish = () => {
@@ -63,11 +76,33 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
     setText([...(table ? [table.header] : []), ...unsaved.map((t) => t.source)].join('\n'))
     setFailed(true)
   }
+  const addNames = async () => {
+    setNaming(true)
+    const color = (i: number) => SWATCHES[i % SWATCHES.length].value
+    try {
+      for (const [i, name] of missing.labels.entries()) await createLabel.mutateAsync({ name, color: color(labels.length + 4 + i) })
+      for (const [i, name] of missing.people.entries()) await createMember.mutateAsync({ name, color: color(members.length + i) })
+    } catch {
+      // The hooks have already said so. What's still missing stays on the button.
+    }
+    setNaming(false)
+    box.current?.focus()
+  }
+  /** Puts text in the box, turning a Trello board into rows first. */
+  const take = (content: string) => {
+    const board = readTrello(content)
+    setCards(board && board.cards > MAX_LIST ? board.cards : 0)
+    setText(board?.csv ?? content)
+    setFailed(false)
+  }
   const openFile = async (picked: File) => {
-    const content = picked.size <= MAX_FILE ? await picked.text().catch(() => '') : ''
-    if (!content.trim()) return setFileError(picked.size > MAX_FILE ? 'That file is too big. The limit is 1 MB.' : 'That file couldn’t be read.')
+    const json = /\.json$/i.test(picked.name)
+    const tooBig = picked.size > (json ? MAX_TRELLO : MAX_FILE)
+    const content = tooBig ? '' : await picked.text().catch(() => '')
+    if (!content.trim()) return setFileError(tooBig ? `That file is too big. The limit is ${json ? 20 : 1} MB.` : 'That file couldn’t be read.')
+    if (json && !readTrello(content)) return setFileError('That isn’t a Trello board.')
     setFileError('')
-    setText(content)
+    take(content)
     box.current?.focus()
   }
 
@@ -90,7 +125,7 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
             rows={6}
             value={text}
             readOnly={saving}
-            onChange={(e) => (setText(e.target.value), setFailed(false))}
+            onChange={(e) => take(e.target.value)}
             placeholder={EXAMPLE}
             aria-label="Your list"
             aria-describedby="add-list-hint"
@@ -108,13 +143,13 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
               ))}
               <Button size="sm" onClick={() => file.current?.click()}>
                 <FileText className="size-3.5" aria-hidden />
-                CSV file
+                Trello or CSV file
               </Button>
               <input
                 ref={file}
                 type="file"
-                accept=".csv,.tsv,.txt,text/csv"
-                aria-label="CSV file"
+                accept=".csv,.tsv,.txt,.json,text/csv,application/json"
+                aria-label="Trello or CSV file"
                 hidden
                 onChange={(e) => {
                   const picked = e.target.files?.[0]
@@ -168,6 +203,7 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
           </ul>
         )}
         <p role="status" className="px-5 pt-2 text-[12.5px] text-ink-3 empty:hidden">
+          {cards > 0 && tasks.length > 0 && !tooMany && `The first ${MAX_LIST} of ${cards} cards, unfinished ones first. `}
           {tooMany
             ? `That’s ${tasks.length} tasks. You can add up to ${MAX_LIST} at a time.`
             : table && table.leftOut.length > 0
@@ -176,6 +212,12 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
               ? `Leaving out ${headings.length} ${headings.length === 1 ? 'heading' : 'headings'}.`
               : ''}
         </p>
+        {newNames.length > 0 && !tooMany && (
+          <Button size="sm" className="mx-5 mt-2" disabled={saving || naming} onClick={() => void addNames()}>
+            <Plus className="size-3.5" aria-hidden />
+            Add {newNames.join(' and ')}
+          </Button>
+        )}
 
         <footer className="mt-4 flex flex-wrap items-center gap-2 rounded-b-2xl border-t border-line px-5 py-3">
           <div className="-ml-2 flex items-center text-[13px] text-ink-3">

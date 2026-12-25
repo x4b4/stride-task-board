@@ -1,6 +1,6 @@
 import { format, isValid } from 'date-fns'
 import { STATUS_META } from './constants'
-import { findByName, type QuickAddMatch } from './quickAdd'
+import { findByName, slug, type QuickAddMatch } from './quickAdd'
 import { MAX_DESCRIPTION, shorten, type ListedTask } from './taskList'
 import { STATUSES, type Label, type Priority, type Status, type TeamMember } from './types'
 
@@ -18,7 +18,7 @@ type Field = keyof typeof COLUMNS
 const FIELDS = Object.keys(COLUMNS) as Field[]
 
 const STATUS_WORDS: Record<Status, string[]> = {
-  todo: ['todo', 'backlog', 'open', 'new', 'notstarted', 'planned'],
+  todo: ['todo', 'backlog', 'open', 'new', 'notstarted', 'planned', 'inbox', 'ideas', 'next', 'later', 'today', 'thisweek'],
   in_progress: ['inprogress', 'doing', 'started', 'active', 'wip'],
   in_review: ['inreview', 'review', 'testing', 'qa'],
   done: ['done', 'complete', 'completed', 'closed', 'finished', 'resolved'],
@@ -101,7 +101,14 @@ export interface TaskTable {
   tasks: ListedTask[]
   /** Names and dates that couldn't be used, so nothing goes missing quietly. */
   leftOut: string[]
+  /** The left-out names that could be added to the board. */
+  missing: { labels: string[]; people: string[] }
 }
+
+/** The longest names a board takes. */
+const MAX_LABEL = 30
+const MAX_PERSON = 60
+
 
 /** Reads a table of tasks, or returns null when the text is an ordinary list. */
 export function parseTaskTable(
@@ -121,6 +128,13 @@ export function parseTaskTable(
   if (rows.length === 0 || at.title < 0 || FIELDS.filter((f) => at[f] >= 0).length < 2) return null
 
   const leftOut = new Set<string>()
+  const missing = { labels: new Map<string, string>(), people: new Map<string, string>() }
+  const leaveOut = (name: string, kind: 'labels' | 'people', max: number, taken: { name: string }[]) => {
+    leftOut.add(name)
+    const key = slug(name)
+    // Two people with one name can't be told apart, and a third wouldn't help.
+    if (key && name.length <= max && !missing[kind].has(key) && !taken.some((t) => slug(t.name) === key)) missing[kind].set(key, name)
+  }
   // Stride's export puts ' before a cell a spreadsheet would run as a formula.
   const cell = (row: Row, field: Field) => (row.cells[at[field]] ?? '').trim().replace(/^'(?=\s*[=+\-@＝＋－＠])/u, '')
   const order = dayOrder(rows.map((r) => cell(r, 'due')), locale)
@@ -137,12 +151,12 @@ export function parseTaskTable(
     if (priority && priority !== 'normal') matches.push({ kind: 'priority', raw: priority, priority })
     for (const name of cell(row, 'labels').split(/[;,|]/).map((n) => n.trim()).filter(Boolean)) {
       const label = findByName(labels, name)
-      if (!label) leftOut.add(name)
+      if (!label) leaveOut(name, 'labels', MAX_LABEL, labels)
       else if (!matches.some((m) => m.kind === 'label' && m.label.id === label.id)) matches.push({ kind: 'label', raw: name, label })
     }
     for (const name of cell(row, 'people').split(/[;,|]/).map((n) => n.trim()).filter(Boolean)) {
       const member = findByName(members, name)
-      if (!member) leftOut.add(name)
+      if (!member) leaveOut(name, 'people', MAX_PERSON, members)
       else if (!matches.some((m) => m.kind === 'member' && m.member.id === member.id)) matches.push({ kind: 'member', raw: name, member })
     }
     const statusText = cell(row, 'status')
@@ -152,5 +166,5 @@ export function parseTaskTable(
     const notes = [short === title ? '' : title, cell(row, 'notes').replace(/\r\n?/g, '\n')].filter(Boolean).join('\n\n')
     return [{ source: row.source, line: row.source, title: short, matches, done: false, status, full: null, notes: notes.slice(0, MAX_DESCRIPTION), checklist: [] }]
   })
-  return { header: head.source, tasks, leftOut: [...leftOut] }
+  return { header: head.source, tasks, leftOut: [...leftOut], missing: { labels: [...missing.labels.values()], people: [...missing.people.values()] } }
 }

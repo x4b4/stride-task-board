@@ -8,6 +8,9 @@ function cell(value: string): string {
   return '"' + safe.replaceAll('"', '""') + '"'
 }
 
+/** Rows as CSV text, column names first. */
+export const csvRows = (rows: string[][]) => rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+
 /** A portable snapshot of matching tasks, not a restorable workspace backup. `all` names tasks others wait on. */
 export function tasksCsv(tasks: Task[], members: TeamMember[], labels: Label[], all = tasks): string {
   const titles = new Map(all.map((t) => [t.id, t.title]))
@@ -21,5 +24,5 @@ export function tasksCsv(tasks: Task[], members: TeamMember[], labels: Label[], 
       names(t.assignee_ids, memberNames), names(t.label_ids, labelNames), withoutIds(t.description, (id) => titles.get(id)), String(t.comment_count),
     ]),
   ]
-  return '\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+  return '\uFEFF' + csvRows(rows)
 }
