@@ -44,7 +44,8 @@ function useOverlayBehaviour(onClose: () => void, returnFocus?: HTMLElement) {
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = overflow
-      if (opener?.isConnected && !panel?.contains(opener)) opener.focus()
+      // Another overlay may have opened in this one's place, such as the next task in Focus.
+      if (opener?.isConnected && !panel?.contains(opener) && !document.activeElement?.closest('[role="dialog"]')) opener.focus()
     }
   }, [opener])
   return ref
