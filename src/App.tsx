@@ -31,7 +31,7 @@ import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
-import { readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
+import { focusPlace, readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
 import { waitingTasks } from './lib/waiting'
 import { CARDS_KEY, prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
@@ -169,6 +169,12 @@ function Workspace({ userId }: { userId: string }) {
     else requestAnimationFrame(restore)
   }, [taskMenu])
   const [focusId, setFocusId] = useState<string | null>(null)
+  // Tasks picked to focus on one after another.
+  const [focusQueue, setFocusQueue] = useState<string[]>([])
+  const focusOn = useCallback((ids: string[]) => {
+    setFocusQueue(ids)
+    setFocusId(ids[0] ?? null)
+  }, [])
   const [session, setSession] = useState<FocusSession | null>(() => readFocusSession(userId))
   const fromResume = useRef(false)
   const closeFocus = useCallback(() => {
@@ -189,6 +195,7 @@ function Workspace({ userId }: { userId: string }) {
   const anyOverdue = visibleTasks.some((t) => matchesDue(t, 'overdue'))
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
+  const place = focused && focusPlace(focusQueue, focused.id, (id) => allTasks.some((t) => t.id === id && t.status !== 'done'))
   const sessionTask = session && allTasks.find((t) => t.id === session.taskId && t.status !== 'done')
   // Don't erase a session while the board is still loading or unavailable.
   // Once a successful query shows it is finished or missing, clear it before rendering.
@@ -263,7 +270,10 @@ function Workspace({ userId }: { userId: string }) {
           const box = el?.getBoundingClientRect()
           if (box) openMenuOn(el, { x: box.left + 24, y: box.top + 24 })
         },
-        f: () => !selecting && setFocusId(taskAt(document.activeElement)?.dataset.task ?? null),
+        f: () => {
+          const id = taskAt(document.activeElement)?.dataset.task
+          if (id && !selecting) focusOn([id])
+        },
       }
       const action = actions[e.key.toLowerCase()]
       if (!action) return
@@ -272,7 +282,7 @@ function Workspace({ userId }: { userId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view, changeView, setCreateStatus, openMenuOn, toggleSidebar, selecting, tick])
+  }, [view, changeView, setCreateStatus, openMenuOn, toggleSidebar, selecting, tick, focusOn])
 
   const changeCards = () => {
     setSmallCards(!smallCards)
@@ -394,7 +404,7 @@ function Workspace({ userId }: { userId: string }) {
           ) : tasksQuery.isError ? (
             <ErrorState message={tasksQuery.error.message} onRetry={() => void tasksQuery.refetch()} />
           ) : view === 'list' ? (
-            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onAdd={(status, opener) => setCreating({ status, opener })} onToggleDone={toggleDone} onMenu={openTouchMenu} onExportTasks={exportTasks} {...lookups} />
+            <ListView tasks={visibleTasks} filters={filters} onOpen={setOpenTaskId} onAdd={(status, opener) => setCreating({ status, opener })} onToggleDone={toggleDone} onMenu={openTouchMenu} onFocusTasks={focusOn} onExportTasks={exportTasks} {...lookups} />
           ) : view === 'calendar' ? (
             <CalendarView
               tasks={visibleTasks}
@@ -430,6 +440,7 @@ function Workspace({ userId }: { userId: string }) {
               ticked={ticked}
               onTick={tick}
               onTickedChange={setTicked}
+              onFocusTasks={focusOn}
               onExportTasks={exportTasks}
               {...lookups}
               small={smallCards}
@@ -458,7 +469,7 @@ function Workspace({ userId }: { userId: string }) {
           labels={labels}
           orderTasks={view === 'board' && menuTask.status !== 'done' ? allTasks : undefined}
           onClose={closeTaskMenu}
-          onFocus={() => setFocusId(menuTask.id)}
+          onFocus={() => focusOn([menuTask.id])}
           onSelect={view === 'board' ? () => tick(menuTask.id) : undefined}
           onCalendar={menuTask.due_date ? () => {
             // The calendar takes focus, not the menu button in the old view.
@@ -470,9 +481,13 @@ function Workspace({ userId }: { userId: string }) {
           onContextMenu={(at) => openMenuOn(taskAt(document.elementsFromPoint(at.x, at.y).find(taskAt)), at)}
         />
       )}
-      {openTask && !focused && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} onFocus={() => setFocusId(openTask.id)} />}
+      {openTask && !focused && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} onFocus={() => focusOn([openTask.id])} />}
       {focused && <FocusView key={focused.id} task={focused}
         initialTimer={session?.taskId === focused.id ? session.timer : undefined}
+        place={place ? `${place.at} of ${place.of}` : undefined}
+        next={allTasks.find((t) => t.id === place?.next)}
+        // Moving on ends this task's timer.
+        onNext={() => (setSession(null), setFocusId(place?.next ?? null))}
         onTimerChange={(timer) => setSession({ taskId: focused.id, timer })} onClose={closeFocus} />}
     </div>
   )

@@ -23,11 +23,12 @@ interface ListViewProps extends CardLookups {
   onAdd: (status: Status, opener: HTMLButtonElement) => void
   onMenu: OpenTaskMenu
   onToggleDone: (task: Task) => void
+  onFocusTasks: (ids: string[]) => void
   onExportTasks?: (tasks: Task[]) => void
 }
 
 /** The same tasks as compact rows, in groups, for scanning a long board. */
-export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, onExportTasks, members, labels, waiting, stuck }: ListViewProps) {
+export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, onFocusTasks, onExportTasks, members, labels, waiting, stuck }: ListViewProps) {
   const [sort, setSort] = useState<Sort>(() => {
     const saved = prefs.get(SORT_KEY)
     return saved && saved in SORTS ? (saved as Sort) : 'board'
@@ -159,6 +160,7 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
           selectAllRef={selectAllRef}
           onSelectAll={(on) => { lastTicked.current = null; setTicked(new Set(on ? shown.map((t) => t.id) : [])) }}
           onChange={(change, done) => bulkUpdate(selected, change, done)}
+          onFocus={onFocusTasks}
           onExport={onExportTasks ? () => onExportTasks(selected) : undefined}
           onDelete={() => (deleteTasks(selected), setTicked(null))}
           onClose={() => setTicked(null)}

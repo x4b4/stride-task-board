@@ -1,4 +1,4 @@
-import { CalendarDays, CircleDashed, Download, Flag, Tag, Trash2, Users, X } from 'lucide-react'
+import { CalendarDays, CircleDashed, Download, Flag, Tag, Timer, Trash2, Users, X } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 import type { BulkChange, DueShift } from '../../lib/bulk'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
@@ -26,19 +26,22 @@ interface SelectionBarProps {
   onSelectAll: (on: boolean) => void
   /** `done` finishes the sentence "3 tasks …", for the confirmation message. */
   onChange: (change: BulkChange, done: string) => void
+  /** Opens Focus on the unfinished ones, one after another. */
+  onFocus: (ids: string[]) => void
   onExport?: () => void
   onDelete: () => void
   onClose: () => void
 }
 
 /** Sits above the list while selecting: how many tasks are ticked and what to do with them. */
-export function SelectionBar({ selected, total, members, labels, selectAllRef, onSelectAll, onChange, onExport, onDelete, onClose }: SelectionBarProps) {
+export function SelectionBar({ selected, total, members, labels, selectAllRef, onSelectAll, onChange, onFocus, onExport, onDelete, onClose }: SelectionBarProps) {
   const count = selected.length
   const none = count === 0
+  const open = selected.filter((t) => t.status !== 'done').map((t) => t.id)
   const setDue = (due: string | null) => onChange({ due_date: due }, due ? `due ${formatDue(due)}` : 'without a due date')
   return (
-    <div role="group" aria-label="Selected tasks" className="sticky top-0 z-20 -mx-1 mb-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-surface p-2 shadow-card-hover">
-      <label className="flex h-8 cursor-pointer items-center gap-2.5 pr-2 pl-2 text-[13.5px] font-medium">
+    <div role="group" aria-label="Selected tasks" className="sticky top-0 z-20 -mx-1 mb-2 flex flex-wrap items-center gap-y-1.5 rounded-xl bg-surface p-2 shadow-card-hover">
+      <label className="flex h-8 cursor-pointer items-center gap-2.5 pr-1 pl-2 text-[13.5px] font-medium">
         <input
           ref={selectAllRef}
           type="checkbox"
@@ -147,10 +150,14 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
           )}
         </Menu>
       )}
+      <Button size="sm" variant="ghost" disabled={open.length === 0} onClick={() => onFocus(open)}>
+        <Timer className="size-3.5" />
+        Focus
+      </Button>
       {onExport && (
-        <Button size="sm" variant="ghost" disabled={none} onClick={onExport} title="Export selected tasks to CSV">
+        <Button size="sm" variant="ghost" disabled={none} onClick={onExport} aria-label="Export CSV" title="Export selected tasks to CSV">
           <Download className="size-3.5" />
-          Export CSV
+          Export
         </Button>
       )}
       <Button size="sm" variant="ghost" disabled={none} onClick={onDelete}>

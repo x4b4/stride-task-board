@@ -1,9 +1,10 @@
-import { Check, ChevronDown, Pause, Play, Timer, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Pause, Play, Timer, X } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { parseDescription, toggleChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
-import { FOCUS_MINUTES, formatLeft, isRunning, newTimer, pause, start, timeLeft, type FocusTimer } from '../../lib/focusTimer'
+import { formatEstimate } from '../../lib/duration'
+import { focusLengths, formatLeft, isRunning, newTimer, pause, start, timeLeft, type FocusTimer } from '../../lib/focusTimer'
 import type { Task } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
 import { LinkedText } from '../ui/LinkedText'
@@ -54,15 +55,21 @@ export function FocusResume({ task, timer, onOpen, onDismiss }: { task: Task; ti
 }
 
 /** One task, its checklist and a timer. Nothing else on screen. */
-export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
-  task: Task; initialTimer?: FocusTimer; onTimerChange: (timer: FocusTimer) => void; onClose: () => void
+export function FocusView({ task, initialTimer, place, next, onNext, onTimerChange, onClose }: {
+  task: Task; initialTimer?: FocusTimer
+  /** Where this task is among several picked together, such as "2 of 4". */
+  place?: string
+  next?: Task
+  onNext: () => void
+  onTimerChange: (timer: FocusTimer) => void; onClose: () => void
 }) {
   const update = useUpdateTask()
   const setStatus = useSetStatus()
-  const [timer, setTimer] = useState(() => initialTimer ?? newTimer(25))
   const [notesOpen, setNotesOpen] = useState(false)
   const notesId = useId()
-  const { prose, items } = parseDescription(task.description)
+  const { prose, items, estimate } = parseDescription(task.description)
+  const { choices, first } = focusLengths(estimate)
+  const [timer, setTimer] = useState(() => initialTimer ?? newTimer(first))
   const { running, left, clock, syncClock } = useFocusClock(timer, task.title)
   const change = (next: FocusTimer) => {
     setTimer(next)
@@ -78,6 +85,17 @@ export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
         <X className="size-5" />
       </IconButton>
       <div className="m-auto flex w-full max-w-[460px] flex-col items-center px-5 py-16">
+        {place && (
+          <div className="mb-3 flex min-h-8 items-center gap-1 text-[13px] font-medium text-ink-2 tabular">
+            <span>{place}</span>
+            {next && (
+              <Button variant="ghost" size="sm" aria-label={`Next: ${next.title}`} title={next.title} onClick={onNext}>
+                Next
+                <ArrowRight className="size-3.5" />
+              </Button>
+            )}
+          </div>
+        )}
         <h2 className="max-w-full text-center font-display text-[26px] leading-tight font-bold tracking-[-0.02em] break-words sm:text-[32px]">{task.title}</h2>
 
         <div className="relative mt-8 size-52">
@@ -100,9 +118,9 @@ export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
           {running ? 'Pause' : 'Start'}
         </Button>
         <div role="group" aria-label="Minutes" className={cn('mt-3 flex gap-1', running && 'invisible')}>
-          {FOCUS_MINUTES.map((minutes) => (
+          {choices.map((minutes) => (
             <Button key={minutes} variant="ghost" size="sm" aria-pressed={timer.length === minutes * 60_000} onClick={() => change(newTimer(minutes))} className="aria-pressed:bg-surface-2 aria-pressed:text-ink">
-              {minutes} min
+              {minutes < 60 ? `${minutes} min` : formatEstimate(minutes)}
             </Button>
           ))}
         </div>
@@ -134,7 +152,7 @@ export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
         )}
 
         {task.status !== 'done' && (
-          <Button variant="primary" className="mt-8" onClick={() => (onClose(), setStatus(task, 'done'))}>
+          <Button variant="primary" className="mt-8" onClick={() => (next ? onNext() : onClose(), setStatus(task, 'done'))}>
             <Check className="size-4" />
             Mark done
           </Button>
