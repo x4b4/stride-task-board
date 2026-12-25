@@ -70,6 +70,34 @@ test('a week lists all seven days on a phone', async ({ board }) => {
   expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`open a chosen month date as a week on phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+    await board.evaluate(() => localStorage.clear())
+    await board.reload()
+    await board.getByRole('button', { name: 'Calendar view' }).tap()
+    await board.getByRole('button', { name: 'Show all days' }).tap()
+    const search = board.getByLabel('Search tasks').filter({ visible: true })
+    await search.fill('digest')
+    const opener = board.getByRole('button', { name: /Show week of June 30, 2026/ }).filter({ visible: true })
+    expect((await opener.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect((await new AxeBuilder({ page: board }).include('[data-calendar-date]').analyze()).violations).toEqual([])
+    await opener.tap()
+    await expect(board.getByRole('heading', { name: 'Jun 28 – Jul 4, 2026' })).toBeVisible()
+    await expect(board.getByRole('button', { name: /^New task due/ }).filter({ visible: true })).toHaveCount(7)
+    const date = board.locator('[data-calendar-date="2026-06-30"]:visible')
+    await expect(date).toBeFocused()
+    await expect(date).toBeInViewport()
+    await expect(search).toHaveValue('digest')
+    await expect(board.getByRole('button', { name: 'Show all days' })).toHaveCount(0)
+    await board.getByRole('button', { name: 'Month', exact: true }).tap()
+    await expect(board.getByRole('heading', { name: 'June 2026' })).toBeVisible()
+    await expect(board.getByRole('button', { name: 'Show all days' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
 test('calendar lists the month’s busy days on a phone', async ({ board }) => {
   await board.clock.setFixedTime(new Date()) // the day can't change mid-test
   await board.getByRole('button', { name: 'Calendar view' }).tap()

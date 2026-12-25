@@ -510,6 +510,28 @@ test.describe('calendar view', () => {
     })
   }
 
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`open a chosen month date as a week (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      const search = page.getByLabel('Search tasks').filter({ visible: true })
+      await search.fill('digest')
+      expect((await new AxeBuilder({ page }).include('[data-calendar-date]').analyze()).violations).toEqual([])
+      await day(page, '2026-06-30').getByRole('button', { name: /Show week of June 30, 2026/ }).press('Enter')
+      await expect(page.getByRole('heading', { name: 'Jun 28 – Jul 4, 2026' })).toBeVisible()
+      await expect(page.locator('[data-day]')).toHaveCount(7)
+      const date = day(page, '2026-06-30').locator('[data-calendar-date="2026-06-30"]')
+      await expect(date).toBeFocused()
+      await expect(date).toBeInViewport()
+      await expect(search).toHaveValue('digest')
+      await expect(page.getByRole('button', { name: 'Week', exact: true })).toHaveAttribute('aria-pressed', 'true')
+      await page.getByRole('button', { name: 'Month', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'June 2026' })).toBeVisible()
+      await expect(day(page, '2026-06-30').getByRole('button', { name: /Show week of June 30, 2026/ })).toBeVisible()
+      await page.getByRole('button', { name: 'Today', exact: true }).click()
+      await expect(day(page, '2026-06-10').locator('[data-calendar-date="2026-06-10"]')).toBeFocused()
+    })
+  }
+
   test('a dated task jumps to its calendar month, unfolds a busy day and retains the month across views', async ({ page }) => {
     await page.getByRole('button', { name: 'Next month' }).click()
     const cell = day(page, '2026-07-17')
