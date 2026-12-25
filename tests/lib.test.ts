@@ -6,7 +6,7 @@ import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
 import { groupTasks, type Grouping } from '../src/lib/group'
 import { between, columnEdgePosition, GAP, topOf } from '../src/lib/position'
-import { linkify } from '../src/lib/linkify'
+import { linkify, linksIn } from '../src/lib/linkify'
 import { parseQuickAdd, quickAddFields } from '../src/lib/quickAdd'
 import { sortTasks } from '../src/lib/sort'
 import { EMPTY_FILTERS, UNASSIGNED, UNLABELLED, type Filters, type Task } from '../src/lib/types'
@@ -366,6 +366,12 @@ describe('links in comments', () => {
     const s = 'a javascript:alert(1) https://a.com b https://'
     expect(linkify(s).map((p) => p.text).join('')).toBe(s)
     expect(links(s)).toEqual(['https://a.com'])
+  })
+  it('lists each address once, by a short name', () => {
+    expect(linksIn('https://www.a.com/ then http://b.com/x?y=1, https://www.a.com/ again')).toEqual([
+      { href: 'https://www.a.com/', name: 'a.com' }, { href: 'http://b.com/x?y=1', name: 'b.com/x?y=1' },
+    ])
+    expect(linksIn('nothing here')).toEqual([])
   })
 })
 

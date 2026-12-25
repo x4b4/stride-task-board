@@ -4,6 +4,8 @@
 
 ### Added
 
+- Open web links in a task's description and checklist with one click.
+
 - Select a date in Month view to open its week directly.
 
 - **Week** in the calendar shows seven days with whole titles and who has each task. Drag between days as in the month.

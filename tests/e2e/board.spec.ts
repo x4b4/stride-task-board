@@ -2502,3 +2502,27 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
+
+test('links in a description and checklist can be opened', async ({ board }) => {
+  await card(board, 'Design onboarding empty states').click()
+  const panel = board.getByRole('dialog')
+  const links = panel.getByRole('list', { name: 'Links' })
+  await expect(links).toHaveCount(0)
+  await panel.getByLabel('Add a description…').fill('Copy ideas: https://www.example.com/ideas/ and https://example.org/' + 'long'.repeat(40))
+  const step = panel.getByLabel('New checklist item')
+  await step.fill('Read https://example.com/guide')
+  await step.press('Enter')
+
+  await expect(links.getByRole('link')).toHaveCount(2)
+  const link = links.getByRole('link', { name: 'example.com/ideas', exact: true })
+  await expect(link).toHaveAttribute('href', 'https://www.example.com/ideas/')
+  await expect(link).toHaveAttribute('rel', /noopener/)
+  await expect(panel.getByRole('link', { name: 'https://example.com/guide' })).toHaveAttribute('target', '_blank')
+
+  // The words beside a link still tick the step.
+  const box = panel.getByRole('checkbox', { name: 'Read https://example.com/guide' })
+  await panel.getByText('Read https').click({ position: { x: 4, y: 8 } })
+  await expect(box).toBeChecked()
+  expect(await panel.evaluate((el) => [...el.querySelectorAll('div')].every((d) => d.scrollWidth <= d.clientWidth + 1 || getComputedStyle(d).overflowX !== 'auto'))).toBe(true)
+  await expect(new AxeBuilder({ page: board }).include('[role=dialog]').analyze().then((r) => r.violations)).resolves.toEqual([])
+})

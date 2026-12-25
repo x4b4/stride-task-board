@@ -16,3 +16,9 @@ export function linkify(text: string): TextPart[] {
   if (last < text.length) parts.push({ text: text.slice(last) })
   return parts
 }
+
+/** Each address in the text once, with a short name to show for it. */
+export function linksIn(text: string): { href: string; name: string }[] {
+  const hrefs = new Set(linkify(text).flatMap((part) => part.href ?? []))
+  return [...hrefs].map((href) => ({ href, name: href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') }))
+}
