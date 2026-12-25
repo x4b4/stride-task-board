@@ -1,11 +1,19 @@
-import { ArrowDown, ArrowUp, Check, Pencil, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, Pencil, Plus, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { toast } from 'sonner'
 import { checklistMoveTarget, parsePastedChecklist, swapChecklistItems, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { LinkedText } from '../ui/LinkedText'
 
-export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChange: (items: ChecklistItem[]) => boolean }) {
+interface ChecklistProps {
+  items: ChecklistItem[]
+  onChange: (items: ChecklistItem[]) => boolean
+  /** Moves a step out of the list, into a task of its own. */
+  onMakeTask: (index: number) => Promise<void>
+}
+
+export function Checklist({ items, onChange, onMakeTask }: ChecklistProps) {
+  const [making, setMaking] = useState(false)
   const [draft, setDraft] = useState('')
   const [hideDone, setHideDone] = useState(false)
   const [reordering, setReordering] = useState(false)
@@ -76,6 +84,17 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
     if (to !== index && onChange(swapChecklistItems(items, index, to))) {
       moveFocus.current = { index: to, direction }
     }
+  }
+
+  const makeTask = async (index: number, button: HTMLButtonElement) => {
+    setMaking(true)
+    await onMakeTask(index)
+    // The next step takes over this button, so a double click or a held Enter mustn't turn that into a task too.
+    setTimeout(() => setMaking(false), 400)
+    setTimeout(() => {
+      const focused = document.activeElement
+      if (focused === button || focused === document.body) (checkboxRefs.current.get(index) ?? checkboxRefs.current.get(index - 1) ?? inputRef.current)?.focus()
+    })
   }
 
   const finishEdit = () => {
@@ -184,6 +203,18 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
                         </button>
                       )
                     }) : <>
+                      {!item.done && (
+                        <button
+                          type="button"
+                          aria-label={`Make “${item.text}” its own task`}
+                          title="Make it a task"
+                          disabled={!!activeEdit || making}
+                          onClick={(e) => void makeTask(i, e.currentTarget)}
+                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-3 opacity-0 group-hover:opacity-100 hover:text-ink focus:opacity-100 pointer-coarse:opacity-100 disabled:opacity-30"
+                        >
+                          <ArrowUpRight className="size-4" aria-hidden />
+                        </button>
+                      )}
                       <button
                         type="button"
                         ref={(el) => { if (el) editButtons.current.set(i, el); else editButtons.current.delete(i) }}

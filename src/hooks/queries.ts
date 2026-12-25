@@ -3,13 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '../lib/api'
 import { bulkEdits, countTasks, undoOf, type BulkChange } from '../lib/bulk'
-import { parseDescription } from '../lib/checklist'
+import { parseDescription, putStepBack, takeStep, type ChecklistItem } from '../lib/checklist'
 import { STATUS_META } from '../lib/constants'
 import { formatDue } from '../lib/dates'
 import { dropPatch, NOBODY, type DropSpot } from '../lib/dropOn'
 import { columnEdgePosition, topOf, type ColumnEdge } from '../lib/position'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
-import { copyTask } from '../lib/taskCopy'
+import { copyTask, taskFromStep } from '../lib/taskCopy'
 import { maybeStuck, stuckFor } from '../lib/stuck'
 import { readyAfter } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
@@ -456,6 +456,47 @@ export function useCreateTasks() {
     [qc, remove],
   )
   return { create, saving }
+}
+
+/** Turn a checklist step into a task of its own, with one undo for both halves. */
+export function useStepToTask() {
+  const qc = useQueryClient()
+  const update = useUpdateTask()
+  const remove = useDeleteTasks()
+  return useCallback(
+    async (parent: Task, index: number, step: ChecklistItem) => {
+      const tasks = () => qc.getQueryData<Task[]>(keys.tasks) ?? []
+      const describe = (change: (description: string | null) => string | null | undefined) => {
+        const now = tasks().find((t) => t.id === parent.id)
+        const description = now && change(now.description)
+        if (description !== undefined) update(parent.id, { description }, { noUndo: true })
+      }
+      let task: Task
+      try {
+        task = await api.createTask({ ...taskFromStep(parent, step.text), position: topOf(tasks(), 'todo') })
+      } catch (e) {
+        toast.error('Couldn’t create the task', { description: errorText(e) })
+        return
+      }
+      // The step only goes once its task is saved, so it can't be lost.
+      qc.setQueryData<Task[]>(keys.tasks, (cur = []) => (cur.some((t) => t.id === task.id) ? cur : [...cur, task]))
+      let at = index
+      describe((description) => {
+        const taken = takeStep(description, index, step.text)
+        at = taken?.index ?? index
+        return taken?.description
+      })
+      const undo = changes.add(step.text, () => {
+        const now = tasks().find((t) => t.id === parent.id)
+        if (now && (putStepBack(now.description, at, step)?.length ?? 0) > 5000) return 'changed' // no room for it any more
+        const result = undoCreate([task], tasks(), remove)
+        if (result === 'told') describe((description) => putStepBack(description, at, step))
+        return result
+      })
+      undo.toast = toast.success('Now its own task', { description: task.title, action: undoAction(undo) })
+    },
+    [qc, update, remove],
+  )
 }
 
 const UNDO_MS = 6000

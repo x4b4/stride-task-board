@@ -2,7 +2,7 @@ import { format } from 'date-fns'
 import { ArrowRight, ChevronDown, Copy, ExternalLink, Timer, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useTasks, useUpdateTask } from '../../hooks/queries'
+import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useStepToTask, useTasks, useUpdateTask } from '../../hooks/queries'
 import { activityFeed } from '../../lib/activityFeed'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
@@ -24,6 +24,7 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
   const { data: labels = [] } = useLabels()
   const update = useUpdateTask()
   const remove = useDeleteTasks()
+  const stepToTask = useStepToTask()
   const { duplicate, isPending: duplicating } = useDuplicateTask()
   const { data: tasks = [] } = useTasks()
   const waiting = waitingTasks(tasks)
@@ -113,7 +114,7 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
           )}
         </div>
 
-        <Checklist key={task.id} items={items} onChange={(next) => saveDescription(prose, next)} />
+        <Checklist key={task.id} items={items} onChange={(next) => saveDescription(prose, next)} onMakeTask={(i) => stepToTask(task, i, items[i])} />
 
         <div className="mx-5 mt-4 border-y border-line py-3">
           <FieldRow label="Priority">

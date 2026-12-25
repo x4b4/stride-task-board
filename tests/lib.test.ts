@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin } from '../src/lib/calendar'
-import { checklistMoveTarget, parseDescription, parsePastedChecklist, serializeDescription, swapChecklistItems, toggleChecklistItem } from '../src/lib/checklist'
+import { checklistMoveTarget, parseDescription, parsePastedChecklist, putStepBack, serializeDescription, swapChecklistItems, takeStep, toggleChecklistItem } from '../src/lib/checklist'
+import { taskFromStep } from '../src/lib/taskCopy'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
 import { groupTasks, type Grouping } from '../src/lib/group'
@@ -20,6 +21,20 @@ const task = (over: Partial<Task> = {}): Task => ({
 const matchesFilters = (task: Task, filters: Filters) => matchesWithWaiting(task, filters, new Map())
 
 describe('checklist', () => {
+  it('takes one step out and puts it back where it was', () => {
+    const text = 'Notes.\n\n- [x] First\n- [ ] Second\n- [ ] Third\n\nRepeats every week\n\nWaiting on #a'
+    const taken = takeStep(text, 1, 'Second')!
+    expect(taken).toEqual({ index: 1, description: text.replace('- [ ] Second\n', '') })
+    expect(putStepBack(taken.description, taken.index, { text: 'Second', done: false })).toBe(text)
+    expect(takeStep(text, 0, 'Third')?.index).toBe(2) // the list moved on
+    expect(takeStep(text, 1, 'Gone')).toBeUndefined()
+    expect(takeStep('- [ ] Only', 0, 'Only')?.description).toBeNull()
+    expect(putStepBack(null, 4, { text: 'Only', done: false })).toBe('- [ ] Only')
+  })
+  it('makes a step a task that keeps the people, labels and priority but not the date', () => {
+    const made = taskFromStep(task({ title: 'Launch', priority: 'high', due_date: '2026-01-02', assignee_ids: ['m'], label_ids: ['l'], status: 'in_progress' }), 'Write the post')
+    expect(made).toEqual({ title: 'Write the post', description: 'Part of “Launch”', status: 'todo', priority: 'high', due_date: null, assignee_ids: ['m'], label_ids: ['l'] })
+  })
   it('splits prose from items and puts them back together', () => {
     const text = 'Some context.\n\n- [x] First\n- [ ] Second'
     const parsed = parseDescription(text)
