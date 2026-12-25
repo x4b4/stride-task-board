@@ -47,8 +47,8 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
 
   const table = useMemo(() => parseTaskTable(text, { members, labels }), [text, members, labels])
   const { tasks, headings } = useMemo(
-    () => (table ? { tasks: table.tasks, headings: [] } : parseTaskList(text, { members, labels, keep })),
-    [table, text, members, labels, keep],
+    () => (table ? { tasks: table.tasks, headings: [] } : parseTaskList(text, { members, labels, keep, defaultStatus: status })),
+    [table, text, members, labels, keep, status],
   )
   const tooMany = tasks.length > MAX_LIST
   const canSubmit = tasks.length > 0 && !tooMany && !saving && !naming
