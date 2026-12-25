@@ -8,6 +8,7 @@ import { STATUS_META } from '../lib/constants'
 import { formatDue } from '../lib/dates'
 import { dropPatch, NOBODY, type DropSpot } from '../lib/dropOn'
 import { columnEdgePosition, topOf, type ColumnEdge } from '../lib/position'
+import { withMoreSpent } from '../lib/estimate'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask, taskFromStep } from '../lib/taskCopy'
 import { maybeStuck, stuckFor } from '../lib/stuck'
@@ -268,6 +269,22 @@ export function useUpdateTask() {
       return undo
     },
     [qc, mutate],
+  )
+}
+
+/** Add focused minutes to a task. False when it isn't there or has no room for them. */
+export function useAddSpent() {
+  const qc = useQueryClient()
+  const update = useUpdateTask()
+  return useCallback(
+    (id: string, minutes: number): boolean => {
+      const task = qc.getQueryData<Task[]>(keys.tasks)?.find((t) => t.id === id)
+      const description = task && withMoreSpent(task.description, minutes)
+      if (!description || description.length > 5000) return false
+      update(id, { description }, { noUndo: true, errorTitle: 'Couldn’t save the time spent' })
+      return true
+    },
+    [qc, update],
   )
 }
 

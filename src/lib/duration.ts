@@ -1,5 +1,5 @@
 /** Under 100 hours, so a slip of the finger can't fill a column's total. */
-const MAX_MINUTES = 99 * 60 + 59
+export const MAX_MINUTES = 99 * 60 + 59
 /** Offered as one-click choices. */
 export const ESTIMATES = [15, 30, 60, 120, 240, 480]
 

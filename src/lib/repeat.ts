@@ -1,5 +1,5 @@
 import { addDays, addMonths, addWeeks, format, isLastDayOfMonth, isWeekend, lastDayOfMonth, parseISO } from 'date-fns'
-import { parseDescription, serializeDescription } from './checklist'
+import { changeDescription, parseDescription, serializeDescription } from './checklist'
 import type { NewTask, Repeat, Task } from './types'
 
 export const repeatLabel = (repeat: Repeat) => `Every ${repeat}`
@@ -40,6 +40,5 @@ export function nextTask(task: Task, repeat: Repeat, now = new Date()): NewTask 
 
 /** The same description, repeating or not. */
 export function withRepeat(description: string | null, repeat: Repeat | undefined): string | null {
-  const { prose, items, waitsOn, estimate } = parseDescription(description)
-  return serializeDescription(prose, items, repeat, waitsOn, estimate)
+  return changeDescription(description, { repeat })
 }

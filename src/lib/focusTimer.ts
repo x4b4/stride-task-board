@@ -22,6 +22,8 @@ export interface FocusTimer {
   left: number
   /** When it reaches zero. Null while it's stopped. */
   endsAt: number | null
+  /** How much of this run is already added to the task, in ms. */
+  counted?: number
 }
 
 export const newTimer = (minutes: number): FocusTimer => ({ length: minutes * 60_000, left: minutes * 60_000, endsAt: null })
@@ -31,9 +33,19 @@ export const timeLeft = (timer: FocusTimer, now: number) => (timer.endsAt === nu
 export const isRunning = (timer: FocusTimer, now: number) => timer.endsAt !== null && timer.endsAt > now
 
 /** Starts, or carries on. One that has run out starts again. */
-export const start = (timer: FocusTimer, now: number): FocusTimer => ({ ...timer, endsAt: now + (timeLeft(timer, now) || timer.length) })
+export const start = (timer: FocusTimer, now: number): FocusTimer => {
+  const left = timeLeft(timer, now)
+  return left ? { ...timer, endsAt: now + left } : { ...timer, endsAt: now + timer.length, counted: 0 }
+}
 
 export const pause = (timer: FocusTimer, now: number): FocusTimer => ({ ...timer, left: timeLeft(timer, now), endsAt: null })
+
+/** Whole minutes to add to the task, and the timer with them counted so they're added only once. */
+export function countTime(timer: FocusTimer, now: number): { minutes: number; timer: FocusTimer } {
+  const counted = timer.counted ?? 0
+  const minutes = Math.max(0, Math.round((timer.length - timeLeft(timer, now) - counted) / 60_000))
+  return { minutes, timer: minutes ? { ...timer, counted: counted + minutes * 60_000 } : timer }
+}
 
 /** 24:59. Rounds up, so 0:00 means it's over. */
 export function formatLeft(ms: number): string {
@@ -56,11 +68,12 @@ export function parseFocusSession(raw: string | null, workspaceId: string, now =
     const value: unknown = JSON.parse(raw ?? 'null')
     if (!object(value) || value.workspaceId !== workspaceId || typeof value.taskId !== 'string' || !value.taskId ||
         !object(value.timer)) return null
-    const { length, left, endsAt } = value.timer
+    const { length, left, endsAt, counted } = value.timer
     if (!nonnegativeInteger(length) || length === 0 || length % 60_000 !== 0 || length > LONGEST * 60_000 ||
         !nonnegativeInteger(left) || left > length ||
+        (counted !== undefined && (!nonnegativeInteger(counted) || counted > length)) ||
         (endsAt !== null && (!nonnegativeInteger(endsAt) || endsAt > now + length))) return null
-    return { taskId: value.taskId, timer: { length, left, endsAt } }
+    return { taskId: value.taskId, timer: { length, left, endsAt, ...(counted !== undefined && { counted }) } }
   } catch {
     return null
   }
