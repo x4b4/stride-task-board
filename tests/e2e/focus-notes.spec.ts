@@ -1,4 +1,4 @@
-import { card, expect, test } from './helpers'
+import { card, expect, expectFocusClock, savedFocusTimer, test } from './helpers'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`focus notes stay optional and preserve the timer (${colorScheme})`, async ({ board }) => {
@@ -19,6 +19,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(notes).toHaveAttribute('aria-expanded', 'false')
     await expect(link).toHaveCount(0)
     await focus.getByRole('button', { name: 'Start' }).press('Enter')
+    const started = await savedFocusTimer(board)
+    expect(started.endsAt).not.toBeNull()
     await notes.press('Enter')
     await expect(notes).toBeFocused()
     await expect(notes).toHaveAttribute('aria-expanded', 'true')
@@ -29,7 +31,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await board.keyboard.press('Tab')
     await expect(link).toBeFocused()
     await board.clock.runFor(60_000)
-    await expect(timer).toHaveText('24:00')
+    expect(await savedFocusTimer(board)).toEqual(started)
+    await expectFocusClock(board, timer, started.endsAt!)
+    const remaining = await timer.innerText()
+    expect(Number(remaining.split(':')[0])).toBeLessThan(25)
     await focus.getByRole('checkbox').last().click()
     await expect(focus.getByRole('checkbox').last()).toBeChecked()
     await notes.press('Space')
