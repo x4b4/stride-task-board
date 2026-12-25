@@ -916,3 +916,38 @@ test('catch up fits a phone and works by touch', async ({ board }) => {
   await dialog.getByRole('button', { name: 'Tomorrow' }).tap()
   await expect(dialog.getByText('All caught up.')).toBeVisible()
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`Escape discards task edits without saving (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    const original = 'Design onboarding empty states'
+    await board.getByText(original, { exact: true }).tap()
+    const panel = board.getByRole('dialog')
+    const title = panel.getByLabel('Task title')
+    const description = panel.getByLabel('Add a description…')
+    const originalDescription = await description.inputValue()
+    await title.fill('Cancelled title')
+    await title.press('Escape')
+    await expect(panel).toBeVisible()
+    await expect(title).toHaveValue(original)
+    await description.fill('Discard these notes\n- [ ] Discarded checklist step')
+    await description.press('Escape')
+    await expect(description).toHaveValue(originalDescription)
+    await expect(panel.getByText('Discarded checklist step')).toHaveCount(0)
+    await board.reload()
+    await expect(title).toHaveValue(original)
+    await expect(description).toHaveValue(originalDescription)
+    await expect(panel.getByText('Discarded checklist step')).toHaveCount(0)
+    await expect(panel.getByText('renamed this to')).toHaveCount(0)
+    // A later normal edit still saves.
+    await title.fill('Kept title')
+    await title.press('Enter')
+    await expect(panel.getByText('“Kept title”', { exact: true })).toBeVisible()
+    await description.fill('Kept notes')
+    await description.press('ControlOrMeta+Enter')
+    await board.reload()
+    await expect(title).toHaveValue('Kept title')
+    await expect(description).toHaveValue('Kept notes')
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}

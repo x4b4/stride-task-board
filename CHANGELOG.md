@@ -119,6 +119,8 @@
 
 ### Fixed
 
+- Pressing Escape while editing a task title or description now discards the draft instead of saving it.
+
 - The small text in messages was too dark to read in dark mode.
 - The New task and Filter buttons' accessible names now match their visible text, for people using voice control.
 - The `Ctrl` key hints shown on Windows and Linux were too faint.

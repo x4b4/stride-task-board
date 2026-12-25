@@ -163,6 +163,7 @@ function EditableText({
   const [draft, setDraft] = useState(value)
   const [savedValue, setSavedValue] = useState(value)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const cancelled = useRef(false)
   // Pick up external changes (e.g. realtime update from another tab).
   if (value !== savedValue) {
     setSavedValue(value)
@@ -178,6 +179,11 @@ function EditableText({
   }, [draft])
 
   const commit = () => {
+    // Escape blurs synchronously, before React has restored the saved draft.
+    if (cancelled.current) {
+      cancelled.current = false
+      return
+    }
     const next = multiline ? draft.trim() : draft.replace(/\s+/g, ' ').trim()
     if (required && !next) return setDraft(value)
     if (next !== value) onSave(next)
@@ -196,6 +202,7 @@ function EditableText({
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation()
+          cancelled.current = true
           setDraft(value)
           e.currentTarget.blur()
         } else if (e.key === 'Enter' && (!multiline || e.metaKey || e.ctrlKey)) {
