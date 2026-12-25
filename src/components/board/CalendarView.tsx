@@ -1,11 +1,13 @@
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { addDays, format } from 'date-fns'
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
+import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin, type CalendarDay, type CalendarSpan } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
 import { getDueState, todayISO } from '../../lib/dates'
+import { formatEstimate } from '../../lib/duration'
+import { DAY_LENGTHS } from '../../lib/planDates'
 import { CALENDAR_KEY, prefs } from '../../lib/storage'
 import { forCalendar } from '../../lib/taskIcs'
 import type { Task, TeamMember } from '../../lib/types'
@@ -39,11 +41,13 @@ interface CalendarViewProps {
   onReschedule: (task: Task, due: string | null) => void
   onAdd: (due: string) => void
   onShowUndated: () => void
+  /** Gives these tasks dates, with at most this many minutes a day for each person. */
+  onPlan: (tasks: Task[], perDay: number) => void
   onExport: () => void
 }
 
 /** Tasks by due date: a month or week grid on wide screens, and a list of days on phones. */
-export function CalendarView({ tasks, date, onDateChange, members, showAllDays, onShowAllDaysChange, targetTaskId, onTargetShown, onOpen, onMenu, onReschedule, onAdd, onShowUndated, onExport }: CalendarViewProps) {
+export function CalendarView({ tasks, date, onDateChange, members, showAllDays, onShowAllDaysChange, targetTaskId, onTargetShown, onOpen, onMenu, onReschedule, onAdd, onShowUndated, onPlan, onExport }: CalendarViewProps) {
   const root = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const monthTrigger = useRef<HTMLButtonElement>(null)
@@ -87,6 +91,11 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
     prefs.set(CALENDAR_KEY, 'week')
     onDateChange(day.date)
     setDateRequest({ iso: day.iso })
+  }
+
+  const plan = (perDay: number) => {
+    heading.current?.focus() // the button goes away with the last undated task
+    onPlan(undated, perDay)
   }
 
   // The same feel as the board: a few px before a mouse drag, press-and-hold on touch.
@@ -152,9 +161,12 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
           Export
         </Button>
         {undated.length > 0 && (
-          <button type="button" onClick={onShowUndated} className="h-8 rounded-lg px-2 text-[13px] font-medium text-accent-ink hover:bg-accent-soft sm:hidden">
-            {undated.length} without a due date
-          </button>
+          <div className="flex w-full items-center justify-between sm:hidden">
+            <button type="button" onClick={onShowUndated} className="h-8 rounded-lg px-2 text-[13px] font-medium text-accent-ink hover:bg-accent-soft">
+              {undated.length} without a due date
+            </button>
+            <PlanButton onPlan={plan} />
+          </div>
         )}
       </div>
 
@@ -177,7 +189,7 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
           if (due !== dragged.due_date) onReschedule(dragged, due)
         }}
       >
-        {undated.length > 0 && <NoDateTray tasks={undated} onOpen={onOpen} onShowAll={onShowUndated} />}
+        {undated.length > 0 && <NoDateTray tasks={undated} onOpen={onOpen} onShowAll={onShowUndated} onPlan={plan} />}
         <div className="scrollbar-thin hidden min-h-0 flex-1 overflow-auto rounded-2xl bg-surface shadow-card sm:block">
           <table className="h-full w-full table-fixed border-collapse" aria-label={`Tasks due ${byWeek ? '' : 'in '}${title}`}>
             <thead>
@@ -276,7 +288,7 @@ function MonthChooser({ month, onChoose }: { month: Date; onChoose: (month: Date
 }
 
 /** Tasks still to plan, ready to drag onto a day. Dropping one here takes its date off. */
-function NoDateTray({ tasks, onOpen, onShowAll }: { tasks: Task[]; onOpen: (id: string) => void; onShowAll: () => void }) {
+function NoDateTray({ tasks, onOpen, onShowAll, onPlan }: { tasks: Task[]; onOpen: (id: string) => void; onShowAll: () => void; onPlan: (perDay: number) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: NO_DATE })
   return (
     <section
@@ -294,7 +306,38 @@ function NoDateTray({ tasks, onOpen, onShowAll }: { tasks: Task[]; onOpen: (id: 
           </li>
         ))}
       </ul>
+      <PlanButton onPlan={onPlan} />
     </section>
+  )
+}
+
+/** Finds a day for every task without one. */
+function PlanButton({ onPlan }: { onPlan: (perDay: number) => void }) {
+  return (
+    <Popover
+      align="end"
+      className="w-60 p-3"
+      trigger={({ open, toggle }) => (
+        <Button size="sm" aria-expanded={open} onClick={toggle}>
+          <CalendarCheck className="size-4" aria-hidden />
+          Plan for me
+        </Button>
+      )}
+    >
+      {(close) => (
+        <div role="group" aria-label="Most work per person a day">
+          <p className="text-[13px] font-medium text-ink-2" aria-hidden>Most work per person a day</p>
+          <div className="mt-2 grid grid-cols-4 gap-1">
+            {DAY_LENGTHS.map((m) => (
+              <button key={m} type="button" onClick={() => (close(), onPlan(m))}
+                className="h-10 rounded-lg bg-surface-2 text-[14px] font-semibold text-ink hover:bg-accent-soft hover:text-accent-ink">
+                {formatEstimate(m)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </Popover>
   )
 }
 

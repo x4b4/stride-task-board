@@ -138,6 +138,7 @@ Calendar view shows the month, with each task on its due date. Search and filter
 - **Busy days** show the first three tasks. **More** shows the rest.
 - **Use your own calendar app:** **Export** saves unfinished tasks from every month as a calendar file (.ics). Open or import it in Apple, Google or Outlook Calendar. It's a copy, so later changes in Stride need a new export.
 - **Plan tasks without a due date:** drag them from the strip above the days onto a day. Drag a task back to the strip to take its date off. On a phone, tap **without a due date** to list them.
+- **Plan for me** gives each of those tasks a weekday. Pick the most work each person should have in a day. It counts tasks that already have a date, starts with high priority, and puts a task after the ones it waits on. One with no **Time needed** counts as 25 minutes. After noon it starts with the next day. One **Undo** takes all the dates off. Search or filter first to plan only some tasks.
 
 On a phone it's a list of the days that have something due. Tap **Show all days** to plan something on an empty date, including a future month.
 

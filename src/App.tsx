@@ -21,12 +21,12 @@ import { FocusResume, FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
-import { canUndo, undoLast, useAddSpent, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
+import { canUndo, undoLast, useAddSpent, useBulkUpdate, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { SearchWords } from './hooks/useSearchWords'
 import { useTheme } from './hooks/useTheme'
-import { todayISO } from './lib/dates'
+import { formatDue, todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
 import { tasksIcs } from './lib/taskIcs'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
@@ -37,6 +37,7 @@ import { chimeAt } from './lib/chime'
 import { countTime, focusPlace, readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
 import { isShareHash, readShare } from './lib/shareLink'
+import { planDates } from './lib/planDates'
 import { waitingTasks } from './lib/waiting'
 import { CARDS_KEY, prefs, SIDEBAR_KEY, SOUND_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, STATUSES, type Filters, type NewTask, type Status, type Task } from './lib/types'
@@ -135,6 +136,7 @@ function Workspace({ userId }: { userId: string }) {
   const { theme, toggle: toggleTheme } = useTheme()
   const toggleDone = useToggleDone()
   const reschedule = useReschedule()
+  const updateTasks = useBulkUpdate()
   const dropOn = useDropOn()
   const [carried, setCarried] = useState<Carried | null>(null)
   const [creating, setCreating] = useState<{ status: Status; due?: string; opener?: HTMLElement } | null>(null)
@@ -465,6 +467,12 @@ function Workspace({ userId }: { userId: string }) {
               onOpen={setOpenTaskId}
               onMenu={openTouchMenu}
               onReschedule={reschedule}
+              onPlan={(tasks, perDay) => {
+                const dueDates = planDates(tasks, allTasks, waiting, perDay)
+                const days = [...dueDates.values()].sort()
+                updateTasks(tasks, { dueDates }, `planned, ${days[0] === days.at(-1) ? '' : `${formatDue(days[0])} to `}${formatDue(days.at(-1)!)}`)
+                setCalendarDate(parseISO(days[0]))
+              }}
               onExport={() => download(`stride-calendar-${todayISO()}.ics`, tasksIcs(visibleTasks, allTasks), 'text/calendar')}
               onAdd={(due) => setCreating({ status: 'todo', due })}
               onShowUndated={() => (setFilters({ ...filters, statuses: filters.statuses.length ? filters.statuses : STATUSES.filter((s) => s !== 'done'), due: ['none'] }), changeView('list'))}
