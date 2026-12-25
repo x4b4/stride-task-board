@@ -1738,6 +1738,30 @@ test('plan today or the next seven days from any view', async ({ board }) => {
   await expect(board.getByRole('button', { name: 'Remove filter: Next 7 days' })).toBeVisible()
 })
 
+test('small cards fit more on the board, and are remembered', async ({ board }) => {
+  const keyboard = card(board, 'Keyboard shortcuts for the whole board')
+  const height = async () => (await keyboard.boundingBox())!.height
+  const full = await height()
+  await board.getByLabel('Board options').click()
+  await board.getByRole('button', { name: 'Small cards' }).click()
+  await expect.poll(height).toBeLessThan(full * 0.7)
+  // The essentials stay, with the label's name for screen readers.
+  await expect(keyboard.getByRole('img', { name: 'Feature' })).toBeVisible()
+  await expect(keyboard).toContainText('Tomorrow')
+  await expect(keyboard).toContainText('3/4')
+  await expect(keyboard.getByLabel('Assigned to Ava Chen, Leo Park')).toBeVisible()
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+  await board.reload()
+  await expect.poll(height).toBeLessThan(full * 0.7)
+
+  await card(board, 'Weekly digest email').getByRole('button', { name: /^Mark/ }).click()
+  await expect(column(board, 'Done').getByText('Weekly digest email')).toBeVisible()
+  await board.keyboard.press('Control+k')
+  await board.keyboard.type('full cards')
+  await board.keyboard.press('Enter')
+  await expect.poll(height).toBe(full)
+})
+
 test('a status update can be read, edited and copied', async ({ board, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await card(board, 'Weekly digest email').getByRole('button', { name: /^Mark/ }).click()

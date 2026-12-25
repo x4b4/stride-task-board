@@ -38,7 +38,7 @@ interface ColumnProps extends CardLookups {
   onTick: (id: string) => void
 }
 
-export function Column({ status, tasks, shown = tasks.length, onFold, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, members, labels, waiting, stuck }: ColumnProps) {
+export function Column({ status, tasks, shown = tasks.length, onFold, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, members, labels, waiting, stuck, small }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: 'column' } })
   const meta = STATUS_META[status]
   const [adding, setAdding] = useState(false)
@@ -86,9 +86,9 @@ export function Column({ status, tasks, shown = tasks.length, onFold, totalInCol
           <SortableContext items={visible.map((t) => t.id)} strategy={verticalListSortingStrategy}>
             {visible.map((task) =>
               ticked ? (
-                <TickTaskCard key={task.id} task={task} ticked={ticked.has(task.id)} onTick={onTick} members={members} labels={labels} waiting={waiting} stuck={stuck} />
+                <TickTaskCard key={task.id} task={task} ticked={ticked.has(task.id)} onTick={onTick} members={members} labels={labels} waiting={waiting} stuck={stuck} small={small} />
               ) : (
-                <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onMenu={onMenu} onTick={onTick} onToggleDone={onToggleDone} members={members} labels={labels} waiting={waiting} stuck={stuck} />
+                <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onMenu={onMenu} onTick={onTick} onToggleDone={onToggleDone} members={members} labels={labels} waiting={waiting} stuck={stuck} small={small} />
               ),
             )}
           </SortableContext>
@@ -139,7 +139,7 @@ function EmptyColumn({ status, filtered, highlight }: { status: Status; filtered
   )
 }
 
-interface QuickAddProps extends Omit<CardLookups, 'waiting' | 'stuck'> {
+interface QuickAddProps extends Pick<CardLookups, 'members' | 'labels'> {
   status: Status
   onSubmit: (task: NewTask) => void
   onPasteList: (status: Status, text: string) => void

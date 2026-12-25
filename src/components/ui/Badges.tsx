@@ -78,6 +78,11 @@ export function LabelPill({ label, className }: { label: Pick<Label, 'name' | 'c
   )
 }
 
+/** A label where there's no room for its name. */
+export function LabelDot({ label }: { label: Pick<Label, 'name' | 'color'> }) {
+  return <span role="img" aria-label={label.name} title={label.name} className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: label.color }} />
+}
+
 /** The status ring as a button: one click completes a task or reopens it. */
 export function CompleteButton({ status, title, onToggle, size = 18 }: { status: Status; title: string; onToggle: () => void; size?: number }) {
   const done = status === 'done'

@@ -80,7 +80,7 @@ interface BoardProps extends CardLookups {
   onExportTasks?: (tasks: Task[]) => void
 }
 
-export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onCarry, onDropOn, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, onTickedChange, onExportTasks, members, labels, waiting, stuck }: BoardProps) {
+export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, onMove, onCarry, onDropOn, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, onTickedChange, onExportTasks, members, labels, waiting, stuck, small }: BoardProps) {
   const baseColumns = useMemo(() => groupByStatus(tasks), [tasks])
   // While dragging we render from a local copy so cards can hop between
   // columns instantly; on drop it's discarded in favour of the (already
@@ -359,12 +359,13 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
               waiting={waiting}
               stuck={stuck}
               labels={labels}
+              small={small}
             />
           ))}
         </div>
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
-        {activeTask && <DragPreviewCard shrinkTo={spot && grip} task={activeTask} members={members} labels={labels} waiting={waiting} stuck={stuck} />}
+        {activeTask && <DragPreviewCard shrinkTo={spot && grip} task={activeTask} members={members} labels={labels} waiting={waiting} stuck={stuck} small={small} />}
       </DragOverlay>
     </DndContext>
   )

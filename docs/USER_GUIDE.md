@@ -53,6 +53,8 @@ New tasks appear at the top of their column.
 
 **Done** shows the ten tasks at the top. **Show more** at the bottom of the column opens the rest, and a search always looks through all of them.
 
+**Small cards** in **Board options** fits more on screen: labels become colored squares, and descriptions, comments and tickable steps stay inside the task. This browser remembers it.
+
 The circle also shows progress: dashed for To Do, half full for In Progress, three quarters for In Review and a tick for Done.
 
 ## Task details
