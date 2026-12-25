@@ -65,7 +65,7 @@ The circle also shows progress: dashed for To Do, half full for In Progress, thr
 
 Click a card to open it. Changes save as you go; there's no save button. The browser's Back button closes it. Each task has its own address, so you can bookmark one in this browser.
 
-- **Title and description:** click the text to edit. `Esc` cancels. Web links in a description appear under it, ready to open. Addresses containing login credentials or ambiguous separators stay as text.
+- **Title and description:** click the text to edit. `Esc` cancels. Web links in a description appear under it, ready to open. Start a line with `-`, `1.`, `#` or `>` for a list, heading or quote, and use `**bold**`, `*italic*`, `` `code` `` or `[name](address)` inside it. Addresses containing login credentials or ambiguous separators stay as text.
 - **Checklist:** type an item and press `Enter`, or paste a list of steps (one per line, with optional checkmarks). Use the pencil to edit an item in place, or the arrow to make it a task of its own. Choose **Reorder**, then use the arrows to move steps; hidden completed steps keep their places. Choose **Reorder** again to finish. The card shows how many are done; click that count to tick items without opening the task. **Hide done** keeps finished steps out of the way; **Show done** brings them back in their original order. Pasting lines like `- [ ] Call Sam` into the description turns them into items.
 - **Due date:** pick a date, or use Today, Tomorrow or In a week.
 - **Time needed:** pick a length, or type one such as `1h 30m`. It shows on the card, and the top of each board column adds up the tasks you see there. Time you [focus](#focusing-on-one-task) on the task shows beside it, red when it's over. Click that to correct or clear it.

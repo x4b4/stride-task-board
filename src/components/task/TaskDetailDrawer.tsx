@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { ArrowRight, ChevronDown, Copy, ExternalLink, Timer, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Copy, ExternalLink, Pencil, Timer, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useStepToTask, useTasks, useUpdateTask } from '../../hooks/queries'
@@ -8,6 +8,7 @@ import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { changeDescription, parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
 import { formatDue, timeAgo } from '../../lib/dates'
 import { linksIn } from '../../lib/linkify'
+import { hasFormatting, parseMarkdown } from '../../lib/markdown'
 import { MOD } from '../../lib/platform'
 import { withEstimate } from '../../lib/estimate'
 import { withRepeat } from '../../lib/repeat'
@@ -15,6 +16,7 @@ import { heldUpBy, waitChoices, waitingTasks, withWaiting } from '../../lib/wait
 import type { Activity, Comment, Priority, Repeat, Status, Task } from '../../lib/types'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
+import { FormattedText } from '../ui/FormattedText'
 import { LinkedText } from '../ui/LinkedText'
 import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
@@ -33,6 +35,10 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
   const heldUp = heldUpBy(task.id, tasks, waiting)
   const { prose, items, repeat, waitsOn: waitIds, estimate, spent } = parseDescription(task.description)
   const links = linksIn(prose)
+  const blocks = parseMarkdown(prose)
+  const formatted = hasFormatting(blocks)
+  const [editing, setEditing] = useState(false)
+  const editRef = useRef<HTMLButtonElement>(null)
   const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat, nextEstimate = estimate, nextSpent = spent) => {
     const description = serializeDescription(nextProse, nextItems, nextRepeat, waitIds, nextEstimate, nextSpent)
     if ((description?.length ?? 0) > 5000) {
@@ -91,22 +97,40 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
             required
             maxLength={200}
             className="font-display text-[24px] leading-tight font-bold tracking-[-0.02em]"
-            onSave={(title) => update(task.id, { title })}
+            onSave={(title) => void update(task.id, { title })}
           />
-          <EditableText
-            key={`desc-${task.id}`}
-            value={prose}
-            placeholder="Add a description…"
-            multiline
-            maxLength={5000}
-            className="mt-2 min-h-[48px] text-[14px] leading-relaxed text-ink-2"
-            onSave={(d) => {
-              // A checklist typed as Markdown joins the items below.
-              const typed = parseDescription(d)
-              saveDescription(typed.prose, [...items, ...typed.items], typed.repeat ?? repeat, typed.estimate ?? estimate, typed.spent ?? spent)
-            }}
-          />
-          {links.length > 0 && (
+          {formatted && !editing ? (
+            // The button does the same for a keyboard.
+            <div className="group relative mt-2 min-h-[48px] cursor-text pr-9 text-[14px] leading-relaxed text-ink-2"
+              onClick={(e) => {
+                if (!(e.target as Element).closest('a, pre') && getSelection()?.isCollapsed !== false) setEditing(true)
+              }}>
+              <FormattedText blocks={blocks} />
+              <IconButton ref={editRef} label="Edit description" className="absolute -top-1 -right-1" onClick={() => setEditing(true)}>
+                <Pencil className="size-3.5" />
+              </IconButton>
+            </div>
+          ) : (
+            <EditableText
+              key={`desc-${task.id}`}
+              value={prose}
+              placeholder="Add a description…"
+              multiline
+              autoFocus={editing}
+              maxLength={5000}
+              className="mt-2 min-h-[48px] text-[14px] leading-relaxed text-ink-2"
+              onSave={(d) => {
+                // A checklist typed as Markdown joins the items below.
+                const typed = parseDescription(d)
+                return saveDescription(typed.prose, [...items, ...typed.items], typed.repeat ?? repeat, typed.estimate ?? estimate, typed.spent ?? spent)
+              }}
+              onDone={(byKey) => {
+                setEditing(false)
+                if (byKey) window.setTimeout(() => editRef.current?.focus(), 0)
+              }}
+            />
+          )}
+          {links.length > 0 && !(formatted && !editing) && (
             <ul aria-label="Links" className="mt-1.5 flex flex-wrap gap-1.5">
               {links.map(({ href, name }) => (
                 <li key={href} className="max-w-full">
@@ -175,6 +199,8 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
 function EditableText({
   value,
   onSave,
+  onDone,
+  autoFocus,
   placeholder,
   multiline,
   required,
@@ -182,7 +208,10 @@ function EditableText({
   className,
 }: {
   value: string
-  onSave: (v: string) => void
+  /** False when it couldn't be saved, to keep what was typed. */
+  onSave: (v: string) => boolean | void
+  onDone?: (byKey: boolean) => void
+  autoFocus?: boolean
   placeholder: string
   multiline?: boolean
   required?: boolean
@@ -193,6 +222,7 @@ function EditableText({
   const [savedValue, setSavedValue] = useState(value)
   const ref = useRef<HTMLTextAreaElement>(null)
   const cancelled = useRef(false)
+  const byKey = useRef(false)
   // Pick up external changes (e.g. realtime update from another tab).
   if (value !== savedValue) {
     setSavedValue(value)
@@ -207,15 +237,23 @@ function EditableText({
     el.style.height = `${el.scrollHeight}px`
   }, [draft])
 
+  useEffect(() => {
+    if (!autoFocus) return
+    const el = ref.current
+    el?.focus({ preventScroll: true })
+    el?.setSelectionRange(el.value.length, el.value.length)
+  }, [autoFocus])
+
   const commit = () => {
+    const done = () => onDone?.(byKey.current)
     // Escape blurs synchronously, before React has restored the saved draft.
     if (cancelled.current) {
       cancelled.current = false
-      return
+      return done()
     }
     const next = multiline ? draft.trim() : draft.replace(/\s+/g, ' ').trim()
     if (required && !next) return setDraft(value)
-    if (next !== value) onSave(next)
+    if (next === value || onSave(next) !== false) done()
   }
 
   return (
@@ -227,15 +265,16 @@ function EditableText({
       placeholder={placeholder}
       aria-label={placeholder}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
+      onBlur={() => (commit(), (byKey.current = false))}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation()
-          cancelled.current = true
+          cancelled.current = byKey.current = true
           setDraft(value)
           e.currentTarget.blur()
         } else if (e.key === 'Enter' && (!multiline || e.metaKey || e.ctrlKey)) {
           e.preventDefault()
+          byKey.current = true
           e.currentTarget.blur()
         }
       }}

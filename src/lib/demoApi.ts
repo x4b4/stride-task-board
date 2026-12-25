@@ -331,7 +331,7 @@ function seed(): Store {
     due: 1, who: [ava, leo], tags: [feature],
   })
   const digest = task('in_review', 'Weekly digest email', {
-    d: 'Summarise completed and overdue tasks every Monday morning.', due: 2, who: [ava], tags: [feature],
+    d: 'Sent every Monday morning:\n\n- **Finished** last week\n- **Overdue**, and who has it\n- Due in the next 7 days', due: 2, who: [ava], tags: [feature],
   })
   task('done', 'Keep every guest’s data private', { p: 'high', due: -3, who: [leo] })
   task('done', 'Pick a name and draw the logo', { who: [mia], tags: [design] })

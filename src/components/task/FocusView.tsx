@@ -5,8 +5,10 @@ import { parseDescription, toggleChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { formatEstimate } from '../../lib/duration'
 import { focusLengths, formatLeft, isRunning, newTimer, pause, start, timeLeft, type FocusTimer } from '../../lib/focusTimer'
+import { parseMarkdown } from '../../lib/markdown'
 import type { Task } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
+import { FormattedText } from '../ui/FormattedText'
 import { LinkedText } from '../ui/LinkedText'
 import { FullScreen } from '../ui/Overlay'
 
@@ -117,6 +119,7 @@ export function FocusView({ task, timer: saved, place, next, sound, onSoundChang
   const notesId = useId()
   const toastClearance = useFocusToastClearance(!!place)
   const { prose, items, estimate, spent } = parseDescription(task.description)
+  const notes = parseMarkdown(prose)
   const { choices, first } = focusLengths(estimate)
   const [unused] = useState(() => newTimer(first))
   const timer = saved ?? unused
@@ -190,8 +193,8 @@ export function FocusView({ task, timer: saved, place, next, sound, onSoundChang
               Notes
               <ChevronDown className={cn('size-4 shrink-0 transition-transform', notesOpen && 'rotate-180')} aria-hidden />
             </button>
-            <div id={notesId} hidden={!notesOpen} className="px-3 pb-3 whitespace-pre-wrap text-[14px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
-              <LinkedText text={prose} />
+            <div id={notesId} hidden={!notesOpen} className="px-3 pb-3 text-[14px] leading-relaxed text-ink-2">
+              <FormattedText blocks={notes} />
             </div>
           </div>
         )}
