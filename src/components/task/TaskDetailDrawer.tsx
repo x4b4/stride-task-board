@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { ArrowRight, ChevronDown, Copy, Timer, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Copy, ExternalLink, Timer, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useTasks, useUpdateTask } from '../../hooks/queries'
@@ -7,13 +7,14 @@ import { activityFeed } from '../../lib/activityFeed'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
 import { formatDue, timeAgo } from '../../lib/dates'
-import { linkify } from '../../lib/linkify'
+import { linksIn } from '../../lib/linkify'
 import { MOD } from '../../lib/platform'
 import { withRepeat } from '../../lib/repeat'
 import { heldUpBy, waitChoices, waitingTasks, withWaiting } from '../../lib/waiting'
 import type { Activity, Comment, Priority, Repeat, Status, Task } from '../../lib/types'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
+import { LinkedText } from '../ui/LinkedText'
 import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
 import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker, TaskChip, WaitPicker } from './fields'
@@ -29,6 +30,7 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
   const waitsOn = waiting.get(task.id) ?? []
   const heldUp = heldUpBy(task.id, tasks, waiting)
   const { prose, items, repeat, waitsOn: waitIds } = parseDescription(task.description)
+  const links = linksIn(prose)
   const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat) => {
     const description = serializeDescription(nextProse, nextItems, nextRepeat, waitIds)
     if ((description?.length ?? 0) > 5000) {
@@ -96,6 +98,19 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
               saveDescription(typed.prose, [...items, ...typed.items], typed.repeat ?? repeat)
             }}
           />
+          {links.length > 0 && (
+            <ul aria-label="Links" className="mt-1.5 flex flex-wrap gap-1.5">
+              {links.map(({ href, name }) => (
+                <li key={href} className="max-w-full">
+                  <a href={href} target="_blank" rel="noopener noreferrer nofollow" title={href}
+                    className="flex min-h-8 items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 text-[13px] font-medium text-accent-ink hover:underline pointer-coarse:min-h-11">
+                    <span className="truncate">{name}</span>
+                    <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <Checklist key={task.id} items={items} onChange={(next) => saveDescription(prose, next)} />
@@ -345,15 +360,7 @@ function CommentRow({ comment, onDelete }: { comment: Comment; onDelete: () => v
         </button>
       </div>
       <p className="text-[14px] leading-relaxed whitespace-pre-wrap break-words text-ink">
-        {linkify(comment.body).map((part, i) =>
-          part.href ? (
-            <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-accent-ink underline underline-offset-2">
-              {part.text}
-            </a>
-          ) : (
-            part.text
-          ),
-        )}
+        <LinkedText text={comment.body} />
       </p>
     </li>
   )

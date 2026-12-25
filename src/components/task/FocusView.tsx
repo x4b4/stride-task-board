@@ -6,6 +6,7 @@ import { cn } from '../../lib/cn'
 import { FOCUS_MINUTES, formatLeft, isRunning, newTimer, pause, start, timeLeft, type FocusTimer } from '../../lib/focusTimer'
 import type { Task } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
+import { LinkedText } from '../ui/LinkedText'
 import { FullScreen } from '../ui/Overlay'
 
 const RING = 2 * Math.PI * 54
@@ -110,7 +111,7 @@ export function FocusView({ task, initialTimer, onTimerChange, onClose }: {
               <li key={i}>
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-[15.5px] hover:bg-surface-2/60">
                   <input type="checkbox" checked={item.done} onChange={() => tick(i)} className="size-[18px] shrink-0 accent-accent" />
-                  <span className={cn('min-w-0 break-words', item.done && 'text-ink-3 line-through')}>{item.text}</span>
+                  <span className={cn('min-w-0 break-words', item.done && 'text-ink-3 line-through')}><LinkedText text={item.text} /></span>
                 </label>
               </li>
             ))}

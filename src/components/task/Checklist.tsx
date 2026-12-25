@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { toast } from 'sonner'
 import { checklistMoveTarget, parsePastedChecklist, swapChecklistItems, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
+import { LinkedText } from '../ui/LinkedText'
 
 export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChange: (items: ChecklistItem[]) => boolean }) {
   const [draft, setDraft] = useState('')
@@ -167,7 +168,7 @@ export function Checklist({ items, onChange }: { items: ChecklistItem[]; onChang
                       >
                         {item.done && <Check className="size-3" strokeWidth={3} />}
                       </span>
-                      <span className={cn('min-w-0 text-[14px] break-words', item.done && 'text-ink-3 line-through decoration-ink-3/40')}>{item.text}</span>
+                      <span className={cn('min-w-0 text-[14px] break-words', item.done && 'text-ink-3 line-through decoration-ink-3/40')}><LinkedText text={item.text} /></span>
                     </label>
                     {reordering ? ([-1, 1] as const).map((direction) => {
                       const Icon = direction === -1 ? ArrowUp : ArrowDown
