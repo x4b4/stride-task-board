@@ -4,6 +4,8 @@
 
 ### Added
 
+- Demo boards open and save without internet. Before, changes made offline were lost if you closed the tab.
+
 - A soft chime when the focus timer ends, even from another tab. The speaker button turns it off.
 
 - Select tasks and choose **Share** to copy a link. Whoever opens it can add them to their own board.

@@ -30,6 +30,7 @@ src/
     task/              Create form, list of tasks, details panel, focus screen, checklist, field pickers
     layout/            Sidebar, Toolbar, CommandMenu, PaperBoard, ShortcutsDialog, loading and error screens
     ui/                Buttons, badges, avatars, dialogs, popover, logo
+  sw.js                Opens demo boards offline. vite.config.ts fills in the file names
 supabase/              Database schema and migrations
 tests/                 Unit tests
   e2e/                 Browser tests, run against the built demo

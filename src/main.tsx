@@ -7,12 +7,21 @@ import { Toaster } from 'sonner'
 import App from './App'
 import { GuestSessionProvider } from './hooks/useGuestSession'
 import './index.css'
+import { isDemo } from './lib/mode'
+
+// A demo board is in this browser, so it never waits for a connection.
+const networkMode = isDemo ? 'always' : 'online'
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true },
+    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true, networkMode },
+    mutations: { networkMode },
   },
 })
+
+if (isDemo && import.meta.env.PROD) {
+  navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

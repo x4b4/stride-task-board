@@ -4,7 +4,7 @@
 
 Stride opens with a sample board, so there's something to try straight away. Change it, delete it or build on it. Nothing needs an account.
 
-In demo mode (the sidebar footer says **Demo board**) your tasks are saved in this browser only. Clearing your browsing data removes them, so [save a backup](#backing-up) of anything you'd miss.
+In demo mode (the sidebar footer says **Demo board**) your tasks are saved in this browser only, and it works without internet after your first visit. Clearing your browsing data removes them, so [save a backup](#backing-up) of anything you'd miss.
 
 Click the board's name to change it. The name is remembered in this browser only.
 
