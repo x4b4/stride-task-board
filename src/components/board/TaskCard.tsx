@@ -46,7 +46,7 @@ const ownPress = {
 export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, small, onToggleDone, onMenu, ticked }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
-  const { prose, items, repeat, estimate } = useMemo(() => parseDescription(task.description), [task.description])
+  const { prose, items, repeat, estimate, spent } = useMemo(() => parseDescription(task.description), [task.description])
   const done = task.status === 'done'
   const waitsOn = waiting.get(task.id)
   const [stepsOpen, setStepsOpen] = useState(false)
@@ -85,7 +85,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {/* Normal is the default, so only the exceptions are worth showing. */}
         {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
-        {estimate && <EstimateMark minutes={estimate} />}
+        {estimate && <EstimateMark minutes={estimate} spent={spent} />}
         {waitsOn && <WaitingMark on={waitsOn} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
@@ -172,12 +172,14 @@ export function StuckMark({ days }: { days?: number }) {
   )
 }
 
-export function EstimateMark({ minutes }: { minutes: number }) {
+export function EstimateMark({ minutes, spent }: { minutes: number; spent?: number }) {
   const text = formatEstimate(minutes)
+  const label = spent ? `${formatEstimate(spent)} spent of ${text}` : `Takes ${text}`
   return (
-    <span className="relative inline-flex items-center gap-1 text-[12px] whitespace-nowrap text-ink-3 tabular" title={`Takes ${text}`}>
+    <span className="relative inline-flex items-center gap-1 text-[12px] whitespace-nowrap text-ink-3 tabular" title={label}>
       <Timer className="size-3.5" aria-hidden />
-      <span className="sr-only">Takes </span>{text}
+      <span className="sr-only">{label}</span>
+      <span aria-hidden>{spent && <><span className={cn(spent > minutes && 'text-danger')}>{formatEstimate(spent)}</span> / </>}{text}</span>
     </span>
   )
 }

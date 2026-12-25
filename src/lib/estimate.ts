@@ -1,4 +1,5 @@
-import { parseDescription, serializeDescription } from './checklist'
+import { changeDescription, parseDescription } from './checklist'
+import { MAX_MINUTES } from './duration'
 import type { Task, TimeFilter } from './types'
 
 export const estimateOf = (task: Pick<Task, 'description'>) => parseDescription(task.description).estimate
@@ -13,8 +14,12 @@ export const totalEstimate = (tasks: readonly Pick<Task, 'description'>[]) => ta
 
 /** The same description, with a different estimate or none. */
 export function withEstimate(description: string | null, estimate: number | undefined): string | null {
-  const { prose, items, repeat, waitsOn } = parseDescription(description)
-  return serializeDescription(prose, items, repeat, waitsOn, estimate)
+  return changeDescription(description, { estimate })
+}
+
+/** The same description, with more time spent on it. */
+export function withMoreSpent(description: string | null, minutes: number): string | null {
+  return changeDescription(description, { spent: Math.min(MAX_MINUTES, (parseDescription(description).spent ?? 0) + minutes) })
 }
 
 /** Known time remaining among these tasks. Don't count finished work or turn missing estimates into zero work. */

@@ -1,4 +1,4 @@
-import { parseDescription, serializeDescription } from './checklist'
+import { changeDescription, parseDescription } from './checklist'
 import type { Task } from './types'
 
 /** Each unfinished task that can't start yet, with the unfinished tasks it waits on. Deleted ones no longer count. */
@@ -39,6 +39,5 @@ export function readyAfter(task: Task, tasks: readonly Task[]): Task[] {
 
 /** The same description, waiting on these tasks. */
 export function withWaiting(description: string | null, ids: string[]): string | null {
-  const { prose, items, repeat, estimate } = parseDescription(description)
-  return serializeDescription(prose, items, repeat, ids, estimate)
+  return changeDescription(description, { waitsOn: ids })
 }

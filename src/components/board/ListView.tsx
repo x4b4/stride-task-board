@@ -302,7 +302,7 @@ interface RowProps extends CardLookups {
 }
 
 function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, onNavigate, onSelectionBox, members, labels, waiting, stuck }: RowProps) {
-  const { items, repeat, estimate } = parseDescription(task.description)
+  const { items, repeat, estimate, spent } = parseDescription(task.description)
   const done = task.status === 'done'
   const waitsOn = waiting.get(task.id)
   // The ::after covers the row, so all of it is clickable but it's still one real control.
@@ -359,7 +359,7 @@ function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, onNaviga
         {task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l).map((l) => (
           <LabelPill key={l.id} label={l} />
         ))}
-        {estimate && <EstimateMark minutes={estimate} />}
+        {estimate && <EstimateMark minutes={estimate} spent={spent} />}
         {waitsOn && <WaitingMark on={waitsOn} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}

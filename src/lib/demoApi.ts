@@ -323,7 +323,7 @@ function seed(): Store {
   task('todo', 'Interview five people about weekly planning', { p: 'low', due: 9, tags: [research] })
   const reorder = task('todo', 'Let people reorder labels', { tags: [feature] })
   const flicker = task('in_progress', 'Fix drag flicker in Safari', {
-    d: 'The card briefly snaps back to where it started before landing in the new column.\n\nTakes 1h 30m',
+    d: 'The card briefly snaps back to where it started before landing in the new column.\n\nTakes 1h 30m\n\nSpent 40m',
     p: 'high', due: -1, who: [leo], tags: [bug],
   })
   const shortcuts = task('in_progress', 'Keyboard shortcuts for the whole board', {

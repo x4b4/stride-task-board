@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useStepToTask, useTasks, useUpdateTask } from '../../hooks/queries'
 import { activityFeed } from '../../lib/activityFeed'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
-import { parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
+import { changeDescription, parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
 import { formatDue, timeAgo } from '../../lib/dates'
 import { linksIn } from '../../lib/linkify'
 import { MOD } from '../../lib/platform'
@@ -31,10 +31,10 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
   const waiting = waitingTasks(tasks)
   const waitsOn = waiting.get(task.id) ?? []
   const heldUp = heldUpBy(task.id, tasks, waiting)
-  const { prose, items, repeat, waitsOn: waitIds, estimate } = parseDescription(task.description)
+  const { prose, items, repeat, waitsOn: waitIds, estimate, spent } = parseDescription(task.description)
   const links = linksIn(prose)
-  const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat, nextEstimate = estimate) => {
-    const description = serializeDescription(nextProse, nextItems, nextRepeat, waitIds, nextEstimate)
+  const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat, nextEstimate = estimate, nextSpent = spent) => {
+    const description = serializeDescription(nextProse, nextItems, nextRepeat, waitIds, nextEstimate, nextSpent)
     if ((description?.length ?? 0) > 5000) {
       toast.error('That’s too long', { description: 'The description and checklist share a 5,000 character limit.' })
       return false
@@ -103,7 +103,7 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
             onSave={(d) => {
               // A checklist typed as Markdown joins the items below.
               const typed = parseDescription(d)
-              saveDescription(typed.prose, [...items, ...typed.items], typed.repeat ?? repeat, typed.estimate ?? estimate)
+              saveDescription(typed.prose, [...items, ...typed.items], typed.repeat ?? repeat, typed.estimate ?? estimate, typed.spent ?? spent)
             }}
           />
           {links.length > 0 && (
@@ -131,7 +131,10 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
             <DateField value={task.due_date} onChange={(due_date) => update(task.id, { due_date })} />
           </FieldRow>
           <FieldRow label="Time needed">
-            <EstimatePicker value={estimate} onChange={setEstimate} />
+            <div className="flex flex-wrap items-center gap-1">
+              <EstimatePicker value={estimate} onChange={setEstimate} />
+              {spent && <EstimatePicker spent over={!!estimate && spent > estimate} value={spent} onChange={(next) => update(task.id, { description: changeDescription(task.description, { spent: next }) })} />}
+            </div>
           </FieldRow>
           {task.status !== 'done' && (
             <FieldRow label="Repeat">

@@ -20,7 +20,7 @@ import { FocusResume, FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
-import { canUndo, undoLast, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
+import { canUndo, undoLast, useAddSpent, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { SearchWords } from './hooks/useSearchWords'
@@ -32,7 +32,7 @@ import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
 import type { Point } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
-import { focusPlace, readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
+import { countTime, focusPlace, readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
 import { waitingTasks } from './lib/waiting'
 import { CARDS_KEY, prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
@@ -178,6 +178,16 @@ function Workspace({ userId }: { userId: string }) {
     setFocusId(ids[0] ?? null)
   }, [])
   const [session, setSession] = useState<FocusSession | null>(() => readFocusSession(userId))
+  const addSpent = useAddSpent()
+  /** Adds the time focused so far to the task. */
+  const count = useCallback((s: FocusSession): FocusSession => {
+    const { minutes, timer } = countTime(s.timer, Date.now())
+    return minutes && addSpent(s.taskId, minutes) ? { ...s, timer } : s
+  }, [addSpent])
+  const endSession = useCallback(() => {
+    if (session) count(session)
+    setSession(null)
+  }, [session, count])
   const fromResume = useRef(false)
   const closeFocus = useCallback(() => {
     setFocusId(null)
@@ -201,8 +211,20 @@ function Workspace({ userId }: { userId: string }) {
   const place = focused && focusPlace(focusQueue, focused.id, (id) => allTasks.some((t) => t.id === id && t.status !== 'done'))
   const sessionTask = session && allTasks.find((t) => t.id === session.taskId && t.status !== 'done')
   // Don't erase a session while the board is still loading or unavailable.
-  // Once a successful query shows it is finished or missing, clear it before rendering.
-  if (session && tasksQuery.isSuccess && !sessionTask) setSession(null)
+  // Once a successful query shows it is finished or missing, count its time and clear it.
+  const ended = !!session && tasksQuery.isSuccess && !sessionTask
+  useEffect(() => {
+    if (!ended) return
+    const id = window.setTimeout(endSession, 0)
+    return () => window.clearTimeout(id)
+  }, [ended, endSession])
+  const canCount = !!sessionTask
+  useEffect(() => {
+    if (!canCount || !session?.timer.endsAt) return
+    // Count a timer that runs out, even if nobody comes back to it.
+    const id = window.setTimeout(() => setSession(count(session)), Math.max(0, session.timer.endsAt - Date.now()))
+    return () => window.clearTimeout(id)
+  }, [canCount, session, count])
   useEffect(() => saveFocusSession(userId, session), [userId, session])
   const menuTask = taskMenu ? allTasks.find((t) => t.id === taskMenu.id) : undefined
   // Deleted elsewhere, or an old link.
@@ -381,7 +403,7 @@ function Workspace({ userId }: { userId: string }) {
           fromResume.current = true
           setFocusId(sessionTask.id)
         }} onDismiss={() => {
-          setSession(null)
+          endSession()
           window.setTimeout(() => searchRef.current?.focus(), 0)
         }} />}
         {isFiltered && visibleTasks.length === 0 && allTasks.length > 0 && (
@@ -489,12 +511,15 @@ function Workspace({ userId }: { userId: string }) {
       )}
       {openTask && !focused && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} onFocus={() => focusOn([openTask.id])} />}
       {focused && <FocusView key={focused.id} task={focused}
-        initialTimer={session?.taskId === focused.id ? session.timer : undefined}
+        timer={session?.taskId === focused.id ? session.timer : undefined}
         place={place ? `${place.at} of ${place.of}` : undefined}
         next={allTasks.find((t) => t.id === place?.next)}
         // Moving on ends this task's timer.
-        onNext={() => (setSession(null), setFocusId(place?.next ?? null))}
-        onTimerChange={(timer) => setSession({ taskId: focused.id, timer })} onClose={closeFocus} />}
+        onNext={() => (endSession(), setFocusId(place?.next ?? null))}
+        onTimerChange={(timer) => {
+          if (session && session.taskId !== focused.id) count(session)
+          setSession(timer.endsAt === null ? count({ taskId: focused.id, timer }) : { taskId: focused.id, timer })
+        }} onClose={closeFocus} />}
     </div>
   )
 }

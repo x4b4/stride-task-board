@@ -83,7 +83,14 @@ export function RepeatPicker({ value, onChange }: { value: Repeat | undefined; o
 }
 
 /** How long a task should take: one click, or typed. */
-export function EstimatePicker({ value, onChange }: { value: number | undefined; onChange: (minutes: number | undefined) => void }) {
+export function EstimatePicker({ value, onChange, spent, over }: {
+  value: number | undefined
+  onChange: (minutes: number | undefined) => void
+  /** Time already spent rather than time needed. */
+  spent?: boolean
+  /** More than was needed. */
+  over?: boolean
+}) {
   const [text, setText] = useState('')
   const [wrong, setWrong] = useState(false)
   const label = value ? formatEstimate(value) : 'Not set'
@@ -91,9 +98,9 @@ export function EstimatePicker({ value, onChange }: { value: number | undefined;
     <Popover
       className="w-44"
       trigger={({ open, toggle }) => (
-        <button type="button" onClick={() => (setText(''), setWrong(false), toggle())} aria-expanded={open} aria-label={`Time needed: ${label}`} className={cn(pillTrigger, !value && 'text-ink-3')}>
-          <Timer className="size-3.5 text-ink-3" />
-          {label}
+        <button type="button" onClick={() => (setText(''), setWrong(false), toggle())} aria-expanded={open} aria-label={spent ? `${label} spent` : `Time needed: ${label}`} className={cn(pillTrigger, !value && 'text-ink-3', over && 'text-danger')}>
+          {!spent && <Timer className="size-3.5 text-ink-3" />}
+          {spent ? `${label} spent` : label}
           <ChevronDown className="size-3.5 text-ink-3" />
         </button>
       )}

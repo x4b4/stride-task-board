@@ -4,6 +4,8 @@
 
 ### Added
 
+- Focus adds up the time you spend on each task. See it beside **Time needed**, such as `40m / 1h 30m` on a card.
+
 - **What now?** beside the board's task count picks the most pressing tasks that fit the time you have, then starts Focus on them.
 
 - Select several tasks and choose **Focus** to work through them one after another. The timer starts at each task's **Time needed**, up to 2 hours.

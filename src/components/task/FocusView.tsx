@@ -100,8 +100,8 @@ function useFocusToastClearance(inQueue: boolean) {
 }
 
 /** One task, its checklist and a timer. Nothing else on screen. */
-export function FocusView({ task, initialTimer, place, next, onNext, onTimerChange, onClose }: {
-  task: Task; initialTimer?: FocusTimer
+export function FocusView({ task, timer: saved, place, next, onNext, onTimerChange, onClose }: {
+  task: Task; timer?: FocusTimer
   /** Where this task is among several picked together, such as "2 of 4". */
   place?: string
   next?: Task
@@ -113,12 +113,12 @@ export function FocusView({ task, initialTimer, place, next, onNext, onTimerChan
   const [notesOpen, setNotesOpen] = useState(false)
   const notesId = useId()
   const toastClearance = useFocusToastClearance(!!place)
-  const { prose, items, estimate } = parseDescription(task.description)
+  const { prose, items, estimate, spent } = parseDescription(task.description)
   const { choices, first } = focusLengths(estimate)
-  const [timer, setTimer] = useState(() => initialTimer ?? newTimer(first))
+  const [unused] = useState(() => newTimer(first))
+  const timer = saved ?? unused
   const { running, left, clock, syncClock } = useFocusClock(timer, task.title)
   const change = (next: FocusTimer) => {
-    setTimer(next)
     syncClock()
     onTimerChange(next)
   }
@@ -144,6 +144,11 @@ export function FocusView({ task, initialTimer, place, next, onNext, onTimerChan
           </div>
         )}
         <h2 className="max-w-full text-center font-display text-[26px] leading-tight font-bold tracking-[-0.02em] break-words sm:text-[32px]">{task.title}</h2>
+        {spent && (
+          <p className={cn('mt-2 text-[13px] tabular', estimate && spent > estimate ? 'text-danger' : 'text-ink-2')}>
+            {estimate ? `${formatEstimate(spent)} of ${formatEstimate(estimate)} spent` : `${formatEstimate(spent)} spent`}
+          </p>
+        )}
 
         <div className="relative mt-8 size-52">
           <svg viewBox="0 0 120 120" className="size-full -rotate-90" fill="none" strokeWidth={6} aria-hidden>
