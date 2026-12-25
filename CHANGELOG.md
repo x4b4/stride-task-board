@@ -4,6 +4,8 @@
 
 ### Added
 
+- In list selection, use arrow keys to move and Shift+Space to tick a range of tasks.
+
 - **Small cards** in Board options fits more tasks on the board.
 
 - Open task notes and their links without leaving Focus.

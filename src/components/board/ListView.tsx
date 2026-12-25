@@ -49,6 +49,8 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
   // so a filter can never leave you changing tasks you can't see.
   const [ticked, setTicked] = useState<Set<string> | null>(null)
   const lastTicked = useRef<string | null>(null)
+  const selectionBoxes = useRef(new Map<string, HTMLInputElement>())
+  const listRef = useRef<HTMLDivElement>(null)
   const selectAllRef = useRef<HTMLInputElement>(null)
   const selectButtonRef = useRef<HTMLButtonElement>(null)
   const selecting = ticked !== null
@@ -70,6 +72,9 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [selecting])
+
+  // A range starts in the order the user saw when they last ticked a row.
+  useEffect(() => { lastTicked.current = null }, [filters, by, sort])
 
   const partly = selected.length > 0 && selected.length < shown.length
   useEffect(() => {
@@ -121,12 +126,30 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
     })
   }
 
+  const focusSelectionRow = (row: string, direction: -1 | 1) => {
+    const index = rows.findIndex((r) => r.key === row)
+    const next = index >= 0 ? rows[index + direction] : undefined
+    const box = next && selectionBoxes.current.get(next.key)
+    if (!box) return
+    box.focus({ preventScroll: true })
+    // A sticky selection bar can cover a row that the browser considers visible.
+    const list = listRef.current
+    const bar = selectAllRef.current?.closest('[role="group"]')
+    if (!list) return
+    const bounds = list.getBoundingClientRect()
+    const visibleTop = Math.max(bounds.top, bar?.getBoundingClientRect().bottom ?? bounds.top) + 8
+    const visibleBottom = bounds.bottom - 8
+    const focus = box.getBoundingClientRect()
+    if (focus.top < visibleTop) list.scrollTop -= visibleTop - focus.top
+    else if (focus.bottom > visibleBottom) list.scrollTop += focus.bottom - visibleBottom
+  }
+
   if (groups.length === 0) {
     return <p className="px-6 py-16 text-center text-[14px] text-ink-3">No tasks to show here yet.</p>
   }
 
   return (
-    <div className="scrollbar-thin h-full overflow-y-auto px-4 pb-6 sm:px-6">
+    <div ref={listRef} className="scrollbar-thin h-full overflow-y-auto px-4 pb-6 sm:px-6">
       {selecting && (
         <SelectionBar
           selected={selected}
@@ -211,7 +234,7 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
             </div>
             <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
               {open && g.tasks.map((task) => (
-                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} members={members} labels={labels} waiting={waiting} stuck={stuck} />
+                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} onNavigate={focusSelectionRow} onSelectionBox={(row, box) => { if (box) selectionBoxes.current.set(row, box); else selectionBoxes.current.delete(row) }} members={members} labels={labels} waiting={waiting} stuck={stuck} />
               ))}
             </ul>
           </section>
@@ -272,9 +295,11 @@ interface RowProps extends CardLookups {
   /** null when not selecting. */
   ticked: boolean | null
   onTick: (row: string, id: string, range: boolean) => void
+  onNavigate: (row: string, direction: -1 | 1) => void
+  onSelectionBox: (row: string, box: HTMLInputElement | null) => void
 }
 
-function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, members, labels, waiting, stuck }: RowProps) {
+function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, onNavigate, onSelectionBox, members, labels, waiting, stuck }: RowProps) {
   const { items, repeat } = parseDescription(task.description)
   const done = task.status === 'done'
   const waitsOn = waiting.get(task.id)
@@ -302,7 +327,19 @@ function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, members,
           id={boxId}
           type="checkbox"
           checked={ticked}
+          ref={(box) => onSelectionBox(row, box)}
+          aria-keyshortcuts="ArrowUp ArrowDown Shift+Space"
           onChange={(e) => onTick(row, task.id, (e.nativeEvent as MouseEvent).shiftKey === true)}
+          onKeyDown={(e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return
+            if (e.shiftKey && e.key === ' ') {
+              e.preventDefault()
+              if (!e.repeat) onTick(row, task.id, true)
+            } else if (!e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+              e.preventDefault()
+              onNavigate(row, e.key === 'ArrowUp' ? -1 : 1)
+            }
+          }}
           className="mx-px size-4 shrink-0 accent-[var(--accent)]"
         />
       )}

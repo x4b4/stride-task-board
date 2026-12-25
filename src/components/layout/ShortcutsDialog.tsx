@@ -33,6 +33,8 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
     title: 'Selecting several',
     rows: [
       ['Tick or untick a task', ['Space']],
+      ['Move between list selections', ['↑', '↓']],
+      ['Select a list range', ['Shift', 'Space']],
       ['Stop selecting', ['Esc']],
     ],
   },
