@@ -55,7 +55,7 @@ export function parseInline(text: string): Inline[] {
 const LIST = /^(\s*)(?:[-*+•]|(\d{1,3})[.)])\s+(\S.*)$/
 const HEADING = /^#{1,6}\s+(\S.*?)\s*#*$/
 const QUOTE = /^>\s?(.*)$/
-const FENCE = /^\s*```/
+export const FENCE = /^\s*```/
 
 /** Lists from consecutive bullet lines. A line indented further belongs to the one above it. */
 function readLists(lines: string[]): List[] {
