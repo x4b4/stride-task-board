@@ -10,7 +10,7 @@ import { stuckLabel } from '../../lib/stuck'
 import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
-import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
+import { CompleteButton, DueBadge, LabelDot, LabelPill, PriorityIcon } from '../ui/Badges'
 import { MatchedLine, Marked } from '../ui/Marked'
 
 export interface CardLookups {
@@ -20,6 +20,8 @@ export interface CardLookups {
   waiting: Map<string, Task[]>
   /** Days each stuck task has sat in its column. */
   stuck: Map<string, number>
+  /** Titles and the essentials only, to fit more tasks. */
+  small?: boolean
 }
 
 interface CardBodyProps extends CardLookups {
@@ -40,7 +42,7 @@ const ownPress = {
 }
 
 /** The card itself — reused by the sortable item and the drag overlay, which has no buttons to press. */
-export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, onToggleDone, onMenu, ticked }: CardBodyProps) {
+export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, small, onToggleDone, onMenu, ticked }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
   const { prose, items, repeat } = useMemo(() => parseDescription(task.description), [task.description])
@@ -64,10 +66,12 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         <p className={cn('min-w-0 flex-1 text-[14px] leading-snug font-medium break-words', done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink')}>
           <Marked text={task.title} />
         </p>
-        {onMenu && <TouchTaskMenuButton task={task} onMenu={onMenu} />}
+        {small && <AvatarStack members={assignees} size={20} />}
+        {/* On a small card the button reaches past a one-line title, over the empty end of the next line. */}
+        {onMenu && <span className={cn('contents', small && '[&>button]:-mb-5')}><TouchTaskMenuButton task={task} onMenu={onMenu} /></span>}
       </div>
       <MatchedLine task={task} className="mt-1.5 line-clamp-2" />
-      {taskLabels.length > 0 && (
+      {!small && taskLabels.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-1">
           {taskLabels.map((l) => (
             <LabelPill key={l.id} label={l} />
@@ -75,7 +79,8 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         </div>
       )}
       {/* Empty when a task has no details, so simple cards stay small. */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 empty:hidden">
+      <div className={cn('flex flex-wrap items-center gap-x-2 empty:hidden', small ? 'mt-1 gap-y-1 pl-7' : 'mt-2.5 gap-y-1.5')}>
+        {small && taskLabels.map((l) => <LabelDot key={l.id} label={l} />)}
         {/* Normal is the default, so only the exceptions are worth showing. */}
         {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
@@ -83,7 +88,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 &&
-          (onToggleDone ? (
+          (onToggleDone && !small ? (
             <button
               type="button"
               aria-label={`Checklist ${items.filter((i) => i.done).length}/${items.length}`}
@@ -99,20 +104,20 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
           ) : (
             <ChecklistCount items={items} />
           ))}
-        {prose && items.length === 0 && <AlignLeft className="size-3.5 text-ink-3" aria-label="Has description" />}
-        {task.comment_count > 0 && (
+        {!small && prose && items.length === 0 && <AlignLeft className="size-3.5 text-ink-3" aria-label="Has description" />}
+        {!small && task.comment_count > 0 && (
           <span className="inline-flex items-center gap-1 text-[12px] text-ink-3 tabular" title={`${task.comment_count} ${task.comment_count === 1 ? 'comment' : 'comments'}`}>
             <MessageSquare className="size-3.5" aria-hidden />
             {task.comment_count}
           </span>
         )}
-        {assignees.length > 0 && (
+        {!small && assignees.length > 0 && (
           <div className="ml-auto">
             <AvatarStack members={assignees} size={22} />
           </div>
         )}
       </div>
-      {stepsOpen && items.length > 0 && <CardChecklist id={stepsId} task={task} items={items} />}
+      {stepsOpen && !small && items.length > 0 && <CardChecklist id={stepsId} task={task} items={items} />}
     </>
   )
 })
@@ -187,7 +192,7 @@ export function ChecklistCount({ items }: { items: ChecklistItem[] }) {
   )
 }
 
-const cardChrome = 'block w-full shrink-0 rounded-xl bg-surface p-3 text-left shadow-card'
+const cardChrome = (small?: boolean) => cn('block w-full shrink-0 rounded-xl bg-surface text-left shadow-card', small ? 'px-3 py-2' : 'p-3')
 
 export function SortableTaskCard({ task, onOpen, onMenu, onTick, ...lookups }: CardBodyProps & { onOpen: (id: string) => void; onMenu: OpenTaskMenu; onTick: (id: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -211,7 +216,7 @@ export function SortableTaskCard({ task, onOpen, onMenu, onTick, ...lookups }: C
       }}
       aria-label={`${task.title}. Press Enter to open, M to change, X to select, Space to pick up and move.`}
       className={cn(
-        cardChrome,
+        cardChrome(lookups.small),
         'cursor-grab touch-manipulation transition-shadow select-none hover:shadow-card-hover active:cursor-grabbing',
         isDragging && 'opacity-40 shadow-none outline-1 outline-dashed outline-accent',
       )}
@@ -236,7 +241,7 @@ export function TickTaskCard({ task, ticked, onTick, ...lookups }: CardLookups &
         e.preventDefault()
         onTick(task.id)
       }}
-      className={cn(cardChrome, 'cursor-pointer select-none', ticked ? 'ring-2 ring-accent' : 'hover:shadow-card-hover')}
+      className={cn(cardChrome(lookups.small), 'cursor-pointer select-none', ticked ? 'ring-2 ring-accent' : 'hover:shadow-card-hover')}
     >
       <TaskCardBody task={task} ticked={ticked} {...lookups} />
     </div>
@@ -248,7 +253,7 @@ export function DragPreviewCard({ shrinkTo, ...props }: CardBodyProps & { /** Sh
   return (
     <div
       style={{ transformOrigin: shrinkTo }}
-      className={cn(cardChrome, 'cursor-grabbing shadow-lift rotate-[2deg]', shrinkTo ? 'translate-x-3 translate-y-5 scale-[0.4]' : 'scale-[1.02]')}
+      className={cn(cardChrome(props.small), 'cursor-grabbing shadow-lift rotate-[2deg]', shrinkTo ? 'translate-x-3 translate-y-5 scale-[0.4]' : 'scale-[1.02]')}
     >
       <TaskCardBody {...props} />
     </div>

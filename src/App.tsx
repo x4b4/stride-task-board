@@ -1,5 +1,5 @@
 import { parseISO } from 'date-fns'
-import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Sun, Undo2 } from 'lucide-react'
+import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board, type Carried } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
@@ -34,7 +34,7 @@ import { MOD } from './lib/platform'
 import { readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
 import { waitingTasks } from './lib/waiting'
-import { prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
+import { CARDS_KEY, prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, STATUSES, type Filters, type NewTask, type Status, type Task } from './lib/types'
 import { VIEW_META, VIEWS, type View } from './lib/views'
 
@@ -121,6 +121,7 @@ function Workspace({ userId }: { userId: string }) {
   const [calendarAllDays, setCalendarAllDays] = useState(false)
   const [calendarTarget, setCalendarTarget] = useState<string | null>(null)
   const [sidebarHidden, setSidebarHidden] = useState(() => prefs.get(SIDEBAR_KEY) === 'hidden')
+  const [smallCards, setSmallCards] = useState(() => prefs.get(CARDS_KEY) === 'small')
   const [commandOpen, setCommandOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
@@ -273,6 +274,11 @@ function Workspace({ userId }: { userId: string }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [view, changeView, setCreateStatus, openMenuOn, toggleSidebar, selecting, tick])
 
+  const changeCards = () => {
+    setSmallCards(!smallCards)
+    prefs.set(CARDS_KEY, smallCards ? null : 'small')
+  }
+
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
@@ -286,6 +292,7 @@ function Workspace({ userId }: { userId: string }) {
       return { id: `view-${v}`, label: `Switch to ${VIEW_META[v].label.toLowerCase()}`, icon: <Icon className="size-4" />, hint: i === 0 ? 'V' : undefined, run: () => changeView(v) }
     }),
     ...(tasksQuery.isSuccess ? [{ id: 'print', label: 'Print tasks', icon: <Printer className="size-4" />, run: printTasks }] : []),
+    ...(view === 'board' ? [{ id: 'cards', label: smallCards ? 'Full cards' : 'Small cards', icon: <Rows3 className="size-4" />, run: changeCards }] : []),
     { id: 'sidebar', label: 'Show or hide the sidebar', icon: <PanelLeft className="size-4" />, hint: 'S', run: toggleSidebar },
     {
       id: 'theme',
@@ -317,6 +324,8 @@ function Workspace({ userId }: { userId: string }) {
     onOpenFinished: () => (setMenuOpen(false), setFinishedOpen(true)),
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
     onExportTasks: exportTasks ? () => exportTasks(visibleTasks) : undefined,
+    smallCards,
+    onChangeCards: view === 'board' ? () => (setMenuOpen(false), changeCards()) : undefined,
     onPrint: tasksQuery.isSuccess ? () => (setMenuOpen(false), printTasks()) : undefined,
   }
 
@@ -423,6 +432,7 @@ function Workspace({ userId }: { userId: string }) {
               onTickedChange={setTicked}
               onExportTasks={exportTasks}
               {...lookups}
+              small={smallCards}
             />
           )}
           </SearchWords>
