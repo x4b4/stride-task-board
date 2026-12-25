@@ -3,9 +3,8 @@ import { addDays, format } from 'date-fns'
 import { ChevronDown, ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
-import { dayWorkload, localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin, type CalendarDay, type CalendarSpan } from '../../lib/calendar'
+import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin, type CalendarDay, type CalendarSpan } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
-import { formatEstimate, formatHours } from '../../lib/duration'
 import { getDueState, todayISO } from '../../lib/dates'
 import { CALENDAR_KEY, prefs } from '../../lib/storage'
 import { forCalendar } from '../../lib/taskIcs'
@@ -14,6 +13,7 @@ import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuBut
 import { AvatarStack } from '../ui/Avatar'
 import { StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
+import { OpenWorkload } from '../ui/OpenWorkload'
 import { Marked } from '../ui/Marked'
 import { Popover } from '../ui/Popover'
 
@@ -219,7 +219,7 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
                     </button>
                   )}
                 </h3>
-                {byWeek && <DayWorkload tasks={due} className="ml-auto mr-1" />}
+                {byWeek && <OpenWorkload tasks={due} className="ml-auto mr-1" />}
                 <AddButton day={d} onAdd={onAdd} />
               </div>
               {due.length > 0 ? (
@@ -353,7 +353,7 @@ function DayCell({ day, today, tasks, revealTaskId, members, onOpen, onAdd, onWe
         )}
         <AddButton day={day} onAdd={onAdd} className="opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" />
       </div>
-      {members && <DayWorkload tasks={tasks} className="mb-1 px-1" />}
+      {members && <OpenWorkload tasks={tasks} className="mb-1 px-1" />}
       {tasks.length > 0 && (
         <ul className={members ? 'space-y-1.5' : 'space-y-1'}>
           {shown.map((t) => (
@@ -375,20 +375,6 @@ function DayCell({ day, today, tasks, revealTaskId, members, onOpen, onAdd, onWe
         </button>
       )}
     </td>
-  )
-}
-
-/** A week has room for its remaining work; a busy month stays compact. */
-function DayWorkload({ tasks, className }: { tasks: Task[]; className?: string }) {
-  const { minutes, estimated, unestimated } = dayWorkload(tasks)
-  if (estimated === 0) return null
-  const total = estimated + unestimated
-  const label = `${formatEstimate(minutes)} estimated for ${estimated} of ${total} open ${total === 1 ? 'task' : 'tasks'}${unestimated ? '; more time not estimated' : ''}`
-  return (
-    <span role="img" aria-label={label} title={label}
-      className={cn('block min-w-0 truncate text-[12px] font-medium text-ink-2 tabular', className)}>
-      {formatHours(minutes)}{unestimated > 0 && '+'} est.
-    </span>
   )
 }
 

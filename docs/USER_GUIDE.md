@@ -108,7 +108,7 @@ In Filter, **Today** shows only tasks due today; **Next 7 days** covers tomorrow
 
 On the board, `Ctrl`-click a card (`⌘`-click on a Mac), or press `X` on it. On a phone, tap its three dots and choose **Select**. Then click or tap the others.
 
-In list view, click **Select**, then tick the tasks you want. Clicking anywhere on a row works. `Shift`-click (or `Shift+Space` using the keyboard) ticks everything in between. Up and down arrows move between visible selection boxes; changing the list order starts a new range. The box at the top left ticks them all. Tick the box beside an open group’s heading to select just that group. Tasks in two groups are always selected together. The bar at the top can then:
+In list view, click **Select**, then tick the tasks you want. Clicking anywhere on a row works. `Shift`-click (or `Shift+Space` using the keyboard) ticks everything in between. Up and down arrows move between visible selection boxes; changing the list order starts a new range. The box at the top left ticks them all. Tick the box beside an open group’s heading to select just that group. Tasks in two groups are always selected together. The bar adds up estimated time for selected unfinished tasks; + means some have no estimate. It can then:
 
 - move them to another status, or set their priority or due date. Under Due date, shift existing dates one day or week earlier or later (undated and finished tasks stay as they are)
 - add or remove an individual label or person (the others stay)

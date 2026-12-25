@@ -9,6 +9,7 @@ import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button } from '../ui/Button'
 import { Popover } from '../ui/Popover'
+import { OpenWorkload } from '../ui/OpenWorkload'
 
 const SHIFTS: { days: DueShift; label: string }[] = [
   { days: -1, label: '1 day earlier' }, { days: 1, label: '1 day later' },
@@ -46,7 +47,8 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
           onChange={() => onSelectAll(count < total)}
           className="size-4 accent-[var(--accent)]"
         />
-        <span role="status" className="tabular">{none ? 'Select tasks' : `${count} selected`}</span>
+        <span role="status" className="tabular whitespace-nowrap">{none ? 'Select tasks' : `${count} selected`}</span>
+        <OpenWorkload tasks={selected} className="shrink-0 border-l border-line pl-2.5" />
       </label>
       <Menu icon={<CircleDashed className="size-3.5" />} label="Status" disabled={none}>
         {(close) =>
