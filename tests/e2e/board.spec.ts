@@ -259,6 +259,24 @@ test('search, filter and clear', async ({ board }) => {
   await expect(board.getByRole('group', { name: 'Press Enter' })).toHaveCount(8)
 })
 
+test('search marks what it found and shows the line that matched', async ({ board }) => {
+  const search = board.getByLabel('Search tasks').filter({ visible: true })
+  await search.fill('EMPTY illustrations')
+  const found = card(board, 'Design onboarding empty states')
+  await expect(found.locator('mark')).toHaveText(['empty', /illustrations/i])
+  await expect(found.getByText(/illustrations/i).first()).toBeVisible()
+  await board.getByRole('button', { name: 'List view' }).click()
+  await expect(board.locator('[data-task] mark')).toHaveText(['empty', /illustrations/i])
+  expect((await new AxeBuilder({ page: board }).analyze()).violations).toEqual([])
+  await search.fill('')
+  await expect(board.locator('mark')).toHaveCount(0)
+
+  await board.keyboard.press('Escape')
+  await board.keyboard.press('ControlOrMeta+k')
+  await board.getByRole('combobox', { name: 'Search tasks and actions' }).fill('illustrations')
+  await expect(board.getByRole('listbox', { name: 'Results' }).locator('mark')).toHaveText([/illustrations/i])
+})
+
 test('match count follows search and filters across views', async ({ board }) => {
   const summary = board.locator('main p[aria-live="polite"]').first()
   await expect(summary).toHaveText('6 open, 1 overdue')

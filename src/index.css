@@ -24,6 +24,7 @@
   --accent-ink: #1f3fc0;
   --volt: #d5f74a;
   --hero: #14204f;
+  --mark: #ffe58a;
   --danger: #c22536;
   --danger-soft: #fde6e8;
   --warning: #875400;
@@ -53,6 +54,7 @@
   --accent-soft: #1f2d63;
   --accent-ink: #b3c3ff;
   --hero: #1a2a68;
+  --mark: #5c4612;
   --danger: #ff8590;
   --danger-soft: #451a24;
   --warning: #f5b740;
@@ -70,6 +72,7 @@
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Bricolage Grotesque Variable", "Geist Variable", ui-sans-serif, sans-serif;
   --color-volt: var(--volt);
+  --color-mark: var(--mark);
   --color-hero: var(--hero);
   --color-canvas: var(--canvas);
   --color-sidebar: var(--sidebar);

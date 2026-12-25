@@ -22,6 +22,7 @@ import { Button } from './components/ui/Button'
 import { canUndo, undoLast, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
+import { SearchWords } from './hooks/useSearchWords'
 import { useTheme } from './hooks/useTheme'
 import { todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
@@ -31,6 +32,7 @@ import type { Point } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
 import { readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
+import { searchWords } from './lib/searchMatch'
 import { waitingTasks } from './lib/waiting'
 import { prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, STATUSES, type Filters, type NewTask, type Status, type Task } from './lib/types'
@@ -180,6 +182,7 @@ function Workspace({ userId }: { userId: string }) {
   const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
   const waiting = useMemo(() => waitingTasks(allTasks), [allTasks])
   const stuck = useStuck(allTasks)
+  const words = useMemo(() => searchWords(filters.search), [filters.search])
   const visibleTasks = useMemo(() => allTasks.filter((t) => matchesFilters(t, filters, waiting, stuck)), [allTasks, filters, waiting, stuck])
   const isFiltered = isFiltering(filters)
   const anyOverdue = visibleTasks.some((t) => matchesDue(t, 'overdue'))
@@ -376,6 +379,7 @@ function Workspace({ userId }: { userId: string }) {
             openMenuOn(el, { x: e.clientX, y: e.clientY })
           }}
         >
+          <SearchWords value={words}>
           {tasksQuery.isPending ? (
             <BoardSkeleton />
           ) : tasksQuery.isError ? (
@@ -421,6 +425,7 @@ function Workspace({ userId }: { userId: string }) {
               {...lookups}
             />
           )}
+          </SearchWords>
         </div>
       </main>
 

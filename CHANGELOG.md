@@ -4,6 +4,8 @@
 
 ### Added
 
+- Search marks the words it found. If they're in a task's notes or checklist, the card shows that line.
+
 - Quickly reschedule an already-dated task directly from its details.
 
 - Select several cards on the board: `Ctrl`-click them, press `X`, or choose **Select** in a card's menu. Then change them all at once.
