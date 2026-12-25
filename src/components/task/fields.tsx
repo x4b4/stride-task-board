@@ -2,6 +2,7 @@ import { Check, ChevronDown, Plus, Repeat as RepeatIcon, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
+import { rankTaskMatches } from '../../lib/commandSearch'
 import { inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
 import { repeatLabel } from '../../lib/repeat'
@@ -99,7 +100,7 @@ export function TaskChip({ task, onOpen, onRemove }: { task: Task; onOpen: (id: 
 
 export function WaitPicker({ value, choices, onOpen, onChange }: { value: Task[]; choices: Task[]; onOpen: (id: string) => void; onChange: (ids: string[]) => void }) {
   const [query, setQuery] = useState('')
-  const found = choices.filter((t) => t.title.toLowerCase().includes(query.trim().toLowerCase()))
+  const found = rankTaskMatches(choices, query)
   const ids = value.map((t) => t.id)
   return (
     <div className="flex flex-wrap items-center gap-1.5">

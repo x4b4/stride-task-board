@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { searchCommandTasks } from '../src/lib/commandSearch'
+import { rankTaskMatches, searchCommandTasks } from '../src/lib/commandSearch'
 import { matchesTaskSearch } from '../src/lib/taskSearch'
 
 const task = (title: string, description: string | null = null) => ({ title, description })
@@ -40,6 +40,17 @@ describe('command task search', () => {
     expect(searchCommandTasks(tasks, '  ')).toEqual(tasks.slice(0, 5))
     expect(searchCommandTasks(tasks, 'project')).toEqual(tasks.slice(0, 20))
     expect(searchCommandTasks([task('unrelated')], 'none')).toEqual([])
+  })
+
+  it('lets a full task picker search every supplied choice without command-menu limits', () => {
+    const lower = Array.from({ length: 25 }, (_, i) => task('Project ' + i, 'Review the release notes'))
+    const best = task('Release notes')
+    const choices = [...lower, best]
+    expect(rankTaskMatches(choices, '')).toEqual(choices)
+    expect(rankTaskMatches(choices, 'notes release')).toEqual([best, ...lower])
+    expect(rankTaskMatches([task('Blocked', 'Waiting on #hidden-id')], 'hidden-id')).toEqual([])
+    expect(rankTaskMatches([task('Release plan', '- [ ] Call printer')], 'printer release')).toHaveLength(1)
+    expect(searchCommandTasks(choices, 'notes release')).toEqual([best, ...lower.slice(0, 19)])
   })
 
   it('applies the result limit after ranking, not before', () => {
