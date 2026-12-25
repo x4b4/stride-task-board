@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowUpToLine, CalendarDays, ClipboardCopy, Copy, Link, ListChecks, Timer, Trash2, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 import { useDeleteTasks, useDuplicateTask, useMoveToColumnEdge, useReschedule, useSetStatus, useUpdateTask } from '../../hooks/queries'
@@ -14,7 +14,8 @@ import { taskSummary } from '../../lib/taskSummary'
 import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
-import { IconButton } from '../ui/Button'
+import { Button, IconButton } from '../ui/Button'
+import { Modal } from '../ui/Overlay'
 import { MenuButton } from '../ui/Popover'
 
 const DUE = [
@@ -49,37 +50,42 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
   const canMoveBottom = orderTasks && columnEdgePosition(orderTasks, task, 'bottom') !== undefined
   const { duplicate } = useDuplicateTask()
   const remove = useDeleteTasks()
-  const copyLink = async () => {
+  const [manualCopy, setManualCopy] = useState<{ title: string; text: string; notice?: string } | null>(null)
+  const copying = useRef(false)
+  const copyTask = async (kind: 'link' | 'summary') => {
+    if (copying.current) return
+    const title = kind === 'link' ? 'Task link' : 'Task summary'
+    const text = kind === 'link' ? taskBookmark(location.href, task.id) : taskSummary(task, members, labels)
+    const notice = kind === 'link' ? 'Opens on this board only.' : undefined
+    copying.current = true
     try {
-      await navigator.clipboard.writeText(taskBookmark(location.href, task.id))
-      toast.success('Task link copied', { description: 'Opens on this board only.' })
+      await navigator.clipboard.writeText(text)
+      if (!ref.current) return
+      onClose()
+      toast.success(`${title} copied`, { description: notice })
     } catch {
-      toast.error('Couldn’t copy the task link', { description: 'Open the task and copy its address instead.' })
-    }
-  }
-
-  const copySummary = async () => {
-    try {
-      await navigator.clipboard.writeText(taskSummary(task, members, labels))
-      toast.success('Task summary copied')
-    } catch {
-      toast.error('Couldn’t copy the task summary', { description: 'Open the task to copy its details instead.' })
+      // The menu may have been dismissed while waiting for clipboard access.
+      if (ref.current) setManualCopy({ title, text, notice })
+    } finally {
+      copying.current = false
     }
   }
 
   useLayoutEffect(() => {
-    const el = ref.current!
+    const el = ref.current
+    if (!el) return
     const { left, top } = placeMenu(at, { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight })
     el.style.left = `${left}px`
     el.style.top = `${top}px`
   }, [at])
 
   useEffect(() => {
+    if (manualCopy) return
     ref.current?.focus({ preventScroll: true })
     const close = () => onClose()
     window.addEventListener('resize', close)
     return () => window.removeEventListener('resize', close)
-  }, [onClose])
+  }, [manualCopy, onClose])
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') return onClose()
@@ -93,6 +99,8 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
 
   /** One choice closes the menu; labels and people stay open to pick several. */
   const then = (run: () => void) => () => (onClose(), run())
+
+  if (manualCopy) return <ManualTaskCopy {...manualCopy} onClose={() => onClose()} />
 
   return createPortal(
     <div
@@ -189,10 +197,10 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
               Show on calendar
             </MenuButton>
           )}
-          <MenuButton icon={<Link className="size-4" />} onClick={then(() => void copyLink())}>
+          <MenuButton icon={<Link className="size-4" />} onClick={() => void copyTask('link')}>
             Copy task link
           </MenuButton>
-          <MenuButton icon={<ClipboardCopy className="size-4" />} onClick={then(() => void copySummary())}>
+          <MenuButton icon={<ClipboardCopy className="size-4" />} onClick={() => void copyTask('summary')}>
             Copy task summary
           </MenuButton>
           <MenuButton icon={<Copy className="size-4" />} onClick={then(() => void duplicate(task))}>
@@ -205,6 +213,37 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
       </div>
     </div>,
     document.body,
+  )
+}
+
+/** Clipboard permissions vary by browser. The exact same text is available for manual copying. */
+function ManualTaskCopy({ title, text, notice, onClose }: { title: string; text: string; notice?: string; onClose: () => void }) {
+  const box = useRef<HTMLTextAreaElement>(null)
+  const select = () => {
+    box.current?.focus({ preventScroll: true })
+    box.current?.select()
+  }
+  return (
+    <Modal label={title} onClose={onClose} className="max-w-[520px]">
+      <div className="p-5">
+        <h2 className="font-display text-[20px] font-bold tracking-[-0.015em]">{title}</h2>
+        <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">Copy the text yourself. {notice && <span>{notice}</span>}</p>
+        <textarea
+          ref={box}
+          aria-label={title}
+          readOnly
+          autoFocus
+          rows={notice ? 3 : 9}
+          value={text}
+          onFocus={(e) => e.currentTarget.select()}
+          className="scrollbar-thin mt-3 block max-h-[50vh] w-full resize-none rounded-xl bg-surface-2 px-3 py-2.5 text-base leading-relaxed break-all outline-none focus:ring-2 focus:ring-accent sm:text-[14px]"
+        />
+        <div className="mt-4 flex justify-end gap-2">
+          <Button className="pointer-coarse:min-h-11" onClick={select}>Select text</Button>
+          <Button variant="primary" className="pointer-coarse:min-h-11" onClick={onClose}>Done</Button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 
