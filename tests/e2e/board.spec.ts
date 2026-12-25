@@ -857,6 +857,28 @@ test('export uses the current filter and downloads a readable CSV by keyboard', 
   expect(csv).not.toContain('Design onboarding empty states')
 })
 
+test('printing shows matching open tasks as a list instead of the app', async ({ board }) => {
+  await board.evaluate(() => {
+    // Stands in for the browser's print window, which would hold the test.
+    window.print = () => void window.dispatchEvent(new Event('beforeprint'))
+  })
+  const paper = board.locator('.paper')
+  await board.getByLabel('Board options').filter({ visible: true }).click()
+  await board.getByRole('button', { name: 'Print tasks' }).click()
+  await expect(paper).toHaveCount(1)
+  await expect(paper).toBeHidden()
+  await board.emulateMedia({ media: 'print', colorScheme: 'dark' })
+  await expect(paper).toBeVisible()
+  await expect(board.locator('#root')).toBeHidden()
+  await expect(paper.locator('li').filter({ hasText: 'Design onboarding empty states' })).toContainText('Mia Lopez')
+  await expect(paper.locator('li').filter({ hasText: 'Keyboard shortcuts' }).locator('.paper-step')).toHaveCount(4)
+  await expect(paper).not.toContainText('Pick a name and draw the logo') // Done already.
+  expect(await paper.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(0, 0, 0)')
+  await board.emulateMedia({ media: 'screen' })
+  await board.getByLabel('Search tasks').filter({ visible: true }).fill('Weekly digest email')
+  await expect(paper.locator('li')).toHaveCount(1)
+})
+
 test('calendar export saves matching unfinished due dates for other calendar apps', async ({ board }) => {
   await board.getByRole('button', { name: 'Calendar view' }).click()
   const button = board.getByRole('button', { name: 'Export', exact: true })

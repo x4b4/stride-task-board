@@ -1,5 +1,5 @@
 import { parseISO } from 'date-fns'
-import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Sun, Undo2 } from 'lucide-react'
+import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Board, type Carried } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
@@ -9,6 +9,7 @@ import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
 import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
 import { CatchUpDialog } from './components/layout/CatchUpDialog'
 import { FinishedDialog } from './components/layout/FinishedDialog'
+import { PaperBoard } from './components/layout/PaperBoard'
 import { StatusUpdateDialog } from './components/layout/StatusUpdateDialog'
 import { Sidebar } from './components/layout/Sidebar'
 import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
@@ -66,6 +67,9 @@ function download(name: string, text: string, type: string) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+/** Waits for the menu to close: printing holds the page still. */
+const printTasks = () => window.setTimeout(() => window.print(), 0)
 
 const taskAt = (el: Element | null | undefined) => el?.closest<HTMLElement>('[data-task]') ?? undefined
 
@@ -251,6 +255,7 @@ function Workspace({ userId }: { userId: string }) {
       const Icon = VIEW_META[v].icon
       return { id: `view-${v}`, label: `Switch to ${VIEW_META[v].label.toLowerCase()}`, icon: <Icon className="size-4" />, hint: i === 0 ? 'V' : undefined, run: () => changeView(v) }
     }),
+    ...(tasksQuery.isSuccess ? [{ id: 'print', label: 'Print tasks', icon: <Printer className="size-4" />, run: printTasks }] : []),
     { id: 'sidebar', label: 'Show or hide the sidebar', icon: <PanelLeft className="size-4" />, hint: 'S', run: toggleSidebar },
     {
       id: 'theme',
@@ -282,6 +287,7 @@ function Workspace({ userId }: { userId: string }) {
     onOpenFinished: () => (setMenuOpen(false), setFinishedOpen(true)),
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
     onExportTasks: exportTasks ? () => exportTasks(visibleTasks) : undefined,
+    onPrint: tasksQuery.isSuccess ? () => (setMenuOpen(false), printTasks()) : undefined,
   }
 
   return (
@@ -387,6 +393,7 @@ function Workspace({ userId }: { userId: string }) {
         </div>
       </main>
 
+      {tasksQuery.isSuccess && <PaperBoard tasks={visibleTasks} filters={filters} members={lookups.members} />}
       {commandOpen && (
         <CommandMenu tasks={allTasks} commands={commands} onOpenTask={setOpenTaskId} onClose={() => setCommandOpen(false)} />
       )}

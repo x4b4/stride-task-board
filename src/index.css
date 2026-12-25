@@ -191,3 +191,81 @@
 [data-sonner-toast] [data-description] {
   color: var(--ink-2) !important;
 }
+
+/* On paper the app gives way to a plain list (PaperBoard), in black on white in either theme. */
+.paper {
+  display: none;
+}
+@media print {
+  html,
+  body {
+    height: auto;
+    background: none;
+    color-scheme: light;
+  }
+  body > :not(.paper) {
+    display: none !important;
+  }
+  .paper {
+    display: block;
+    color: black;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+  .paper h1 {
+    font-size: 20pt;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .paper h2 {
+    margin: 16pt 0 4pt;
+    border-bottom: 1px solid;
+    font-weight: 700;
+    break-after: avoid;
+  }
+  .paper li {
+    display: flex;
+    gap: 7pt;
+    padding: 4pt 0;
+    break-inside: avoid;
+  }
+  .paper li > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .paper-task {
+    display: flex;
+    justify-content: space-between;
+    gap: 16pt;
+  }
+  .paper-task b {
+    font-weight: 600;
+  }
+  .paper-task span {
+    max-width: 50%;
+    flex-shrink: 0;
+    text-align: right;
+  }
+  .paper-step {
+    display: flex;
+    gap: 6pt;
+    padding-top: 2pt;
+    font-size: 10pt;
+  }
+  .paper-box {
+    display: inline-flex;
+    width: 10pt;
+    height: 10pt;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2pt;
+    border: 1px solid;
+    border-radius: 2pt;
+    font-size: 8pt;
+    font-style: normal;
+    line-height: 1;
+  }
+}
