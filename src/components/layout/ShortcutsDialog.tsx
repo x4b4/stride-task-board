@@ -24,12 +24,13 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
       ['Open it', ['Enter']],
       ['Change it (or right-click)', ['M']],
       ['Focus on it', ['F']],
+      ['Select it, on the board', ['X']],
       ['Pick up or drop it', ['Space']],
       ['Move it once picked up', ['←', '↑', '↓', '→']],
     ],
   },
   {
-    title: 'Selecting in the list',
+    title: 'Selecting several',
     rows: [
       ['Tick or untick a task', ['Space']],
       ['Stop selecting', ['Esc']],

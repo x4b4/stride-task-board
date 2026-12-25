@@ -25,6 +25,8 @@ interface CardBodyProps extends CardLookups {
   task: Task
   onToggleDone?: (task: Task) => void
   onMenu?: OpenTaskMenu
+  /** Shows a tick box in place of the circle. Left out when not selecting. */
+  ticked?: boolean
 }
 
 /** Keeps a press on a button inside the card from dragging or opening the card. */
@@ -37,7 +39,7 @@ const ownPress = {
 }
 
 /** The card itself — reused by the sortable item and the drag overlay, which has no buttons to press. */
-export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, onToggleDone, onMenu }: CardBodyProps) {
+export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, onToggleDone, onMenu, ticked }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
   const { prose, items, repeat } = useMemo(() => parseDescription(task.description), [task.description])
@@ -50,7 +52,13 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
     <>
       <div className="flex items-start gap-2.5">
         <span className="mt-px inline-flex">
-          <CompleteButton status={task.status} title={task.title} onToggle={() => onToggleDone?.(task)} />
+          {ticked === undefined ? (
+            <CompleteButton status={task.status} title={task.title} onToggle={() => onToggleDone?.(task)} />
+          ) : (
+            <span aria-hidden className={cn('inline-flex size-[18px] items-center justify-center rounded-[5px] border-[1.5px] text-white', ticked ? 'border-accent bg-accent' : 'border-ink-3')}>
+              {ticked && <Check className="size-3" strokeWidth={3.5} />}
+            </span>
+          )}
         </span>
         <p className={cn('min-w-0 flex-1 text-[14px] leading-snug font-medium break-words', done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink')}>
           {task.title}
@@ -179,7 +187,7 @@ export function ChecklistCount({ items }: { items: ChecklistItem[] }) {
 
 const cardChrome = 'block w-full shrink-0 rounded-xl bg-surface p-3 text-left shadow-card'
 
-export function SortableTaskCard({ task, onOpen, onMenu, ...lookups }: CardBodyProps & { onOpen: (id: string) => void; onMenu: OpenTaskMenu }) {
+export function SortableTaskCard({ task, onOpen, onMenu, onTick, ...lookups }: CardBodyProps & { onOpen: (id: string) => void; onMenu: OpenTaskMenu; onTick: (id: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: 'task', status: task.status },
@@ -194,12 +202,12 @@ export function SortableTaskCard({ task, onOpen, onMenu, ...lookups }: CardBodyP
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
-      onClick={() => onOpen(task.id)}
+      onClick={(e) => (e.ctrlKey || e.metaKey ? onTick(task.id) : onOpen(task.id))}
       onKeyDown={(e) => {
         listeners?.onKeyDown?.(e)
         if (e.key === 'Enter' && !isDragging && !e.defaultPrevented) onOpen(task.id)
       }}
-      aria-label={`${task.title}. Press Enter to open, M to change, Space to pick up and move.`}
+      aria-label={`${task.title}. Press Enter to open, M to change, X to select, Space to pick up and move.`}
       className={cn(
         cardChrome,
         'cursor-grab touch-manipulation transition-shadow select-none hover:shadow-card-hover active:cursor-grabbing',
@@ -207,6 +215,28 @@ export function SortableTaskCard({ task, onOpen, onMenu, ...lookups }: CardBodyP
       )}
     >
       <TaskCardBody task={task} {...lookups} onMenu={onMenu} />
+    </div>
+  )
+}
+
+/** A card while selecting: the whole of it is one tick box, and it stays where it is. */
+export function TickTaskCard({ task, ticked, onTick, ...lookups }: CardLookups & { task: Task; ticked: boolean; onTick: (id: string) => void }) {
+  return (
+    <div
+      data-task={task.id}
+      role="checkbox"
+      aria-checked={ticked}
+      aria-label={task.title}
+      tabIndex={0}
+      onClick={() => onTick(task.id)}
+      onKeyDown={(e) => {
+        if (e.key !== ' ' && e.key !== 'Enter') return
+        e.preventDefault()
+        onTick(task.id)
+      }}
+      className={cn(cardChrome, 'cursor-pointer select-none', ticked ? 'ring-2 ring-accent' : 'hover:shadow-card-hover')}
+    >
+      <TaskCardBody task={task} ticked={ticked} {...lookups} />
     </div>
   )
 }

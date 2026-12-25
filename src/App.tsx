@@ -135,6 +135,23 @@ function Workspace({ userId }: { userId: string }) {
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
   const [openTaskId, setOpenTaskId, closeTask] = useOpenTask()
   const [taskMenu, setTaskMenu] = useState<{ id: string; at: Point; fromButton?: boolean } | null>(null)
+  // Ids of tasks ticked on the board, or null when not selecting. The list keeps its own.
+  const [ticked, setTicked] = useState<Set<string> | null>(null)
+  const lastTicked = useRef<string | null>(null)
+  const selecting = ticked !== null
+  const tick = useCallback((id: string) => {
+    lastTicked.current = id
+    setTicked((cur) => {
+      const next = new Set(cur)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }, [])
+  useEffect(() => {
+    // Cards are swapped for tick boxes and back, so carry on from the same one.
+    if (lastTicked.current) focusTask(lastTicked.current)
+    if (!selecting) lastTicked.current = null
+  }, [selecting])
   const openMenuOn = useCallback((el: HTMLElement | undefined, at: Point) => setTaskMenu(el ? { id: el.dataset.task!, at } : null), [])
   const openTouchMenu = useCallback((id: string, at: Point) => setTaskMenu({ id, at, fromButton: true }), [])
   const closeTaskMenu = useCallback((reveal = false) => {
@@ -187,6 +204,7 @@ function Workspace({ userId }: { userId: string }) {
 
   const changeView = useCallback((next: View) => {
     setView(next)
+    setTicked(null)
     prefs.set(VIEW_KEY, next)
   }, [])
 
@@ -204,7 +222,10 @@ function Workspace({ userId }: { userId: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('[role="dialog"]')) return
-      if (e.key === 'Escape') setMenuOpen(false)
+      if (e.key === 'Escape') {
+        setMenuOpen(false)
+        setTicked(null)
+      }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setMenuOpen(false)
@@ -227,12 +248,18 @@ function Workspace({ userId }: { userId: string }) {
         v: () => changeView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]),
         s: toggleSidebar,
         '?': () => setShortcutsOpen(true),
+        x: () => {
+          const id = taskAt(document.activeElement)?.dataset.task
+          if (id && view === 'board') tick(id)
+        },
+        // While selecting, the bar at the top makes the changes.
         m: () => {
+          if (selecting) return
           const el = taskAt(document.activeElement)
           const box = el?.getBoundingClientRect()
           if (box) openMenuOn(el, { x: box.left + 24, y: box.top + 24 })
         },
-        f: () => setFocusId(taskAt(document.activeElement)?.dataset.task ?? null),
+        f: () => !selecting && setFocusId(taskAt(document.activeElement)?.dataset.task ?? null),
       }
       const action = actions[e.key.toLowerCase()]
       if (!action) return
@@ -241,7 +268,7 @@ function Workspace({ userId }: { userId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view, changeView, setCreateStatus, openMenuOn, toggleSidebar])
+  }, [view, changeView, setCreateStatus, openMenuOn, toggleSidebar, selecting, tick])
 
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
@@ -344,7 +371,7 @@ function Workspace({ userId }: { userId: string }) {
           onContextMenu={(e) => {
             // On a touch screen a long press picks the card up instead.
             const el = taskAt(e.target as Element)
-            if (!el || (e.nativeEvent as PointerEvent).pointerType === 'touch') return
+            if (!el || selecting || (e.nativeEvent as PointerEvent).pointerType === 'touch') return
             e.preventDefault()
             openMenuOn(el, { x: e.clientX, y: e.clientY })
           }}
@@ -387,6 +414,10 @@ function Workspace({ userId }: { userId: string }) {
               onOpenCreate={setCreateStatus}
               onPasteList={onPasteList}
               onToggleDone={toggleDone}
+              ticked={ticked}
+              onTick={tick}
+              onTickedChange={setTicked}
+              onExportTasks={exportTasks}
               {...lookups}
             />
           )}
@@ -413,6 +444,7 @@ function Workspace({ userId }: { userId: string }) {
           orderTasks={view === 'board' && menuTask.status !== 'done' ? allTasks : undefined}
           onClose={closeTaskMenu}
           onFocus={() => setFocusId(menuTask.id)}
+          onSelect={view === 'board' ? () => tick(menuTask.id) : undefined}
           onCalendar={menuTask.due_date ? () => {
             // The calendar takes focus, not the menu button in the old view.
             setTaskMenu(null)

@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpToLine, CalendarDays, ClipboardCopy, Copy, Link, Timer, Trash2, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpToLine, CalendarDays, ClipboardCopy, Copy, Link, ListChecks, Timer, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
@@ -32,12 +32,14 @@ interface TaskMenuProps {
   onClose: (reveal?: boolean) => void
   onFocus: () => void
   onCalendar?: () => void
+  /** Starts selecting several tasks, with this one ticked. */
+  onSelect?: () => void
   /** A right-click outside: open the menu of whatever is there. */
   onContextMenu: (at: Point) => void
 }
 
 /** Change a task from the board without opening it (right-click, or M on a focused task). */
-export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFocus, onCalendar, onContextMenu }: TaskMenuProps) {
+export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFocus, onCalendar, onSelect, onContextMenu }: TaskMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   const update = useUpdateTask()
   const setStatus = useSetStatus()
@@ -177,6 +179,11 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
           <MenuButton icon={<Timer className="size-4" />} onClick={then(onFocus)}>
             Focus
           </MenuButton>
+          {onSelect && (
+            <MenuButton icon={<ListChecks className="size-4" />} onClick={then(onSelect)}>
+              Select
+            </MenuButton>
+          )}
           {onCalendar && (
             <MenuButton icon={<CalendarDays className="size-4" />} onClick={onCalendar}>
               Show on calendar
