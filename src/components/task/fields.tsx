@@ -209,6 +209,7 @@ export function DateField({ value, onChange }: { value: string | null; onChange:
             <X className="size-3.5" />
           </button>
           <Popover
+            align="end"
             className="w-48"
             trigger={({ open, toggle }) => (
               <button ref={quickRef} type="button" aria-expanded={open} onClick={toggle}
