@@ -8,6 +8,8 @@
 
 ### Added
 
+- If the browser blocks copying a shared task link, you can select and copy it by hand.
+
 - List view adds up the time each group's open tasks need. Group by **Person** to see who has the most to do.
 
 - Task descriptions show headings, lists, quotes, code, **bold** and named links, including those from Trello.

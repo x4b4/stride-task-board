@@ -1,5 +1,5 @@
 import { CalendarDays, CircleDashed, Download, Flag, Link, Tag, Timer, Trash2, Users, X } from 'lucide-react'
-import type { ReactNode, Ref } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { toast } from 'sonner'
 import { countTasks, type BulkChange, type DueShift } from '../../lib/bulk'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
@@ -10,6 +10,7 @@ import { MenuItem } from '../task/fields'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button } from '../ui/Button'
+import { Modal } from '../ui/Overlay'
 import { Popover } from '../ui/Popover'
 import { OpenWorkload } from '../ui/OpenWorkload'
 
@@ -41,15 +42,33 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
   const none = count === 0
   const open = selected.filter((t) => t.status !== 'done').map((t) => t.id)
   const setDue = (due: string | null) => onChange({ due_date: due }, due ? `due ${formatDue(due)}` : 'without a due date')
+  const [manualShare, setManualShare] = useState<{ url: string; notice: string; opener?: HTMLButtonElement } | null>(null)
+  const [sharing, setSharing] = useState(false)
+  const shareButton = useRef<HTMLButtonElement>(null)
+  const shareBox = useRef<HTMLTextAreaElement>(null)
   const share = async () => {
+    if (sharing) return
+    const opener = shareButton.current ?? undefined
+    setSharing(true)
+    const notice = `Anyone who opens it can add a copy of ${count === 1 ? 'this task' : `these ${countTasks(count)}`}.`
+    const link = shareLink(location.href, selected, members, labels)
+    const content = link.then((text) => new Blob([text], { type: 'text/plain' }))
+    // Some browsers reject the clipboard call before reading the promised content.
+    // The same link is still usable below; don't leave that rejection unhandled.
+    void content.catch(() => {})
     try {
-      const link = shareLink(location.href, selected, members, labels)
       // Safari only copies right after a click, so it's handed the link before it's ready.
-      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((text) => new Blob([text], { type: 'text/plain' })) })])
-      toast.success('Link copied', { description: `Anyone who opens it can add a copy of ${count === 1 ? 'this task' : `these ${countTasks(count)}`}.` })
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': content })])
+      toast.success('Link copied', { description: notice })
     } catch {
-      const tooLong = await shareLink(location.href, selected, members, labels).then(() => false, (e: Error) => e.message === TOO_LONG)
-      toast.error('Couldn’t copy a link', { description: tooLong ? 'That’s too much for one link. Select fewer tasks.' : 'Export them instead.' })
+      try {
+        setManualShare({ url: await link, notice, opener })
+      } catch (error) {
+        const tooLong = error instanceof Error && error.message === TOO_LONG
+        toast.error('Couldn’t copy a link', { description: tooLong ? 'That’s too much for one link. Select fewer tasks.' : 'Export them instead.' })
+      }
+    } finally {
+      setSharing(false)
     }
   }
   return (
@@ -167,7 +186,7 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
         <Timer className="size-3.5" />
         Focus
       </Button>
-      <Button size="sm" variant="ghost" disabled={none} onClick={() => void share()} title="Copy a link that gives someone a copy of these tasks">
+      <Button size="sm" variant="ghost" ref={shareButton} disabled={none || sharing} onClick={() => void share()} title="Copy a link that gives someone a copy of these tasks">
         <Link className="size-3.5" />
         Share
       </Button>
@@ -185,6 +204,32 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
         <X className="size-3.5" />
         Done
       </Button>
+      {manualShare && (
+        <Modal label="Share link" onClose={() => setManualShare(null)} returnFocus={manualShare.opener}>
+          <div className="p-5">
+            <h2 className="font-display text-[20px] font-bold tracking-[-0.015em]">Share link</h2>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">Copy the link yourself. {manualShare.notice}</p>
+            <textarea
+              ref={shareBox}
+              aria-label="Share link"
+              readOnly
+              autoFocus
+              rows={3}
+              value={manualShare.url}
+              onFocus={(e) => e.currentTarget.select()}
+              className="scrollbar-thin mt-3 block w-full resize-none rounded-xl bg-surface-2 px-3 py-2.5 text-base leading-relaxed break-all outline-none focus:ring-2 focus:ring-accent sm:text-[14px]"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <Button className="pointer-coarse:min-h-11" onClick={() => {
+                const box = shareBox.current
+                box?.focus({ preventScroll: true })
+                box?.select()
+              }}>Select link</Button>
+              <Button variant="primary" className="pointer-coarse:min-h-11" onClick={() => setManualShare(null)}>Done</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
