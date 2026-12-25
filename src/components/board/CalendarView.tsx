@@ -3,7 +3,7 @@ import { format, startOfMonth } from 'date-fns'
 import { ChevronDown, ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { STATUS_META } from '../../lib/constants'
-import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, type CalendarDay } from '../../lib/calendar'
+import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, type CalendarDay } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
 import { getDueState, todayISO } from '../../lib/dates'
 import { forCalendar } from '../../lib/taskIcs'
@@ -16,6 +16,9 @@ import { Popover } from '../ui/Popover'
 /** Tasks shown in a day before the rest fold into "more". */
 const PER_DAY = 3
 
+/** The drop spot that clears a date. */
+const NO_DATE = 'no-date'
+
 interface CalendarViewProps {
   tasks: Task[]
   month: Date
@@ -27,7 +30,7 @@ interface CalendarViewProps {
   onTargetShown: () => void
   onMenu: OpenTaskMenu
   onOpen: (id: string) => void
-  onReschedule: (task: Task, due: string) => void
+  onReschedule: (task: Task, due: string | null) => void
   onAdd: (due: string) => void
   onShowUndated: () => void
   onExport: () => void
@@ -43,7 +46,7 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
   const handledToday = useRef(0)
   const weeks = useMemo(() => monthWeeks(month, localWeekStart(navigator.language)), [month])
   const byDay = useMemo(() => tasksByDay(tasks), [tasks])
-  const undated = tasks.filter((t) => !t.due_date).length
+  const undated = useMemo(() => undatedTasks(tasks), [tasks])
   const today = todayISO()
   const listed = weeks.flat().filter((d) => d.inMonth && (showAllDays || byDay.has(d.iso) || d.iso === today))
 
@@ -111,9 +114,9 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
           <Download className="size-4" />
           Export
         </Button>
-        {undated > 0 && (
-          <button type="button" onClick={onShowUndated} className="h-8 rounded-lg px-2 text-[13px] font-medium text-accent-ink hover:bg-accent-soft">
-            {undated} without a due date
+        {undated.length > 0 && (
+          <button type="button" onClick={onShowUndated} className="h-8 rounded-lg px-2 text-[13px] font-medium text-accent-ink hover:bg-accent-soft sm:hidden">
+            {undated.length} without a due date
           </button>
         )}
       </div>
@@ -132,9 +135,12 @@ export function CalendarView({ tasks, month, onMonthChange, showAllDays, onShowA
         onDragCancel={() => setDragged(null)}
         onDragEnd={({ over }) => {
           setDragged(null)
-          if (dragged && over && over.id !== dragged.due_date) onReschedule(dragged, String(over.id))
+          if (!dragged || !over) return
+          const due = over.id === NO_DATE ? null : String(over.id)
+          if (due !== dragged.due_date) onReschedule(dragged, due)
         }}
       >
+        {undated.length > 0 && <NoDateTray tasks={undated} onOpen={onOpen} onShowAll={onShowUndated} />}
         <div className="scrollbar-thin hidden min-h-0 flex-1 overflow-auto rounded-2xl bg-surface shadow-card sm:block">
           <table className="h-full w-full table-fixed border-collapse" aria-label={`Tasks due in ${format(month, 'MMMM yyyy')}`}>
             <thead>
@@ -223,6 +229,29 @@ function MonthChooser({ month, onChoose }: { month: Date; onChoose: (month: Date
         })}
       </div>
     </div>
+  )
+}
+
+/** Tasks still to plan, ready to drag onto a day. Dropping one here takes its date off. */
+function NoDateTray({ tasks, onOpen, onShowAll }: { tasks: Task[]; onOpen: (id: string) => void; onShowAll: () => void }) {
+  const { setNodeRef, isOver } = useDroppable({ id: NO_DATE })
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label="No due date"
+      className={cn('mb-3 hidden items-start gap-3 rounded-xl p-2 shadow-card sm:flex', isOver ? 'bg-accent-soft' : 'bg-surface')}
+    >
+      <button type="button" onClick={onShowAll} title="Show in the list" className="h-6 shrink-0 rounded-md px-1.5 text-[13px] font-medium text-accent-ink hover:underline">
+        {tasks.length} without a due date
+      </button>
+      <ul className="scrollbar-thin flex max-h-[70px] min-w-0 flex-1 flex-wrap gap-1.5 overflow-y-auto">
+        {tasks.map((t) => (
+          <li key={t.id} className="max-w-56 min-w-0">
+            <DraggableTask task={t} onOpen={onOpen} />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

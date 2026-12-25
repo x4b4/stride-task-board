@@ -4,6 +4,8 @@
 
 ### Added
 
+- Plan undated tasks in the calendar: drag one from the strip above the month onto a day, or drag a task back to take its date off.
+
 - **Catch up** beside the board's task count goes through overdue tasks one at a time. Give each a new date or finish it with one key.
 
 - Jump and scroll straight to today's date in the calendar, even when already viewing this month.

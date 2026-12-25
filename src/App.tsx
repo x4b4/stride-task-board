@@ -32,7 +32,7 @@ import { MOD } from './lib/platform'
 import { readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { waitingTasks } from './lib/waiting'
 import { prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
-import { EMPTY_FILTERS, type Filters, type NewTask, type Status, type Task } from './lib/types'
+import { EMPTY_FILTERS, STATUSES, type Filters, type NewTask, type Status, type Task } from './lib/types'
 import { VIEW_META, VIEWS, type View } from './lib/views'
 
 export default function App() {
@@ -362,7 +362,7 @@ function Workspace({ userId }: { userId: string }) {
               onReschedule={reschedule}
               onExport={() => download(`stride-calendar-${todayISO()}.ics`, tasksIcs(visibleTasks, allTasks), 'text/calendar')}
               onAdd={(due) => setCreating({ status: 'todo', due })}
-              onShowUndated={() => (setFilters({ ...filters, due: ['none'] }), changeView('list'))}
+              onShowUndated={() => (setFilters({ ...filters, statuses: filters.statuses.length ? filters.statuses : STATUSES.filter((s) => s !== 'done'), due: ['none'] }), changeView('list'))}
             />
           ) : (
             <Board

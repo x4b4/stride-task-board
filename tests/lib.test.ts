@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
-import { localWeekStart, monthWeeks, shiftMonth, tasksByDay } from '../src/lib/calendar'
+import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks } from '../src/lib/calendar'
 import { checklistMoveTarget, parseDescription, parsePastedChecklist, serializeDescription, swapChecklistItems, toggleChecklistItem } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
@@ -333,6 +333,15 @@ describe('calendar', () => {
       task({ id: 'undated' }),
     ])
     expect([...days].map(([day, list]) => [day, list.map((t) => t.id)])).toEqual([['2026-01-02', ['first', 'second', 'low', 'done']]])
+  })
+  it('lists unfinished tasks without a date, important first', () => {
+    const list = undatedTasks([
+      task({ id: 'low', priority: 'low' }),
+      task({ id: 'high', priority: 'high' }),
+      task({ id: 'done', status: 'done' }),
+      task({ id: 'dated', due_date: '2026-01-02' }),
+    ])
+    expect(list.map((t) => t.id)).toEqual(['high', 'low'])
   })
 })
 
