@@ -103,7 +103,7 @@ In list view, **Group by** splits the list the way you want to look at it:
 
 - **Status**, the same as the board's columns
 - **Due date:** Overdue, Today, Next 7 days, Later, No due date and Finished
-- **Person**, to see who has what and what nobody has picked up
+- **Person**, to see who has what and what nobody has picked up. A bar compares how much time each person's open tasks need
 - **Priority** or **Label**
 - **None**, a single list sorted across every status, including finished tasks
 
