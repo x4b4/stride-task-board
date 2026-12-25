@@ -4,6 +4,7 @@ import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
 import { rangeBetween } from '../../lib/bulk'
 import { parseDescription } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
+import { openWorkload } from '../../lib/estimate'
 import { GROUPINGS, groupTasks, type Grouping } from '../../lib/group'
 import { SORTS, type Sort } from '../../lib/sort'
 import { GROUP_KEY, prefs, SORT_KEY } from '../../lib/storage'
@@ -13,6 +14,7 @@ import { AvatarStack } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
 import { MatchedLine, Marked } from '../ui/Marked'
+import { OpenWorkload } from '../ui/OpenWorkload'
 import { SelectionBar } from './SelectionBar'
 import { ChecklistCount, EstimateMark, RepeatMark, StuckMark, WaitingMark, type CardLookups } from './TaskCard'
 
@@ -43,6 +45,9 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
   const collapsed = collapse.filters === filters ? collapse.keys : new Set<string>()
   const groupId = useId()
   const groups = groupTasks(tasks, by, sort, { members, labels })
+  // By person, a bar beside each name shows who has the most to do.
+  const workloads = by === 'person' ? groups.map((g) => openWorkload(g.tasks).minutes) : []
+  const busiest = workloads.filter(Boolean).length > 1 ? Math.max(...workloads) : 0
   // A task can be in two groups (two people, say), so a row is a group and a task.
   const rows = groups.filter((g) => !collapsed.has(g.key)).flatMap((g) => g.tasks.map((task) => ({ key: `${g.key}:${task.id}`, task })))
 
@@ -200,7 +205,7 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
           Select
         </Button>
       )}
-      {groups.map((g) => {
+      {groups.map((g, i) => {
         const open = !collapsed.has(g.key)
         const listId = `${groupId}-${g.key}`
         const Chevron = open ? ChevronDown : ChevronRight
@@ -232,6 +237,12 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
                 }}>
                   <Plus className="size-4" aria-hidden />
                 </IconButton>
+              )}
+              <OpenWorkload tasks={g.tasks} className="ml-1 shrink-0" />
+              {busiest > 0 && workloads[i] > 0 && (
+                <span className="ml-2.5 h-1.5 w-24 min-w-0 rounded-full bg-line" aria-hidden data-workload>
+                  <span className="block h-full min-w-1.5 rounded-full" style={{ width: `${(workloads[i] / busiest) * 100}%`, backgroundColor: g.color }} />
+                </span>
               )}
             </div>
             <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
