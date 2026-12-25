@@ -1,0 +1,30 @@
+import { expect, test } from './helpers'
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`list range works with phone touch and an external keyboard (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.setViewportSize({ width: 320, height: 720 })
+    await board.getByRole('button', { name: 'List view' }).tap()
+    await board.getByRole('button', { name: 'Select', exact: true }).tap()
+    const bar = board.getByRole('group', { name: 'Selected tasks' })
+    const tick = (title: string) => board.getByRole('checkbox', { name: title, exact: true })
+    const first = tick('Design onboarding empty states')
+    const last = tick('Let people reorder labels')
+    await board.getByText('Design onboarding empty states', { exact: true }).tap()
+    await expect(first).toBeChecked()
+    await first.focus()
+    await board.keyboard.press('ArrowDown')
+    await expect(tick('Interview five people about weekly planning')).toBeFocused()
+    await board.keyboard.press('ArrowDown')
+    await expect(last).toBeFocused()
+    expect((await last.boundingBox())!.y).toBeGreaterThanOrEqual((await bar.boundingBox())!.y + (await bar.boundingBox())!.height)
+    await board.keyboard.press('Shift+Space')
+    await expect(bar.getByRole('status')).toHaveText('3 selected')
+    await board.getByText('Let people reorder labels', { exact: true }).tap()
+    await expect(bar.getByRole('status')).toHaveText('2 selected')
+    await expect(last).not.toBeChecked()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await bar.getByRole('button', { name: 'Done', exact: true }).tap()
+    await expect(board.getByRole('button', { name: 'Select', exact: true })).toBeVisible()
+  })
+}
