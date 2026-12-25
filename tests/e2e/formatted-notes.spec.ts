@@ -52,3 +52,27 @@ test('notes too long to save stay in the box', async ({ board }) => {
   await expect(board.getByText('That’s too long')).toBeVisible()
   await expect(box).toHaveValue(/^\*\*x\*\*/)
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`literal code does not change task fields (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme })
+    await card(board, title).press('Enter')
+    const panel = board.getByRole('dialog', { name: `Task: ${title}` })
+    await panel.getByRole('button', { name: 'Edit description' }).press('Enter')
+    const box = panel.getByLabel('Add a description…')
+    const example = '- [x] Example step\nTakes 2h\nSpent 1h\nRepeats every week\nWaiting on #example'
+    await box.fill('```md\n' + example + '\n```\n\n- [ ] Actual step')
+    await box.press('ControlOrMeta+Enter')
+    await expect(panel.locator('pre')).toHaveText(example)
+    await expect(panel.getByRole('button', { name: 'Time needed: Not set' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Repeat: Never' })).toBeVisible()
+    const checklist = panel.getByRole('region', { name: 'Checklist' })
+    await expect(checklist.getByRole('checkbox')).toHaveCount(1)
+    await checklist.getByRole('checkbox', { name: 'Actual step' }).press('Space')
+    await expect(checklist.getByRole('checkbox', { name: 'Actual step' })).toBeChecked()
+    await expect(panel.locator('pre')).toHaveText(example)
+    await board.reload()
+    await expect(panel.locator('pre')).toHaveText(example)
+    await expect(checklist.getByRole('checkbox', { name: 'Actual step' })).toBeChecked()
+  })
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin } from '../src/lib/calendar'
-import { checklistMoveTarget, parseDescription, parsePastedChecklist, putStepBack, serializeDescription, swapChecklistItems, takeStep, toggleChecklistItem } from '../src/lib/checklist'
+import { checklistMoveTarget, changeDescription, freshDescription, parseDescription, parsePastedChecklist, putStepBack, serializeDescription, swapChecklistItems, takeStep, toggleChecklistItem } from '../src/lib/checklist'
 import { taskFromStep } from '../src/lib/taskCopy'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
@@ -45,6 +45,17 @@ describe('checklist', () => {
     const text = '- a bullet\n[ ] not an item\n- [link](https://example.com)'
     expect(parseDescription(text)).toEqual({ prose: text, items: [] })
   })
+  it('keeps fenced examples separate from real checklist steps and task fields', () => {
+    const code = ['```md', '- [x] Example', 'Repeats every week', 'Takes 1h', 'Spent 15m', 'Waiting on #example', '```', 'Other text', '```', '- [ ] More code', '```'].join('\n')
+    const text = `${code}\n\n- [x] Real\n\nTakes 30m\n\nSpent 5m\n\nRepeats every month\n\nWaiting on #real`
+    expect(parseDescription(text)).toEqual({ prose: code, items: [{ text: 'Real', done: true }], estimate: 30, spent: 5, repeat: 'month', waitsOn: ['real'] })
+    expect(changeDescription(text, { estimate: 45 })).toBe(text.replace('Takes 30m', 'Takes 45m'))
+    expect(freshDescription(text)).toBe(`${code}\n\n- [ ] Real\n\nTakes 30m\n\n\n\nWaiting on #real`)
+  })
+  it('does not hide saved task fields after an unfinished code fence', () => {
+    expect(parseDescription('```md\nNot finished\n\nTakes 35m\n- [ ] Actual')).toEqual({ prose: '```md\nNot finished', items: [{ text: 'Actual', done: false }], estimate: 35 })
+  })
+
   it('treats an empty description as null', () => {
     expect(parseDescription(null)).toEqual({ prose: '', items: [] })
     expect(serializeDescription('  ', [])).toBeNull()

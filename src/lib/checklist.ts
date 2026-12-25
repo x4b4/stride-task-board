@@ -1,4 +1,5 @@
 import { formatEstimate } from './duration'
+import { FENCE } from './markdown'
 import { REPEATS, type Repeat } from './types'
 
 /**
@@ -37,6 +38,21 @@ export interface Description {
   spent?: number
 }
 
+/** Only complete code blocks are literal; a lone fence in old notes must not swallow saved task fields. */
+function literalCodeLines(lines: string[]): Set<number> {
+  const literal = new Set<number>()
+  let start = -1
+  for (const [i, line] of lines.entries()) {
+    if (!FENCE.test(line)) continue
+    if (start < 0) start = i
+    else {
+      for (let j = start; j <= i; j++) literal.add(j)
+      start = -1
+    }
+  }
+  return literal
+}
+
 export function parseDescription(description: string | null): Description {
   const prose: string[] = []
   const items: ChecklistItem[] = []
@@ -44,7 +60,13 @@ export function parseDescription(description: string | null): Description {
   let waitsOn: string[] | undefined
   let estimate: number | undefined
   let spent: number | undefined
-  for (const line of (description ?? '').split('\n')) {
+  const lines = (description ?? '').split('\n')
+  const literal = literalCodeLines(lines)
+  for (const [i, line] of lines.entries()) {
+    if (literal.has(i)) {
+      prose.push(line)
+      continue
+    }
     const m = ITEM.exec(line)
     const every = repeatOf(line)
     const waits = waitsOf(line)
@@ -135,6 +157,11 @@ export function withoutIds(description: string | null, titleOf?: (id: string) =>
 
 /** Reset checked items and time spent, and remove recognized repeat lines without expanding or changing the prose. */
 export function freshDescription(description: string | null): string | null {
-  const lines = (description ?? '').split('\n').filter((line) => !repeatOf(line) && timeOf(line)?.kind !== 'Spent')
-  return lines.map((line) => ITEM.test(line) ? line.replace(/^(\s*[-*] \[)[xX](\])/, '$1 $2') : line).join('\n').trim() || null
+  const lines = (description ?? '').split('\n')
+  const literal = literalCodeLines(lines)
+  return lines.flatMap((line, i) => {
+    if (literal.has(i)) return [line]
+    if (repeatOf(line) || timeOf(line)?.kind === 'Spent') return []
+    return [ITEM.test(line) ? line.replace(/^(\s*[-*] \[)[xX](\])/, '$1 $2') : line]
+  }).join('\n').trim() || null
 }

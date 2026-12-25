@@ -2,6 +2,10 @@
 
 ## 2.1.0 (December 2026)
 
+### Fixed
+
+- Code examples in notes stay as written, instead of turning into checklist steps or changing task fields.
+
 ### Added
 
 - Task descriptions show headings, lists, quotes, code, **bold** and named links, including those from Trello.
