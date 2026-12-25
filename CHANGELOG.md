@@ -4,6 +4,8 @@
 
 ### Added
 
+- Select tasks and choose **Share** to copy a link. Whoever opens it can add them to their own board.
+
 - Bring a board from Trello: open its JSON export in **Add a list of tasks**. New labels and people can be added in one click, from a spreadsheet too.
 
 - Click a board column's name to fold it into a narrow strip, and give the others more room.

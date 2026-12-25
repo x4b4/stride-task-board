@@ -27,6 +27,7 @@
 - **Find anything.** Press `⌘K` / `Ctrl+K` to jump to a task or run an action. Filter by status, due date, priority, label or person.
 - **See it your way.** Switch between board, list and calendar, light and dark.
 - **Undo mistakes.** `Ctrl Z` takes back any change to a task, one step at a time.
+- **Hand tasks over.** Copy a link, and whoever opens it can add them to their own board.
 - **See what happened.** Each task keeps a history of its changes.
 
 | Task details | List view | On a phone |
