@@ -171,11 +171,18 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
   )
 }
 
+const QUICK_DATES = [
+  { label: 'Today', days: 0 },
+  { label: 'Tomorrow', days: 1 },
+  { label: 'In a week', days: 7 },
+]
+
 export function DateField({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const quickRef = useRef<HTMLButtonElement>(null)
   // The button just pressed is about to disappear; keep focus in the form so shortcuts still work.
   const pick = (d: string | null) => {
-    onChange(d)
+    if (d !== value) onChange(d)
     inputRef.current?.focus()
   }
   return (
@@ -192,27 +199,50 @@ export function DateField({ value, onChange }: { value: string | null; onChange:
         )}
       />
       {value ? (
-        <button
-          type="button"
-          onClick={() => pick(null)}
-          aria-label="Clear due date"
-          className="inline-flex size-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"
-        >
-          <X className="size-3.5" />
-        </button>
-      ) : (
-        [
-          { label: 'Today', days: 0 },
-          { label: 'Tomorrow', days: 1 },
-          { label: 'In a week', days: 7 },
-        ].map((o) => (
+        <>
           <button
-            key={o.label}
             type="button"
-            onClick={() => pick(inDays(o.days))}
+            onClick={() => pick(null)}
+            aria-label="Clear due date"
+            className="inline-flex size-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"
+          >
+            <X className="size-3.5" />
+          </button>
+          <Popover
+            className="w-48"
+            trigger={({ open, toggle }) => (
+              <button ref={quickRef} type="button" aria-expanded={open} onClick={toggle}
+                className="inline-flex h-7 items-center gap-1 rounded-lg bg-surface-2 px-2.5 text-[12.5px] font-medium text-ink-2 hover:text-ink pointer-coarse:min-h-11">
+                Quick dates <ChevronDown className="size-3.5" aria-hidden />
+              </button>
+            )}
+          >
+            {(close) => QUICK_DATES.map(({ label, days }) => {
+              const due = inDays(days)
+              return (
+                <button key={label} type="button" aria-pressed={due === value}
+                  onClick={() => {
+                    if (due !== value) onChange(due)
+                    close()
+                    quickRef.current?.focus({ preventScroll: true })
+                  }}
+                  className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] text-ink hover:bg-surface-2 pointer-coarse:min-h-11">
+                  {label}
+                  {due === value && <Check className="ml-auto size-3.5 text-accent" aria-hidden />}
+                </button>
+              )
+            })}
+          </Popover>
+        </>
+      ) : (
+        QUICK_DATES.map(({ label, days }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => pick(inDays(days))}
             className="h-7 rounded-lg bg-surface-2 px-2.5 text-[12.5px] font-medium text-ink-2 transition-colors hover:text-ink"
           >
-            {o.label}
+            {label}
           </button>
         ))
       )}

@@ -550,6 +550,36 @@ for (const colorScheme of ['light', 'dark'] as const) {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`reschedule a dated task on a narrow phone (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.setViewportSize({ width: 320, height: 720 })
+    await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+    await board.evaluate(() => localStorage.clear())
+    await board.reload()
+    await board.getByText('Design onboarding empty states', { exact: true }).tap()
+    const drawer = board.getByRole('dialog')
+    const due = drawer.getByLabel('Due date', { exact: true })
+    const quick = drawer.getByRole('button', { name: 'Quick dates', exact: true })
+    await expect(due).toHaveValue('2026-06-14')
+    expect((await quick.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await quick.tap()
+    const week = drawer.getByRole('button', { name: 'In a week', exact: true })
+    const box = (await week.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(320)
+    await week.tap()
+    await expect(due).toHaveValue('2026-06-17')
+    await drawer.getByRole('button', { name: 'Clear due date' }).tap()
+    await expect(due).toHaveValue('')
+    await expect(quick).toHaveCount(0)
+    await drawer.getByRole('button', { name: 'Today', exact: true }).tap()
+    await expect(due).toHaveValue('2026-06-10')
+    await expect(quick).toBeVisible()
+    expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
   test(`find blockers by notes and words in any order on a phone (${colorScheme})`, async ({ board }) => {
     await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await board.getByText('Design onboarding empty states', { exact: true }).tap()
