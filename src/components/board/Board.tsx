@@ -24,6 +24,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
 import { STATUS_META } from '../../lib/constants'
 import { readColumnLimits, writeColumnLimits } from '../../lib/columnLimits'
+import { readFoldedColumns, writeFoldedColumns } from '../../lib/foldedColumns'
 import { dropPatch, spotAt, type DropSpot } from '../../lib/dropOn'
 import { between } from '../../lib/position'
 import { STATUSES, type NewTask, type Status, type Task } from '../../lib/types'
@@ -124,12 +125,24 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     setLimits(next)
   }
 
+  const [foldedColumns, setFoldedColumns] = useState(() => readFoldedColumns(workspaceId))
+  // Searching and filtering open every column, so no match is out of sight.
+  const isFolded = (status: Status) => !filtered && foldedColumns.includes(status)
+  const toggleColumn = (status: Status) => {
+    const next = foldedColumns.includes(status) ? foldedColumns.filter((s) => s !== status) : [...foldedColumns, status]
+    writeFoldedColumns(workspaceId, next)
+    setFoldedColumns(next)
+  }
+
   const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks])
   const totals = useMemo(() => {
     const counts: Record<Status, number> = { todo: 0, in_progress: 0, in_review: 0, done: 0 }
     for (const t of allTasks) counts[t.status]++
     return counts
   }, [allTasks])
+
+  // The folded column the arrow keys last went to. A card is wider than the strip, so overlap would pick its neighbor.
+  const aimedAt = useRef<Status | null>(null)
 
   /**
    * Arrow keys while a card is picked up: left/right goes to the next column,
@@ -148,14 +161,18 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     const index = Math.max(0, cols[column].indexOf(String(here)))
 
     let target: UniqueIdentifier | undefined
+    let strip: Status | null = null
     if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
       const next = STATUSES[STATUSES.indexOf(column) + step]
       const length = next === 'done' ? visibleDoneRef.current : next && cols[next].length
       if (next) target = cols[next][Math.min(index, length - 1)] ?? next
+      // A folded column has no cards on screen to aim for.
+      if (next && target && !droppableRects.has(target)) target = strip = next
     } else {
       target = cols[column][index + step]
     }
     const rect = target !== undefined ? droppableRects.get(target) : undefined
+    if (rect) aimedAt.current = strip
     return rect && { x: rect.left, y: rect.top }
   }, [])
 
@@ -179,6 +196,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
   const collisionDetection: CollisionDetection = useCallback((args) => {
     pointer.current = args.pointerCoordinates
     if (pointer.current && spotAt(pointer.current)) return []
+    if (!pointer.current && aimedAt.current) return [{ id: aimedAt.current }]
     const cols = columnsRef.current
     const hits = pointerWithin(args)
     const pool = hits.length > 0 ? hits : rectIntersection(args)
@@ -197,6 +215,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     const at = getEventCoordinates(activatorEvent)
     const card = document.querySelector(`[data-task="${CSS.escape(String(active.id))}"]`)?.getBoundingClientRect()
     if (at && card) setGrip(`${at.x - card.left}px ${at.y - card.top}px`)
+    aimedAt.current = null
     setActiveId(String(active.id))
     setDragColumns(baseColumns)
     const task = taskById.get(String(active.id))
@@ -230,7 +249,8 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
       const id = String(active.id)
       const target = prev[to]
       const overIndex = target.indexOf(String(over.id))
-      let index = target.length
+      // A folded column shows no places to choose from, so the card goes on top.
+      let index = isFolded(to) ? 0 : target.length
       if (overIndex >= 0) {
         const activeRect = active.rect.current.translated
         const below = activeRect ? activeRect.top > over.rect.top + over.rect.height / 2 : false
@@ -286,7 +306,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
   }
 
   // Only cards on screen count, so a filter or a fold can never leave you changing tasks you can't see.
-  const onScreen = STATUSES.flatMap((s) => (s === 'done' ? columns[s].slice(0, visibleDone) : columns[s])).map((id) => taskById.get(id)).filter((t): t is Task => !!t)
+  const onScreen = STATUSES.filter((s) => !isFolded(s)).flatMap((s) => (s === 'done' ? columns[s].slice(0, visibleDone) : columns[s])).map((id) => taskById.get(id)).filter((t): t is Task => !!t)
   const selected = onScreen.filter((t) => ticked?.has(t.id))
   const bulkUpdate = useBulkUpdate()
   const deleteTasks = useDeleteTasks()
@@ -344,6 +364,8 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
               tasks={columns[status].map((id) => taskById.get(id)).filter((t): t is Task => !!t)}
               shown={status === 'done' ? visibleDone : undefined}
               onFold={status === 'done' && !filtered && doneCount > DONE_SHOWN ? (fold) => setDoneShown(fold ? DONE_SHOWN : Infinity) : undefined}
+              folded={isFolded(status)}
+              onToggleColumn={filtered ? undefined : () => toggleColumn(status)}
               totalInColumn={totals[status]}
               filtered={filtered}
               isDragging={activeId !== null}
