@@ -79,6 +79,10 @@ Right-click a task in any view, or focus it and press `M`. Set its status, prior
 
 When something is overdue, **Catch up** appears under the board's name. It shows one overdue task at a time, longest overdue first. Pick Today, Tomorrow, In a week, No date, Done or Skip, or press `1` to `6`. **Back** or `⌘Z` / `Ctrl+Z` takes back the last choice. Search or filter first to go through only some tasks.
 
+## Picking what to do
+
+**What now?** under the board's name asks how much time you have, from 30 minutes to 4 hours. It picks tasks that fit: late ones first, then those due soon, then by priority. Tasks waiting on others are left out. One with no **Time needed** counts as 25 minutes and shows a `~`. Use × to swap one out, then **Start** to focus on them one after another. Search or filter first to pick from only some tasks.
+
 ## Focusing on one task
 
 Press `F` on a task, or choose **Focus** in its menu. It fills the screen with the title, checklist and a timer for 15, 25 or 50 minutes, or the task's own **Time needed** if that's 2 hours or less. To work through several, [select them](#changing-several-tasks-at-once) and choose **Focus**: finishing one, or **Next**, brings up the one after it. Open **Notes** to read the task's description and links without leaving Focus. The browser tab shows the time left. Close it with `Esc` to look at the board; the timer keeps running. Click the timer on the board to return to the task, even when it is hidden by a filter. The timer survives a refresh in the same tab. Dismiss it with ×; finishing or deleting the task also clears it.
