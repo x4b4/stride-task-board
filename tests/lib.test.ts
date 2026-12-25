@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
-import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks } from '../src/lib/calendar'
+import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin } from '../src/lib/calendar'
 import { checklistMoveTarget, parseDescription, parsePastedChecklist, serializeDescription, swapChecklistItems, toggleChecklistItem } from '../src/lib/checklist'
 import { formatDue, getDueState } from '../src/lib/dates'
 import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWithWaiting, toggleIn } from '../src/lib/filters'
@@ -320,6 +320,17 @@ describe('calendar', () => {
   it('moves by whole months from the end of a long one', () => {
     expect(shiftMonth(new Date(2026, 0, 31), 1)).toEqual(new Date(2026, 1, 1))
     expect(shiftMonth(new Date(2026, 0, 31), -1)).toEqual(new Date(2025, 11, 1))
+  })
+  it('shows the week around a day, and names the month or year only when it changes', () => {
+    const label = (y: number, m: number, d: number, start: 0 | 1 = 0) => weekLabel(weekOf(new Date(y, m, d), start))
+    expect(weekOf(new Date(2026, 2, 11)).map((d) => d.iso.slice(5))).toEqual(['03-08', '03-09', '03-10', '03-11', '03-12', '03-13', '03-14'])
+    expect(weekOf(new Date(2026, 2, 8), 1)[0].iso).toBe('2026-03-02')
+    expect([label(2026, 5, 10), label(2026, 5, 30), label(2026, 11, 31)]).toEqual(['June 7 – 13, 2026', 'Jun 28 – Jul 4, 2026', 'Dec 27, 2026 – Jan 2, 2027'])
+  })
+  it('opens on this week when its month is in view, or the month’s first', () => {
+    const today = new Date(2026, 5, 10)
+    expect(weekWithin(new Date(2026, 5, 28), today)).toEqual(today)
+    expect(weekWithin(new Date(2026, 7, 20), today)).toEqual(new Date(2026, 7, 1))
   })
   it('starts weeks where the viewer does, and on Sunday if it can’t tell', () => {
     expect([localWeekStart('en-US'), localWeekStart('de-DE'), localWeekStart('not a locale')]).toEqual([0, 1, 0])

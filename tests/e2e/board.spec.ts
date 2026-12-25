@@ -593,6 +593,38 @@ test.describe('calendar view', () => {
     await expect(day(page, '2026-06-12').getByRole('listitem')).toHaveCount(0)
   })
 
+  test('a week shows whole titles and people, moves by seven days, drags, and is remembered', async ({ page }) => {
+    await page.getByRole('button', { name: 'Week', exact: true }).press('Enter')
+    await expect(page.getByRole('heading', { name: 'June 7 – 13, 2026' })).toBeVisible()
+    await expect(page.locator('[data-day]')).toHaveCount(7)
+    const digest = (iso: string) => day(page, iso).getByRole('button', { name: /^Weekly digest/ })
+    await expect(digest('2026-06-12').getByLabel(/^Assigned to/)).toBeVisible()
+    const from = (await digest('2026-06-12').boundingBox())!
+    const to = (await day(page, '2026-06-08').boundingBox())!
+    await page.mouse.move(from.x + 20, from.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 8 })
+    await page.mouse.up()
+    await expect(digest('2026-06-08')).toBeVisible()
+    await undo(page)
+    await expect(digest('2026-06-12')).toBeVisible()
+
+    for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
+      await day(page, '2026-06-13').getByRole('button', { name: 'New task due June 13' }).click()
+      await page.getByLabel('Task title').fill(title)
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+    await expect(day(page, '2026-06-13').getByRole('listitem')).toHaveCount(5)
+
+    await page.getByRole('button', { name: 'Next week' }).click()
+    await expect(page.getByRole('heading', { name: 'June 14 – 20, 2026' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'June 7 – 13, 2026' })).toBeVisible()
+    await page.getByRole('button', { name: 'Month', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'June 2026' })).toBeVisible()
+  })
+
   test('tasks without a date are one click away, and filters apply', async ({ page }) => {
     await page.getByRole('button', { name: '1 without a due date' }).click()
     await expect(page.getByText('Let people reorder labels')).toBeVisible()
@@ -783,6 +815,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.keyboard.press('v')
     await expect(page.getByRole('table')).toBeVisible()
     await audit('calendar')
+    await page.getByRole('button', { name: 'Week', exact: true }).click()
+    await audit('calendar week')
   })
 }
 

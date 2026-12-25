@@ -59,6 +59,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
+test('a week lists all seven days on a phone', async ({ board }) => {
+  await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+  await board.getByRole('button', { name: 'Calendar view' }).tap()
+  await board.getByRole('button', { name: 'Today', exact: true }).tap()
+  await board.getByRole('button', { name: 'Week', exact: true }).tap()
+  await expect(board.getByRole('heading', { name: 'June 7 – 13, 2026' })).toBeVisible()
+  await expect(board.getByRole('button', { name: /^New task due June/ }).filter({ visible: true })).toHaveCount(7)
+  await expect(board.getByRole('button', { name: 'Show all days' })).toHaveCount(0)
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
 test('calendar lists the month’s busy days on a phone', async ({ board }) => {
   await board.clock.setFixedTime(new Date()) // the day can't change mid-test
   await board.getByRole('button', { name: 'Calendar view' }).tap()
