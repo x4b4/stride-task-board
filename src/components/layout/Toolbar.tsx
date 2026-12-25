@@ -26,6 +26,8 @@ interface ToolbarProps {
   summary: string
   /** Only when something shown is overdue. */
   onCatchUp?: () => void
+  /** Only when there's an open task. */
+  onWhatNow?: () => void
   onCreate: () => void
   onOpenMenu: () => void
   /** Only when the sidebar is hidden. */
@@ -33,7 +35,7 @@ interface ToolbarProps {
 }
 
 export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
-  { workspaceId, filters, onFiltersChange, members, labels, view, onViewChange, summary, onCatchUp, onCreate, onOpenMenu, onShowSidebar },
+  { workspaceId, filters, onFiltersChange, members, labels, view, onViewChange, summary, onCatchUp, onWhatNow, onCreate, onOpenMenu, onShowSidebar },
   searchRef,
 ) {
   const desktopSearch = useRef<HTMLInputElement>(null)
@@ -61,11 +63,16 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
         )}
         <div className="min-w-0">
           <BoardName />
-          <div className="flex items-center gap-1.5 text-[13px]">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-[13px] sm:flex-nowrap">
             <p className="truncate text-ink-3" aria-live="polite">{summary}</p>
             {onCatchUp && (
-              <button type="button" onClick={onCatchUp} title="Go through overdue tasks one at a time" className="relative shrink-0 rounded-md px-1 font-medium text-accent-ink after:absolute after:-inset-y-2 after:inset-x-0 hover:underline">
+              <button type="button" onClick={onCatchUp} title="Go through overdue tasks one at a time" className="relative shrink-0 rounded-md px-1 font-medium text-accent-ink after:absolute after:-inset-y-1 after:inset-x-0 hover:underline sm:after:-inset-y-2">
                 Catch up
+              </button>
+            )}
+            {onWhatNow && (
+              <button type="button" onClick={onWhatNow} title="Pick tasks that fit the time you have" className="relative shrink-0 rounded-md px-1 font-medium text-accent-ink after:absolute after:-inset-y-1 after:inset-x-0 hover:underline max-sm:-ml-1 sm:after:-inset-y-2">
+                What now?
               </button>
             )}
           </div>

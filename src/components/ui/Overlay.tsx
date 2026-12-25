@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
 import { Button } from './Button'
@@ -8,13 +8,14 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), textare
 /** Close on Escape, keep Tab inside, lock body scroll, and restore focus to the opener on close. */
 function useOverlayBehaviour(onClose: () => void, returnFocus?: HTMLElement) {
   const ref = useRef<HTMLDivElement>(null)
+  // Read before an autoFocus field inside takes focus.
+  const [opener] = useState(() => returnFocus ?? (document.activeElement as HTMLElement | null))
   const onCloseRef = useRef(onClose)
   useLayoutEffect(() => {
     onCloseRef.current = onClose
   })
   useEffect(() => {
     const panel = ref.current
-    const opener = returnFocus ?? (document.activeElement as HTMLElement | null)
     // autoFocus fields have already taken focus by now; otherwise focus the panel itself.
     if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
 
@@ -43,9 +44,10 @@ function useOverlayBehaviour(onClose: () => void, returnFocus?: HTMLElement) {
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = overflow
-      if (opener?.isConnected && !panel?.contains(opener)) opener.focus()
+      // Another overlay may have opened in this one's place, such as the next task in Focus.
+      if (opener?.isConnected && !panel?.contains(opener) && !document.activeElement?.closest('[role="dialog"]')) opener.focus()
     }
-  }, [returnFocus])
+  }, [opener])
   return ref
 }
 

@@ -1,0 +1,74 @@
+import { X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { cn } from '../../lib/cn'
+import { formatEstimate } from '../../lib/duration'
+import { estimateOf } from '../../lib/estimate'
+import type { Task } from '../../lib/types'
+import { FREE_TIME, minutesFor, mostPressing, whatFits } from '../../lib/whatNow'
+import { DueBadge, PriorityIcon, StatusIcon } from '../ui/Badges'
+import { Button, IconButton } from '../ui/Button'
+import { Modal } from '../ui/Overlay'
+
+interface Props {
+  /** The tasks to pick from: the ones that match the search and filters. */
+  tasks: Task[]
+  waiting: ReadonlyMap<string, unknown>
+  onStart: (ids: string[]) => void
+  onClose: () => void
+}
+
+/** Picks the most pressing tasks that fit the time someone has, ready to focus on. */
+export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
+  const [minutes, setMinutes] = useState<number>(60)
+  const [skipped, setSkipped] = useState<string[]>([])
+  const choices = useMemo(() => mostPressing(tasks, waiting).filter((t) => !skipped.includes(t.id)), [tasks, waiting, skipped])
+  const picked = whatFits(choices, minutes)
+  const total = picked.reduce((sum, t) => sum + minutesFor(t), 0)
+
+  return (
+    <Modal onClose={onClose} label="What now?" className="max-w-[440px]">
+      <div className="p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-[20px] font-bold tracking-[-0.015em]">What now?</h2>
+          <IconButton label="Close" onClick={onClose}>
+            <X className="size-4" />
+          </IconButton>
+        </div>
+        <p id="free-time" className="mt-3 text-[13px] font-medium text-ink-2">I have</p>
+        <div role="group" aria-labelledby="free-time" className="mt-1.5 grid grid-cols-4 gap-1 rounded-xl bg-surface-2 p-1">
+          {FREE_TIME.map((m) => (
+            <button key={m} type="button" autoFocus={m === minutes} aria-pressed={m === minutes} onClick={() => setMinutes(m)}
+              className={cn('h-10 rounded-lg text-[14px] font-semibold text-ink-2 transition-colors hover:text-ink', m === minutes && 'bg-surface text-ink shadow-card')}>
+              {formatEstimate(m)}
+            </button>
+          ))}
+        </div>
+        <ul className="mt-4 divide-y divide-line">
+          {picked.map((t) => (
+            <li key={t.id} className="flex min-h-12 items-center gap-2.5 py-1.5">
+              <StatusIcon status={t.status} />
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-[14px] leading-snug font-medium break-words">{t.title}</p>
+                <p className="mt-1 flex items-center gap-2 text-[12.5px] text-ink-2 tabular">
+                  <PriorityIcon priority={t.priority} />
+                  {estimateOf(t) ? formatEstimate(minutesFor(t)) : <span title="No time set, so this is a guess">~{formatEstimate(minutesFor(t))}</span>}
+                  {t.due_date && <DueBadge due={t.due_date} status={t.status} />}
+                </p>
+              </div>
+              <IconButton label={`Not “${t.title}”`} title="Not now" onClick={() => setSkipped([...skipped, t.id])} className="pointer-coarse:size-11">
+                <X className="size-4" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex min-h-9 items-center justify-between gap-3">
+          <p role="status" className="text-[13px] text-ink-2 tabular">
+            {picked.length > 0 ? `${picked.length} ${picked.length === 1 ? 'task' : 'tasks'} · ${formatEstimate(total)}` : choices.length > 0 ? 'Nothing fits. Try more time.' : 'Nothing left to pick.'}
+          </p>
+          {skipped.length > 0 && picked.length === 0 && <Button onClick={() => setSkipped([])}>Start again</Button>}
+          {picked.length > 0 && <Button variant="primary" onClick={() => onStart(picked.map((t) => t.id))}>Start</Button>}
+        </div>
+      </div>
+    </Modal>
+  )
+}
