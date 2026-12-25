@@ -1,5 +1,6 @@
 import { addDays, format, isValid, parseISO } from 'date-fns'
 import { GAP, topOf } from './position'
+import { sortTasks, type Sort } from './sort'
 import type { Priority, Status, Task, TaskPatch } from './types'
 
 export type DueShift = -7 | -1 | 1 | 7
@@ -14,6 +15,7 @@ export type BulkChange =
   | { addMember: string }
   | { removeLabel: string }
   | { removeMember: string }
+  | { sortBy: Sort }
 
 export interface TaskEdit {
   task: Task
@@ -29,6 +31,14 @@ export function bulkEdits(selected: Task[], change: BulkChange, all: Task[]): Ta
     const moving = selected.filter((t) => t.status !== change.status)
     const top = topOf(all, change.status)
     return moving.map((task, i) => ({ task, patch: { status: change.status, position: top - (moving.length - 1 - i) * GAP } }))
+  }
+  if ('sortBy' in change) {
+    // The tasks trade the places they already have, so the ones that stay put aren't saved again.
+    const places = selected.map((t) => t.position).sort((a, b) => a - b)
+    const shared = new Set(places).size < places.length
+    return sortTasks(selected, change.sortBy)
+      .map((task, i) => ({ task, patch: { position: shared ? places[0] + i * GAP : places[i] } }))
+      .filter(({ task, patch }) => patch.position !== task.position)
   }
   const edits: TaskEdit[] = []
   for (const task of selected) {

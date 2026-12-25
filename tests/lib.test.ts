@@ -467,6 +467,22 @@ describe('changing several tasks', () => {
   const c = task({ id: 'c', status: 'done', position: 5, assignee_ids: ['mia'] })
   const all = [a, b, c]
 
+  it('sorts a column by trading places, and saves only the tasks that move', () => {
+    const column = [
+      task({ id: 'later', position: 10, due_date: '2026-03-01' }),
+      task({ id: 'undated', position: 20, priority: 'high' }),
+      task({ id: 'soon', position: 30.5, due_date: '2026-02-01' }),
+      task({ id: 'last', position: 40, priority: 'low' }),
+    ]
+    const sort = (tasks: Task[], sortBy: 'due' | 'priority') => bulkEdits(tasks, { sortBy }, tasks).map((e) => [e.task.id, e.patch])
+    expect(sort(column, 'due')).toEqual([['soon', { position: 10 }], ['later', { position: 20 }], ['undated', { position: 30.5 }]])
+    expect(sort(column, 'priority')).toEqual([['undated', { position: 10 }], ['later', { position: 20 }]])
+    const sorted = column.map((t) => ({ ...t, ...bulkEdits(column, { sortBy: 'due' }, column).find((e) => e.task.id === t.id)?.patch }))
+    expect(sort(sorted, 'due')).toEqual([])
+    // Two tasks in one place, from an old import, get places of their own.
+    expect(sort([{ ...column[0], position: 5 }, { ...column[2], position: 5 }], 'due')).toEqual([['later', { position: 5 + 1024 }]])
+  })
+
   it('moves tasks to the top of the column in the order given, and skips ones already there', () => {
     const edits = bulkEdits([a, b, c], { status: 'done' }, all)
     expect(edits.map((e) => [e.task.id, e.patch.status])).toEqual([['a', 'done'], ['b', 'done']])
