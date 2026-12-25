@@ -8,7 +8,7 @@ import { activeFilterCount, isFiltering, matchesDue, matchesFilters as matchesWi
 import { groupTasks, type Grouping } from '../src/lib/group'
 import { between, columnEdgePosition, GAP, topOf } from '../src/lib/position'
 import { linkify, linksIn } from '../src/lib/linkify'
-import { parseQuickAdd, quickAddFields } from '../src/lib/quickAdd'
+import { parseQuickAdd, quickAddFields, quickAddRepeat } from '../src/lib/quickAdd'
 import { sortTasks } from '../src/lib/sort'
 import { EMPTY_FILTERS, UNASSIGNED, UNLABELLED, type Filters, type Task } from '../src/lib/types'
 
@@ -429,9 +429,26 @@ describe('quick add', () => {
     ['Dec 23', '2026-12-23'], ['by Jan 5th', '2027-01-05'], ['14 march', '2027-03-14'], ['December 22', '2027-12-22'], ['feb 29', '2028-02-29'],
   ])('“Call Sam %s” is due %s', (when, due) => expect(read(`Call Sam ${when}`)).toMatchObject({ title: 'Call Sam', due_date: due }))
   it.each([
-    'Prepare Monday report', 'Plan for tomorrow', 'Water plants every friday', 'Move it from today', 'Tomorrow', 'Book May 45', 'Fix Feb 30',
+    'Prepare Monday report', 'Plan for tomorrow', 'Every friday', 'Make the most of every day', 'Check every box', 'Every other day', 'Move it from today', 'Tomorrow', 'Book May 45', 'Fix Feb 30',
     'Fix #42', 'Email ava@example.com', 'Ship it!', 'Ask @nobody', '#bug',
   ])('leaves “%s” alone', (title) => expect(read(title)).toEqual({ title, due_date: null, priority: 'normal', label_ids: [], assignee_ids: [] }))
+  it.each([
+    ['every friday', 'week', '2026-12-25'], ['every Wednesday', 'week', '2026-12-30'], ['every other friday', '2 weeks', '2026-12-25'],
+    ['every day', 'day', '2026-12-23'], ['every weekday', 'weekday', '2026-12-23'],
+    ['every week', 'week', null], ['every 2 weeks', '2 weeks', null], ['every other week', '2 weeks', null], ['Every month', 'month', null],
+    ['every month on Jan 1', 'month', '2027-01-01'], ['Jan 1 every month', 'month', '2027-01-01'], ['tomorrow every week', 'week', '2026-12-24'],
+  ])('“Pay rent %s” repeats every %s, from %s', (when, repeat, due) => {
+    expect(read(`Pay rent ${when}`)).toMatchObject({ title: 'Pay rent', due_date: due })
+    expect(quickAddRepeat(parseQuickAdd(`Pay rent ${when}`, { labels, members, now }).matches)).toBe(repeat)
+  })
+  it('starts a weekday repeat on Monday when it is the weekend', () => {
+    const { matches } = parseQuickAdd('Stand-up every weekday', { labels, members, now: new Date(2026, 11, 26, 9) })
+    expect(quickAddFields(matches).due_date).toBe('2026-12-28')
+  })
+  it('leaves a repeat in the title when asked, or when the task is already done', () => {
+    expect(read('Water plants every friday', ['every friday'])).toMatchObject({ title: 'Water plants every friday', due_date: null })
+    expect(parseQuickAdd('Water plants every friday', { labels, members, now, done: true })).toEqual({ title: 'Water plants every friday', matches: [] })
+  })
   it('keeps a word that belongs to the title', () => expect(read('Carry on tomorrow').title).toBe('Carry on'))
   it('matches names by first name, without spaces, or by their start when only one fits', () => {
     expect(read('A #uxresearch #UX-Research @AvaChen').label_ids).toEqual(['ux'])

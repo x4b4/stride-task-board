@@ -33,6 +33,15 @@ describe('reading a list of tasks', () => {
     ])
     expect(read(list, { 'Plan party friday': ['friday'] }).tasks.map((t) => t.title)).toEqual(['Fix login', 'Plan party friday'])
   })
+  it('repeats a line that says how often, but not one that is already done', () => {
+    const list = '- Water plants every friday\n  - Fern\n- [x] Take bins out every monday\n- Pay rent every month ~15m'
+    const [plants, bins, rent] = listedTasks(read(list).tasks, 'todo', [])
+    expect(plants).toMatchObject({ title: 'Water plants', due_date: '2026-12-25' })
+    expect(parseDescription(plants.description!)).toMatchObject({ repeat: 'week', items: [{ text: 'Fern', done: false }] })
+    expect(bins).toMatchObject({ title: 'Take bins out every monday', status: 'done', description: null, due_date: null })
+    expect(parseDescription(rent.description!)).toMatchObject({ repeat: 'month', estimate: 15 })
+    expect(listedTasks(read('Water plants every friday').tasks, 'done', [])[0].description).toBeNull()
+  })
   it('turns indented lines into the checklist of the task above', () => {
     const { tasks } = read('  - Party\n    - [x] Cake\n\t- Music\n        - Speakers\n  - Tidy up')
     expect(tasks.map((t) => t.title)).toEqual(['Party', 'Tidy up'])

@@ -8,6 +8,8 @@
 
 ### Added
 
+- Type how often a task repeats in quick add, such as “Water plants every friday” or “Pay rent every month”. It works in pasted lists too.
+
 - List view adds up the time each group's open tasks need. Group by **Person** to see who has the most to do.
 
 - Task descriptions show headings, lists, quotes, code, **bold** and named links, including those from Trello.

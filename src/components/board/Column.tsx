@@ -6,7 +6,8 @@ import { STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { formatEstimate, formatHours } from '../../lib/duration'
 import { totalEstimate, withEstimate } from '../../lib/estimate'
-import { parseQuickAdd, quickAddEstimate, quickAddFields } from '../../lib/quickAdd'
+import { parseQuickAdd, quickAddEstimate, quickAddFields, quickAddRepeat } from '../../lib/quickAdd'
+import { withRepeat } from '../../lib/repeat'
 import { isList } from '../../lib/taskList'
 import type { NewTask, Status, Task } from '../../lib/types'
 import { QuickAddMatches } from '../task/QuickAddMatches'
@@ -212,11 +213,11 @@ function QuickAdd({ status, members, labels, onSubmit, onPasteList, onDone }: Qu
   /** Recognized words the user asked to keep in the title. */
   const [keep, setKeep] = useState<string[]>([])
   const { title, matches } = useMemo(
-    () => parseQuickAdd(value, { members: [...members.values()], labels: [...labels.values()], keep }),
-    [value, members, labels, keep],
+    () => parseQuickAdd(value, { members: [...members.values()], labels: [...labels.values()], keep, done: status === 'done' }),
+    [value, members, labels, keep, status],
   )
   const submit = () => {
-    if (title) onSubmit({ title, status, description: withEstimate(null, quickAddEstimate(matches)), ...quickAddFields(matches) })
+    if (title) onSubmit({ title, status, description: withEstimate(withRepeat(null, quickAddRepeat(matches)), quickAddEstimate(matches)), ...quickAddFields(matches) })
     setValue('')
     setKeep([])
   }
@@ -268,7 +269,7 @@ function QuickAdd({ status, members, labels, onSubmit, onPasteList, onDone }: Qu
         </div>
       )}
       <p id="quick-add-hint" className="px-1 text-[12px] text-ink-3">
-        {matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try ending with “friday”, or use #label, @name, !high or ~2h. You can also paste a list.'}
+        {matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try ending with “friday” or “every week”, or use #label, @name, !high or ~2h. You can also paste a list.'}
       </p>
     </div>
   )

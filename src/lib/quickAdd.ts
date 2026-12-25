@@ -1,10 +1,12 @@
-import { addDays, format, isValid } from 'date-fns'
+import { addDays, format, isValid, isWeekend } from 'date-fns'
 import { parseEstimate } from './duration'
-import { PRIORITIES, type Label, type Priority, type TeamMember } from './types'
+import { PRIORITIES, type Label, type Priority, type Repeat, type TeamMember } from './types'
 
 /** Something recognized in quick add text. `raw` is what was typed, so it can be put back in the title. */
 export type QuickAddMatch = { raw: string } & (
   | { kind: 'due'; date: string }
+  /** `date` is the first one, when the words say it: “every friday”, but not “every month”. */
+  | { kind: 'repeat'; repeat: Repeat; date?: string }
   | { kind: 'priority'; priority: Priority }
   | { kind: 'estimate'; minutes: number }
   | { kind: 'label'; label: Label }
@@ -25,7 +27,8 @@ const FROM_NOW = 'today|tomorrow|next\\s+week|in\\s+(?:\\d{1,2}|an?)\\s+(?:days?
 // Only at the end, so “Prepare Monday report” keeps its Monday. “On” goes with a date but not with
 // “today”, so “Carry on tomorrow” keeps it.
 const DUE = new RegExp(`(?:^|\\s)((?:(?:due|by)\\s+)*(?:on\\s+(?=${ON_DATE}))?(${ON_DATE}|${FROM_NOW}))$`, 'i')
-// “Plan for tomorrow” and “Water plants every friday” would read wrong without their last word.
+const EVERY = new RegExp(`(?:^|\\s)(every\\s+(?:(day|weekday|week|month)|((?:2|two)\\s+weeks|other\\s+week)|(other\\s+)?(${WEEKDAYS.join('|')})))$`, 'i')
+// “Plan for tomorrow” and “Pick one of every friday” would read wrong without their last words.
 const NEEDS_NEXT_WORD = /(?:^|\s)(?:for|from|until|till|before|after|since|of|the|every|each|last|next|and|or|to|through|vs)$/i
 
 function readDate(phrase: string, now: Date): Date | null {
@@ -50,6 +53,18 @@ function readDate(phrase: string, now: Date): Date | null {
   return null
 }
 
+function readRepeat([, , plain, fortnight, other, weekday]: RegExpExecArray, now: Date): { repeat: Repeat; date?: string } {
+  const on = (date: Date) => format(date, 'yyyy-MM-dd')
+  if (weekday) return { repeat: other ? '2 weeks' : 'week', date: on(readDate(weekday, now)!) }
+  if (fortnight) return { repeat: '2 weeks' }
+  const repeat = plain.toLowerCase() as Repeat
+  if (repeat === 'day') return { repeat, date: on(now) }
+  if (repeat !== 'weekday') return { repeat }
+  let first = now
+  while (isWeekend(first)) first = addDays(first, 1)
+  return { repeat, date: on(first) }
+}
+
 export const slug = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, '')
 
 /** An exact name wins, then a person's first name, then the only name that starts that way. */
@@ -65,11 +80,12 @@ export function findByName<T extends { name: string }>(items: T[], typed: string
 
 /**
  * Reads “Fix login #bug @mia !high friday” into a title and the task's fields.
- * Anything it doesn't recognize, or that's listed in `keep`, stays in the title.
+ * Anything it doesn't recognize, or that's listed in `keep`, stays in the title. So does a repeat on a task that's
+ * already `done`, which would never come back.
  */
 export function parseQuickAdd(
   text: string,
-  { members, labels, keep = [], now = new Date() }: { members: TeamMember[]; labels: Label[]; keep?: string[]; now?: Date },
+  { members, labels, keep = [], done = false, now = new Date() }: { members: TeamMember[]; labels: Label[]; keep?: string[]; done?: boolean; now?: Date },
 ): QuickAddResult {
   const matches: QuickAddMatch[] = []
   const words = text.trim().split(/\s+/).filter((word) => {
@@ -104,6 +120,14 @@ export function parseQuickAdd(
   })
 
   let title = words.join(' ')
+  const takeRepeat = () => {
+    const every = done ? null : EVERY.exec(title)
+    const rest = every && !keep.includes(every[1]) ? title.slice(0, every.index).trim() : ''
+    if (!every || !rest || NEEDS_NEXT_WORD.test(rest)) return
+    title = rest
+    matches.unshift({ kind: 'repeat', raw: every[1], ...readRepeat(every, now) })
+  }
+  takeRepeat()
   const due = DUE.exec(title)
   if (due && !keep.includes(due[1])) {
     const rest = title.slice(0, due.index).trim()
@@ -111,6 +135,8 @@ export function parseQuickAdd(
     if (date) {
       title = rest
       matches.unshift({ kind: 'due', raw: due[1], date: format(date, 'yyyy-MM-dd') })
+      // “Pay rent every month on Jan 1”, as well as “Pay rent Jan 1 every month”.
+      if (!matches.some((m) => m.kind === 'repeat')) takeRepeat()
     }
   }
   // “#bug” alone is a title, not an empty task with a label.
@@ -120,10 +146,13 @@ export function parseQuickAdd(
 /** Minutes the text said the task takes. */
 export const quickAddEstimate = (matches: QuickAddMatch[]) => matches.find((m) => m.kind === 'estimate')?.minutes
 
-/** The matches as fields for a new task. The estimate goes in its description, so it isn't here. */
+/** How often the text said the task comes back. */
+export const quickAddRepeat = (matches: QuickAddMatch[]) => matches.find((m) => m.kind === 'repeat')?.repeat
+
+/** The matches as fields for a new task. The estimate and repeat go in its description, so they aren't here. */
 export function quickAddFields(matches: QuickAddMatch[]) {
   return {
-    due_date: matches.find((m) => m.kind === 'due')?.date ?? null,
+    due_date: (matches.find((m) => m.kind === 'due') ?? matches.find((m) => m.kind === 'repeat'))?.date ?? null,
     priority: matches.find((m) => m.kind === 'priority')?.priority ?? ('normal' as const),
     label_ids: matches.flatMap((m) => (m.kind === 'label' ? [m.label.id] : [])),
     assignee_ids: matches.flatMap((m) => (m.kind === 'member' ? [m.member.id] : [])),
