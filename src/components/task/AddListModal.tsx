@@ -27,7 +27,7 @@ const MAX_TRELLO = 20_000_000
 let draft = ''
 
 /** Turns a pasted or typed list into tasks, showing what each line becomes before anything is added. */
-export function AddListModal({ initialStatus, initialText, onClose }: { initialStatus: Status; initialText?: string; onClose: () => void }) {
+export function AddListModal({ initialStatus, initialText, shared = false, onClose }: { initialStatus: Status; initialText?: string; /** Opened from a link of tasks, so there's nothing to type. */ shared?: boolean; onClose: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const { create, saving } = useCreateTasks()
@@ -60,12 +60,12 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
 
   // Closing by accident keeps the list for next time; adding it or cancelling clears it.
   const finish = () => {
-    draft = ''
+    if (!shared) draft = ''
     onClose()
   }
   const dismiss = () => {
     if (saving) return // or a line that couldn't be saved would go unnoticed
-    draft = text.trim() ? text : ''
+    if (!shared) draft = text.trim() ? text : ''
     onClose()
   }
   const submit = async () => {
@@ -107,7 +107,7 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
   }
 
   return (
-    <Modal onClose={dismiss} label="Add a list of tasks" className="max-w-[640px]">
+    <Modal onClose={dismiss} label={shared ? 'Shared with you' : 'Add a list of tasks'} className="max-w-[640px]">
       <div
         data-quick-add
         onKeyDown={(e) => {
@@ -115,50 +115,54 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
         }}
       >
         <div className="px-5 pt-5">
-          <h2 className="font-display text-[20px] font-bold tracking-[-0.015em]">Add a list of tasks</h2>
-          <p id="add-list-hint" className="mt-1 text-[13.5px] leading-relaxed text-ink-2">
-            One task per line, or paste a spreadsheet. Indented lines become a checklist. End a line with a date, #label, @name or !high.
-          </p>
-          <textarea
-            ref={box}
-            autoFocus
-            rows={6}
-            value={text}
-            readOnly={saving}
-            onChange={(e) => take(e.target.value)}
-            placeholder={EXAMPLE}
-            aria-label="Your list"
-            aria-describedby="add-list-hint"
-            className="scrollbar-thin mt-3 block max-h-[30vh] min-h-24 w-full resize-y rounded-xl bg-surface-2 px-3 py-2.5 text-[14px] leading-relaxed outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
-          />
-          {!text.trim() && (
-            <div role="group" aria-labelledby="list-templates" className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span id="list-templates" className="mr-1 text-[13px] text-ink-2">
-                Or start with
-              </span>
-              {LIST_TEMPLATES.map((t) => (
-                <Button key={t.name} size="sm" onClick={() => (setText(t.text), box.current?.focus())}>
-                  {t.name}
-                </Button>
-              ))}
-              <Button size="sm" onClick={() => file.current?.click()}>
-                <FileText className="size-3.5" aria-hidden />
-                Trello or CSV file
-              </Button>
-              <input
-                ref={file}
-                type="file"
-                accept=".csv,.tsv,.txt,.json,text/csv,application/json"
-                aria-label="Trello or CSV file"
-                hidden
-                onChange={(e) => {
-                  const picked = e.target.files?.[0]
-                  e.target.value = ''
-                  if (picked) void openFile(picked)
-                }}
+          <h2 className="font-display text-[20px] font-bold tracking-[-0.015em]">{shared ? 'Shared with you' : 'Add a list of tasks'}</h2>
+          {!shared && (
+            <>
+              <p id="add-list-hint" className="mt-1 text-[13.5px] leading-relaxed text-ink-2">
+                One task per line, or paste a spreadsheet. Indented lines become a checklist. End a line with a date, #label, @name or !high.
+              </p>
+              <textarea
+                ref={box}
+                autoFocus
+                rows={6}
+                value={text}
+                readOnly={saving}
+                onChange={(e) => take(e.target.value)}
+                placeholder={EXAMPLE}
+                aria-label="Your list"
+                aria-describedby="add-list-hint"
+                className="scrollbar-thin mt-3 block max-h-[30vh] min-h-24 w-full resize-y rounded-xl bg-surface-2 px-3 py-2.5 text-[14px] leading-relaxed outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
               />
-              {fileError && <p role="alert" className="w-full text-[13px] font-medium text-danger">{fileError}</p>}
-            </div>
+              {!text.trim() && (
+                <div role="group" aria-labelledby="list-templates" className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <span id="list-templates" className="mr-1 text-[13px] text-ink-2">
+                    Or start with
+                  </span>
+                  {LIST_TEMPLATES.map((t) => (
+                    <Button key={t.name} size="sm" onClick={() => (setText(t.text), box.current?.focus())}>
+                      {t.name}
+                    </Button>
+                  ))}
+                  <Button size="sm" onClick={() => file.current?.click()}>
+                    <FileText className="size-3.5" aria-hidden />
+                    Trello or CSV file
+                  </Button>
+                  <input
+                    ref={file}
+                    type="file"
+                    accept=".csv,.tsv,.txt,.json,text/csv,application/json"
+                    aria-label="Trello or CSV file"
+                    hidden
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0]
+                      e.target.value = ''
+                      if (picked) void openFile(picked)
+                    }}
+                  />
+                  {fileError && <p role="alert" className="w-full text-[13px] font-medium text-danger">{fileError}</p>}
+                </div>
+              )}
+            </>
           )}
           {failed && (
             <p role="alert" className="mt-2 text-[13px] font-medium text-danger">
@@ -220,10 +224,12 @@ export function AddListModal({ initialStatus, initialText, onClose }: { initialS
         )}
 
         <footer className="mt-4 flex flex-wrap items-center gap-2 rounded-b-2xl border-t border-line px-5 py-3">
-          <div className="-ml-2 flex items-center text-[13px] text-ink-3">
-            <span className="pl-2">Add to</span>
-            <StatusPicker value={status} onChange={setStatus} />
-          </div>
+          {!shared && (
+            <div className="-ml-2 flex items-center text-[13px] text-ink-3">
+              <span className="pl-2">Add to</span>
+              <StatusPicker value={status} onChange={setStatus} />
+            </div>
+          )}
           <div className="ml-auto flex gap-2">
             <Button variant="ghost" disabled={saving} onClick={finish}>
               Cancel

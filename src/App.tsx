@@ -1,6 +1,7 @@
 import { parseISO } from 'date-fns'
 import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, Timer, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { Board, type Carried } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
 import { ListView } from './components/board/ListView'
@@ -34,6 +35,7 @@ import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
 import { countTime, focusPlace, readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
+import { isShareHash, readShare } from './lib/shareLink'
 import { waitingTasks } from './lib/waiting'
 import { CARDS_KEY, prefs, SIDEBAR_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, STATUSES, type Filters, type NewTask, type Status, type Task } from './lib/types'
@@ -136,8 +138,22 @@ function Workspace({ userId }: { userId: string }) {
   const [carried, setCarried] = useState<Carried | null>(null)
   const [creating, setCreating] = useState<{ status: Status; due?: string; opener?: HTMLElement } | null>(null)
   const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
-  const [listing, setListing] = useState<{ status: Status; text?: string } | null>(null)
+  const [listing, setListing] = useState<{ status: Status; text?: string; shared?: boolean } | null>(null)
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
+  useEffect(() => {
+    const openShare = async () => {
+      const { hash } = location
+      if (!isShareHash(hash)) return
+      // Off the address first, so a reload doesn't offer the same tasks again.
+      history.replaceState(null, '', location.pathname + location.search)
+      const text = await readShare(hash)
+      if (text) setListing({ status: 'todo', text, shared: true })
+      else toast.error('That link is damaged', { description: 'Ask for it again.' })
+    }
+    void openShare()
+    window.addEventListener('hashchange', openShare)
+    return () => window.removeEventListener('hashchange', openShare)
+  }, [])
   const [openTaskId, setOpenTaskId, closeTask] = useOpenTask()
   const [taskMenu, setTaskMenu] = useState<{ id: string; at: Point; fromButton?: boolean } | null>(null)
   // Ids of tasks ticked on the board, or null when not selecting. The list keeps its own.
@@ -487,7 +503,7 @@ function Workspace({ userId }: { userId: string }) {
       {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
       {choosing && <WhatNowDialog tasks={visibleTasks} waiting={waiting} onStart={(ids) => (setChoosing(false), focusOn(ids))} onClose={() => setChoosing(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
-      {listing && <AddListModal initialStatus={listing.status} initialText={listing.text} onClose={() => setListing(null)} />}
+      {listing && <AddListModal key={listing.text} initialStatus={listing.status} initialText={listing.text} shared={listing.shared} onClose={() => setListing(null)} />}
       {menuTask && taskMenu && (
         <TaskMenu
           key={menuTask.id}

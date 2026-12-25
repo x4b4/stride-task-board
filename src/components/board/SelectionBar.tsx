@@ -1,8 +1,10 @@
-import { CalendarDays, CircleDashed, Download, Flag, Tag, Timer, Trash2, Users, X } from 'lucide-react'
+import { CalendarDays, CircleDashed, Download, Flag, Link, Tag, Timer, Trash2, Users, X } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
-import type { BulkChange, DueShift } from '../../lib/bulk'
+import { toast } from 'sonner'
+import { countTasks, type BulkChange, type DueShift } from '../../lib/bulk'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { formatDue, inDays } from '../../lib/dates'
+import { shareLink, TOO_LONG } from '../../lib/shareLink'
 import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
 import { MenuItem } from '../task/fields'
 import { Avatar } from '../ui/Avatar'
@@ -39,6 +41,17 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
   const none = count === 0
   const open = selected.filter((t) => t.status !== 'done').map((t) => t.id)
   const setDue = (due: string | null) => onChange({ due_date: due }, due ? `due ${formatDue(due)}` : 'without a due date')
+  const share = async () => {
+    try {
+      const link = shareLink(location.href, selected, members, labels)
+      // Safari only copies right after a click, so it's handed the link before it's ready.
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((text) => new Blob([text], { type: 'text/plain' })) })])
+      toast.success('Link copied', { description: `Anyone who opens it can add a copy of ${count === 1 ? 'this task' : `these ${countTasks(count)}`}.` })
+    } catch {
+      const tooLong = await shareLink(location.href, selected, members, labels).then(() => false, (e: Error) => e.message === TOO_LONG)
+      toast.error('Couldn’t copy a link', { description: tooLong ? 'That’s too much for one link. Select fewer tasks.' : 'Export them instead.' })
+    }
+  }
   return (
     <div role="group" aria-label="Selected tasks" className="sticky top-0 z-20 -mx-1 mb-2 flex flex-wrap items-center gap-y-1.5 rounded-xl bg-surface p-2 shadow-card-hover">
       <label className="flex h-8 cursor-pointer items-center gap-2.5 pr-1 pl-2 text-[13.5px] font-medium">
@@ -153,6 +166,10 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
       <Button size="sm" variant="ghost" disabled={open.length === 0} onClick={() => onFocus(open)}>
         <Timer className="size-3.5" />
         Focus
+      </Button>
+      <Button size="sm" variant="ghost" disabled={none} onClick={() => void share()} title="Copy a link that gives someone a copy of these tasks">
+        <Link className="size-3.5" />
+        Share
       </Button>
       {onExport && (
         <Button size="sm" variant="ghost" disabled={none} onClick={onExport} aria-label="Export CSV" title="Export selected tasks to CSV">

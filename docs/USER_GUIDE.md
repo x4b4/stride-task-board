@@ -119,6 +119,7 @@ In list view, click **Select**, then tick the tasks you want. Clicking anywhere 
 
 - move them to another status, or set their priority or due date. Under Due date, shift existing dates one day or week earlier or later (undated and finished tasks stay as they are)
 - add or remove an individual label or person (the others stay)
+- **Share** them: copy a link that lets anyone add copies to their own board. It opens no part of yours. The tasks are inside the link, so whoever has it can read them
 - delete them
 
 One message covers the whole change, and its **Undo** puts every task back. Only tasks you can see are changed; folded groups are left out unless a task also appears in an open group. Search or filter first to pick a group. **Done** or `Esc` stops selecting.
