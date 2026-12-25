@@ -50,7 +50,7 @@ function readDate(phrase: string, now: Date): Date | null {
   return null
 }
 
-const slug = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, '')
+export const slug = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, '')
 
 /** An exact name wins, then a person's first name, then the only name that starts that way. */
 export function findByName<T extends { name: string }>(items: T[], typed: string): T | undefined {

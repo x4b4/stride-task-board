@@ -1100,7 +1100,7 @@ test('a spreadsheet keeps its columns, from a paste or a CSV file', async ({ boa
   await board.keyboard.press('ControlOrMeta+k')
   await board.keyboard.type('add a list')
   await board.keyboard.press('Enter')
-  const file = dialog.getByLabel('CSV file', { exact: true }).and(dialog.locator('input'))
+  const file = dialog.getByLabel('Trello or CSV file', { exact: true }).and(dialog.locator('input'))
   await file.setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: Buffer.from('') })
   await expect(dialog.getByRole('alert')).toHaveText('That file couldn’t be read.')
   await file.setInputFiles({ name: 'tasks.csv', mimeType: 'text/csv', buffer: Buffer.from('Title,Labels\n"Paint, then dry",Bug\n') })
