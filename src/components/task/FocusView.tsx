@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronDown, Pause, Play, Timer, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Pause, Play, Timer, Volume2, VolumeX, X } from 'lucide-react'
 import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { parseDescription, toggleChecklistItem } from '../../lib/checklist'
@@ -100,11 +100,14 @@ function useFocusToastClearance(inQueue: boolean) {
 }
 
 /** One task, its checklist and a timer. Nothing else on screen. */
-export function FocusView({ task, timer: saved, place, next, onNext, onTimerChange, onClose }: {
+export function FocusView({ task, timer: saved, place, next, sound, onSoundChange, onNext, onTimerChange, onClose }: {
   task: Task; timer?: FocusTimer
   /** Where this task is among several picked together, such as "2 of 4". */
   place?: string
   next?: Task
+  /** Whether a chime plays when the timer runs out. */
+  sound: boolean
+  onSoundChange: (on: boolean) => void
   onNext: () => void
   onTimerChange: (timer: FocusTimer) => void; onClose: () => void
 }) {
@@ -127,6 +130,9 @@ export function FocusView({ task, timer: saved, place, next, onNext, onTimerChan
 
   return (
     <FullScreen onClose={onClose} label={`Focus: ${task.title}`}>
+      <IconButton label="Chime when time’s up" aria-pressed={sound} onClick={() => onSoundChange(!sound)} className="absolute top-4 right-16 size-10">
+        {sound ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+      </IconButton>
       <IconButton label="Close" onClick={onClose} className="absolute top-4 right-4 size-10">
         <X className="size-5" />
       </IconButton>

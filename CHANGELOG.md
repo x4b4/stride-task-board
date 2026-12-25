@@ -4,6 +4,8 @@
 
 ### Added
 
+- A soft chime when the focus timer ends, even from another tab. The speaker button turns it off.
+
 - Select tasks and choose **Share** to copy a link. Whoever opens it can add them to their own board.
 
 - Bring a board from Trello: open its JSON export in **Add a list of tasks**. New labels and people can be added in one click, from a spreadsheet too.
