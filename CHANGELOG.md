@@ -4,6 +4,8 @@
 
 ### Added
 
+- Task descriptions show headings, lists, quotes, code, **bold** and named links, including those from Trello.
+
 - Demo boards open and save without internet. Before, changes made offline were lost if you closed the tab.
 
 - A soft chime when the focus timer ends, even from another tab. The speaker button turns it off.
