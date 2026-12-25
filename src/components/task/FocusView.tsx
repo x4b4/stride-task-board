@@ -1,5 +1,5 @@
 import { ArrowRight, Check, ChevronDown, Pause, Play, Timer, X } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { parseDescription, toggleChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
@@ -54,6 +54,51 @@ export function FocusResume({ task, timer, onOpen, onDismiss }: { task: Task; ti
   )
 }
 
+/** Leave enough scroll room above notifications without hiding their Undo buttons. */
+function useFocusToastClearance(inQueue: boolean) {
+  const [clearance, setClearance] = useState(0)
+  useEffect(() => {
+    if (!inQueue) return
+    const notifications = document.querySelector('section[aria-label^="Notifications"]')
+    if (!notifications) return
+    let frame = 0
+    const measure = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const toasts = [...notifications.querySelectorAll<HTMLElement>(
+          '[data-sonner-toast][data-y-position="bottom"][data-visible="true"][data-removed="false"]',
+        )]
+        // A toast may still be sliding into place. Reserve at least its full height.
+        const covered = Math.max(0, ...toasts.map((toast) =>
+          Math.max(window.innerHeight - toast.getBoundingClientRect().top, toast.offsetHeight + 16)))
+        setClearance(covered ? Math.ceil(covered + 16) : 0)
+      })
+    }
+    const resize = new ResizeObserver(measure)
+    const watch = () => {
+      resize.disconnect()
+      notifications.querySelectorAll('[data-sonner-toast]').forEach((toast) => resize.observe(toast))
+      measure()
+    }
+    const changes = new MutationObserver(watch)
+    changes.observe(notifications, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ['data-visible', 'data-removed', 'data-mounted', 'data-expanded', 'style'],
+    })
+    notifications.addEventListener('transitionend', measure)
+    window.addEventListener('resize', measure)
+    watch()
+    return () => {
+      changes.disconnect()
+      resize.disconnect()
+      cancelAnimationFrame(frame)
+      notifications.removeEventListener('transitionend', measure)
+      window.removeEventListener('resize', measure)
+    }
+  }, [inQueue])
+  return clearance
+}
+
 /** One task, its checklist and a timer. Nothing else on screen. */
 export function FocusView({ task, initialTimer, place, next, onNext, onTimerChange, onClose }: {
   task: Task; initialTimer?: FocusTimer
@@ -67,6 +112,7 @@ export function FocusView({ task, initialTimer, place, next, onNext, onTimerChan
   const setStatus = useSetStatus()
   const [notesOpen, setNotesOpen] = useState(false)
   const notesId = useId()
+  const toastClearance = useFocusToastClearance(!!place)
   const { prose, items, estimate } = parseDescription(task.description)
   const { choices, first } = focusLengths(estimate)
   const [timer, setTimer] = useState(() => initialTimer ?? newTimer(first))
@@ -84,7 +130,8 @@ export function FocusView({ task, initialTimer, place, next, onNext, onTimerChan
       <IconButton label="Close" onClick={onClose} className="absolute top-4 right-4 size-10">
         <X className="size-5" />
       </IconButton>
-      <div className="m-auto flex w-full max-w-[460px] flex-col items-center px-5 py-16">
+      <div className="m-auto flex w-full max-w-[460px] flex-col items-center px-5 py-16 max-sm:pb-[max(4rem,var(--focus-toast-clearance))]"
+        style={{ '--focus-toast-clearance': `${toastClearance}px` } as CSSProperties}>
         {place && (
           <div className="mb-3 flex min-h-8 items-center gap-1 text-[13px] font-medium text-ink-2 tabular">
             <span>{place}</span>
@@ -152,7 +199,7 @@ export function FocusView({ task, initialTimer, place, next, onNext, onTimerChan
         )}
 
         {task.status !== 'done' && (
-          <Button variant="primary" className="mt-8" onClick={() => (next ? onNext() : onClose(), setStatus(task, 'done'))}>
+          <Button variant="primary" className="mt-8 max-sm:scroll-mb-[var(--focus-toast-clearance)]" onClick={() => (next ? onNext() : onClose(), setStatus(task, 'done'))}>
             <Check className="size-4" />
             Mark done
           </Button>
