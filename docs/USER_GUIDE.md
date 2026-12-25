@@ -17,6 +17,7 @@ Click the board's name to change it. The name is remembered in this browser only
   | Type | To set |
   | --- | --- |
   | `today`, `tomorrow`, `friday`, `in 3 days`, `next week` or `Jan 5` at the end | Due date |
+  | `every day`, `every friday`, `every 2 weeks` or `every month` at the end | Repeat |
   | `#bug` | A label you already have |
   | `@mia` | A person on your board, by first name |
   | `!high`, `!normal` or `!low` | Priority |
@@ -119,7 +120,7 @@ In list view, click **Select**, then tick the tasks you want. Clicking anywhere 
 
 - move them to another status, or set their priority or due date. Under Due date, shift existing dates one day or week earlier or later (undated and finished tasks stay as they are)
 - add or remove an individual label or person (the others stay)
-- **Share** them: copy a link that lets anyone add copies to their own board. It opens no part of yours. The tasks are inside the link, so whoever has it can read them
+- **Share** them: copy a link that lets anyone add copies to their own board. It opens no part of yours. The tasks are inside the link, so whoever has it can read them. If your browser blocks copying, use **Select link** to copy it by hand
 - delete them
 
 One message covers the whole change, and its **Undo** puts every task back. Only tasks you can see are changed; folded groups are left out unless a task also appears in an open group. Search or filter first to pick a group. **Done** or `Esc` stops selecting.
