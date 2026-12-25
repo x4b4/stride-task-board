@@ -8,6 +8,8 @@
 
 ### Added
 
+- If the browser blocks copying a shared task link, you can select and copy it by hand.
+
 - Task descriptions show headings, lists, quotes, code, **bold** and named links, including those from Trello.
 
 - Demo boards open and save without internet. Before, changes made offline were lost if you closed the tab.
