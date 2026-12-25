@@ -1408,6 +1408,54 @@ test('tick a checklist on the card without opening the task', async ({ board }) 
   await expect(step).toHaveCount(0)
 })
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`reschedule a dated task directly and undo once (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+    await board.evaluate(() => localStorage.clear())
+    await board.reload()
+    const target = card(board, 'Design onboarding empty states')
+    await target.press('Enter')
+    const drawer = board.getByRole('dialog')
+    const due = drawer.getByLabel('Due date', { exact: true })
+    const quick = drawer.getByRole('button', { name: 'Quick dates', exact: true })
+    await expect(due).toHaveValue('2026-06-14')
+    await quick.press('Enter')
+    await expect(drawer.getByRole('button', { name: 'Today', exact: true })).toBeFocused()
+    await board.keyboard.press('Escape')
+    await expect(quick).toBeFocused()
+    await expect(drawer.getByRole('button', { name: 'Today', exact: true })).toHaveCount(0)
+    await quick.press('Enter')
+    await drawer.getByRole('button', { name: 'Tomorrow', exact: true }).press('Enter')
+    await expect(due).toHaveValue('2026-06-11')
+    await expect(quick).toBeFocused()
+    await quick.press('Enter')
+    const tomorrow = drawer.getByRole('button', { name: 'Tomorrow', exact: true })
+    await expect(tomorrow).toHaveAttribute('aria-pressed', 'true')
+    await tomorrow.press('Enter') // selecting the same date shouldn't add another update
+    await drawer.getByRole('button', { name: 'Close', exact: true }).press('Enter')
+    await board.keyboard.press('ControlOrMeta+z')
+    await target.press('Enter')
+    await expect(due).toHaveValue('2026-06-14')
+  })
+}
+
+test('change a quick due date before creating a task', async ({ board }) => {
+  await board.clock.setFixedTime(new Date(2026, 5, 10, 12))
+  await board.getByRole('button', { name: 'New task', exact: true }).press('Enter')
+  const modal = board.getByRole('dialog', { name: 'Create task' })
+  const due = modal.getByLabel('Due date', { exact: true })
+  await modal.getByLabel('Task title').fill('Plan release')
+  await modal.getByRole('button', { name: 'Today', exact: true }).press('Enter')
+  await expect(due).toHaveValue('2026-06-10')
+  await modal.getByRole('button', { name: 'Quick dates', exact: true }).press('Enter')
+  await modal.getByRole('button', { name: 'Tomorrow', exact: true }).press('Enter')
+  await expect(due).toHaveValue('2026-06-11')
+  await modal.getByRole('button', { name: 'Create task' }).press('Enter')
+  await card(board, 'Plan release').press('Enter')
+  await expect(board.getByRole('dialog').getByLabel('Due date', { exact: true })).toHaveValue('2026-06-11')
+})
+
 test('a task waits on another until that one is done', async ({ board }) => {
   const title = 'Design onboarding empty states'
   const first = 'Weekly digest email'
