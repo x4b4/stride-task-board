@@ -120,6 +120,7 @@ export function parseTaskTable(
   const separator = ['\t', ';', ','].find((s) => firstLine.includes(s))
   if (!separator) return null
   const [head, ...rows] = readRows(text, separator)
+  if (!head) return null // delimiters alone are not a table
   const names = head.cells.map(plain)
   const at = Object.fromEntries(
     FIELDS.map((field) => [field, COLUMNS[field].map((name) => names.indexOf(name)).find((i) => i >= 0) ?? -1]),

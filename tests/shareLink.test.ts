@@ -1,3 +1,4 @@
+import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { isShareHash, readShare, shareLink, TOO_LONG } from '../src/lib/shareLink'
 import { listedTasks } from '../src/lib/taskList'
@@ -38,6 +39,15 @@ describe('share link', () => {
     await expect(shareLink(from, Array.from({ length: 101 }, (_, i) => ({ ...task, id: String(i) })), [], [])).rejects.toThrow(TOO_LONG)
     const noise = Array.from({ length: 9000 }, (_, i) => String.fromCharCode(0x4e00 + ((i * 7919) % 20000))).join('')
     await expect(shareLink(from, [{ ...task, description: noise }], [], [])).rejects.toThrow(TOO_LONG)
+  })
+
+  it('refuses non-table, empty and oversized incoming task lists before preview', async () => {
+    const pack = (text: string) => '#add=' + deflateRawSync(text).toString('base64url')
+    for (const text of [',', ';', '"",""', 'A plain list', 'Title,Status', 'Title,Status\n,Done', 'Title,Status\n' + 'A task,To Do\n'.repeat(101)]) {
+      expect(await readShare(pack(text))).toBeNull()
+    }
+    expect(await readShare('#add=' + 'A'.repeat(8000))).toBeNull()
+    expect(await readShare(pack('Title,Status\nFictional task,To Do').replace('#add=', '#not-add='))).toBeNull()
   })
 
   it('refuses a damaged link or one that unpacks too far', async () => {

@@ -165,6 +165,8 @@
 
 ### Fixed
 
+- Damaged task-sharing links show a message and leave the board open.
+
 - Closing **Catch up** puts the keyboard back where it was.
 
 - In a focus queue on a phone, scroll task controls above a completion message without losing Undo.

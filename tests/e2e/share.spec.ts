@@ -1,3 +1,4 @@
+import { deflateRawSync } from 'node:zlib'
 import AxeBuilder from '@axe-core/playwright'
 import { card, column, expect, test } from './helpers'
 
@@ -31,4 +32,14 @@ test('selected tasks travel to someone else’s board in a link', async ({ board
   await theirs.goto(link.slice(0, -30))
   await expect(theirs.getByText('That link is damaged')).toBeVisible()
   await context.close()
+})
+
+test('an invalid compressed task share leaves the board intact', async ({ board }) => {
+  const url = new URL(board.url())
+  url.hash = 'add=' + deflateRawSync(',').toString('base64url')
+  await board.goto(url.href)
+  await expect(board.getByText('That link is damaged')).toBeVisible()
+  await expect(board.getByRole('dialog', { name: 'Shared with you' })).toHaveCount(0)
+  await expect(board.locator('[data-task]')).toHaveCount(8)
+  expect(new URL(board.url()).hash).toBe('')
 })
