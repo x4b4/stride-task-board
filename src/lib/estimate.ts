@@ -16,3 +16,20 @@ export function withEstimate(description: string | null, estimate: number | unde
   const { prose, items, repeat, waitsOn } = parseDescription(description)
   return serializeDescription(prose, items, repeat, waitsOn, estimate)
 }
+
+/** Known time remaining among these tasks. Don't count finished work or turn missing estimates into zero work. */
+export function openWorkload(tasks: readonly Pick<Task, 'status' | 'description'>[]): { minutes: number; estimated: number; unestimated: number } {
+  let minutes = 0
+  let estimated = 0
+  let unestimated = 0
+  for (const task of tasks) {
+    if (task.status === 'done') continue
+    const estimate = estimateOf(task)
+    if (estimate === undefined) unestimated++
+    else {
+      minutes += estimate
+      estimated++
+    }
+  }
+  return { minutes, estimated, unestimated }
+}

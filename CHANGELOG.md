@@ -4,6 +4,8 @@
 
 ### Added
 
+- See the estimated unfinished work in the board or list selection bar; a + means some tasks have no estimate.
+
 - Got 30 minutes? **Filter** can show only tasks that fit, under **Time needed**. List view can sort by **Shortest first**.
 
 - Week view shows the estimated open work per day; a + means some tasks have no estimate.
