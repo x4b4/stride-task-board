@@ -19,3 +19,22 @@ export function finishedWeeks(finished: readonly { task: Task; at: string }[], s
   }
   return weeks
 }
+
+const PACE_WEEKS = 4
+const FAR_WEEKS = 26
+
+/**
+ * How long the open tasks would take at the pace of the last four full weeks, such as "about 3 weeks".
+ * `counts` is what each shown week finished, ending with this one, which isn't over and is left out.
+ * Null when there is nothing open, or too little finished to call it a pace.
+ */
+export function timeLeft(open: number, counts: readonly number[]): string | null {
+  // Weeks before the first finished task may be before the board existed.
+  const first = counts.findIndex((n) => n > 0)
+  const full = first < 0 ? [] : counts.slice(first, -1).slice(-PACE_WEEKS)
+  const done = full.reduce((sum, n) => sum + n, 0)
+  if (open <= 0 || full.length < 2 || done < 3) return null
+  const weeks = (open * full.length) / done
+  if (weeks > FAR_WEEKS) return 'more than 6 months'
+  return weeks <= 1 ? 'about a week' : `about ${Math.ceil(weeks)} weeks`
+}

@@ -180,7 +180,7 @@ Open **Board options** and choose **Write a status update**, or find it with `‚å
 
 ## Finished by week
 
-Click **done** at the top of the sidebar for a chart of the last eight weeks. Click a bar to list its tasks, and a task to open it. Search or filter first to see one person or label. Deleted tasks aren't counted.
+Click **done** at the top of the sidebar for a chart of the last eight weeks. Click a bar to list its tasks, and a task to open it. Under the chart, Stride estimates how long your open tasks would take at the pace of the last four full weeks, if nothing new came in. It needs two weeks and three finished tasks to go on. Search or filter first to see one person or label. Deleted tasks aren't counted.
 
 ## Exporting tasks
 
