@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center">A task board that's quick to use with a mouse, a finger or just the keyboard.<br>No account needed.</p>
+<p align="center">A task board that's quick to use with a mouse, a finger or just the keyboard.<br>No account needed. Works offline.</p>
 
 <p align="center">
   <a href="https://x4b4.github.io/stride/"><b>Try the live demo</b></a> ·
