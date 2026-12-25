@@ -13,6 +13,7 @@ import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuBut
 import { AvatarStack } from '../ui/Avatar'
 import { StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
+import { Marked } from '../ui/Marked'
 import { Popover } from '../ui/Popover'
 
 /** Tasks shown in a day before the rest fold into "more". */
@@ -415,7 +416,7 @@ function TaskChip({ task, members, roomy, className }: { task: Task; members?: M
       )}
     >
       <span className={cn('flex shrink-0 items-center', members && !roomy && 'h-[18px]')}><StatusIcon status={task.status} size={roomy ? 16 : members ? 14 : 12} /></span>
-      <span className={cn('min-w-0', roomy ? 'flex-1 break-words' : members ? 'line-clamp-4 flex-1 break-words' : 'truncate', done && 'line-through decoration-ink-3/40')}>{task.title}</span>
+      <span className={cn('min-w-0', roomy ? 'flex-1 break-words' : members ? 'line-clamp-4 flex-1 break-words' : 'truncate', done && 'line-through decoration-ink-3/40')}><Marked text={task.title} /></span>
       <span className="sr-only">
         , {STATUS_META[task.status].label}
         {overdue && ', overdue'}

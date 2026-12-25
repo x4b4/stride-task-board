@@ -1,11 +1,14 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { STATUS_META } from '../../lib/constants'
+import { SearchWords } from '../../hooks/useSearchWords'
 import { searchCommandTasks } from '../../lib/commandSearch'
+import { searchWords } from '../../lib/searchMatch'
 import { cn } from '../../lib/cn'
 import type { Task } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
 import { Kbd } from '../ui/Button'
+import { MatchedLine, Marked } from '../ui/Marked'
 import { Modal } from '../ui/Overlay'
 
 export interface Command {
@@ -13,6 +16,8 @@ export interface Command {
   label: string
   icon: ReactNode
   hint?: string
+  /** The task it opens. */
+  task?: Task
   run: () => void
 }
 
@@ -30,6 +35,7 @@ export function CommandMenu({ tasks, commands, onOpenTask, onClose }: { tasks: T
       .map((t) => ({
         id: t.id,
         label: t.title,
+        task: t,
         icon: <StatusIcon status={t.status} size={16} />,
         hint: STATUS_META[t.status].label,
         run: () => onOpenTask(t.id),
@@ -38,6 +44,7 @@ export function CommandMenu({ tasks, commands, onOpenTask, onClose }: { tasks: T
     return query.trim() ? [...found, ...actions] : [...actions, ...found]
   }, [query, commands, tasks, onOpenTask])
 
+  const words = useMemo(() => searchWords(query), [query])
   const active = Math.min(index, results.length - 1)
   useEffect(() => {
     listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' })
@@ -77,6 +84,7 @@ export function CommandMenu({ tasks, commands, onOpenTask, onClose }: { tasks: T
         />
         <Kbd>Esc</Kbd>
       </div>
+      <SearchWords value={words}>
       <ul ref={listRef} id="command-list" role="listbox" aria-label="Results" className="scrollbar-thin max-h-[52vh] overflow-y-auto p-2">
         {results.map((c, i) => (
           <li
@@ -92,12 +100,16 @@ export function CommandMenu({ tasks, commands, onOpenTask, onClose }: { tasks: T
             )}
           >
             <span className="flex size-5 shrink-0 items-center justify-center">{c.icon}</span>
-            <span className="min-w-0 flex-1 truncate">{c.label}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate"><Marked text={c.label} /></span>
+              {c.task && <MatchedLine task={c.task} className="truncate" />}
+            </span>
             {c.hint && <span className="shrink-0 text-[12px] opacity-80">{c.hint}</span>}
           </li>
         ))}
         {results.length === 0 && <li className="px-3 py-8 text-center text-[13.5px] text-ink-3">Nothing matches “{query}”.</li>}
       </ul>
+      </SearchWords>
     </Modal>
   )
 }

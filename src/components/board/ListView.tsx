@@ -12,6 +12,7 @@ import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuBut
 import { AvatarStack } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
+import { MatchedLine, Marked } from '../ui/Marked'
 import { SelectionBar } from './SelectionBar'
 import { ChecklistCount, RepeatMark, StuckMark, WaitingMark, type CardLookups } from './TaskCard'
 
@@ -308,11 +309,11 @@ function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, members,
       <PriorityIcon priority={task.priority} />
       {ticked === null ? (
         <button type="button" data-open onClick={() => onOpen(task.id)} className={titleClass}>
-          {task.title}
+          <Marked text={task.title} />
         </button>
       ) : (
         <label htmlFor={boxId} className={cn(titleClass, 'cursor-pointer select-none')}>
-          {task.title}
+          <Marked text={task.title} />
         </label>
       )}
       <span className="flex flex-wrap items-center gap-2">
@@ -332,6 +333,7 @@ function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, members,
         <AvatarStack members={task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)} />
       </span>
       {ticked === null && <TouchTaskMenuButton task={task} onMenu={onMenu} />}
+      <MatchedLine task={task} className="w-full truncate pl-14" />
     </li>
   )
 }

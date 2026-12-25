@@ -11,6 +11,7 @@ import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
+import { MatchedLine, Marked } from '../ui/Marked'
 
 export interface CardLookups {
   members: Map<string, TeamMember>
@@ -61,10 +62,11 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
           )}
         </span>
         <p className={cn('min-w-0 flex-1 text-[14px] leading-snug font-medium break-words', done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink')}>
-          {task.title}
+          <Marked text={task.title} />
         </p>
         {onMenu && <TouchTaskMenuButton task={task} onMenu={onMenu} />}
       </div>
+      <MatchedLine task={task} className="mt-1.5 line-clamp-2" />
       {taskLabels.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-1">
           {taskLabels.map((l) => (
@@ -133,7 +135,7 @@ function CardChecklist({ id, task, items }: { id: string; task: Task; items: Che
             <span aria-hidden className={cn('inline-flex size-4 shrink-0 items-center justify-center rounded-[5px] border-[1.5px] text-white', item.done ? 'border-accent bg-accent' : 'border-ink-3')}>
               {item.done && <Check className="size-2.5" strokeWidth={3.5} />}
             </span>
-            <span className={cn('min-w-0 break-words', item.done && 'text-ink-3 line-through decoration-ink-3/40')}>{item.text}</span>
+            <span className={cn('min-w-0 break-words', item.done && 'text-ink-3 line-through decoration-ink-3/40')}><Marked text={item.text} /></span>
           </button>
         </li>
       ))}
