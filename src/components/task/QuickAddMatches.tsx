@@ -1,9 +1,10 @@
-import { CalendarDays, Timer, X } from 'lucide-react'
+import { CalendarDays, Repeat, Timer, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { PRIORITY_META } from '../../lib/constants'
 import { formatDue } from '../../lib/dates'
 import { formatEstimate } from '../../lib/duration'
 import type { QuickAddMatch } from '../../lib/quickAdd'
+import { repeatLabel } from '../../lib/repeat'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 
@@ -54,6 +55,8 @@ function describe(match: QuickAddMatch): string {
   switch (match.kind) {
     case 'due':
       return `Due ${formatDue(match.date)}`
+    case 'repeat':
+      return `${repeatLabel(match.repeat)}${match.date ? `, from ${formatDue(match.date)}` : ''}`
     case 'priority':
       return `${PRIORITY_META[match.priority].label} priority`
     case 'estimate':
@@ -69,6 +72,8 @@ function MatchIcon({ match }: { match: QuickAddMatch }) {
   switch (match.kind) {
     case 'due':
       return <CalendarDays className="size-3" />
+    case 'repeat':
+      return <Repeat className="size-3" />
     case 'priority':
       return <PriorityIcon priority={match.priority} />
     case 'estimate':

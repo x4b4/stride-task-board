@@ -6,6 +6,7 @@ import { useUpdateTask } from '../../hooks/queries'
 import { parseDescription, toggleChecklistItem, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { formatEstimate } from '../../lib/duration'
+import { isArrowKey } from '../../lib/nextTask'
 import { repeatLabel } from '../../lib/repeat'
 import { stuckLabel } from '../../lib/stuck'
 import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
@@ -227,6 +228,8 @@ export function SortableTaskCard({ task, onOpen, onMenu, onTick, ...lookups }: C
       onKeyDown={(e) => {
         listeners?.onKeyDown?.(e)
         if (e.key === 'Enter' && !isDragging && !e.defaultPrevented) onOpen(task.id)
+        // While it's held, arrow keys never go to another card, even before dnd-kit starts listening for them.
+        if (isDragging && isArrowKey(e.key)) e.preventDefault()
       }}
       aria-label={`${task.title}. Press Enter to open, M to change, X to select, Space to pick up and move.`}
       className={cn(

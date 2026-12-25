@@ -1539,7 +1539,9 @@ test('arrow keys go from task to task in every view', async ({ board }) => {
   await expect(card(board, 'Design onboarding empty states')).toBeFocused()
 
   // A picked-up card moves instead, and typing is left alone.
-  await press('Space', 'ArrowDown', 'Escape')
+  await press('Space')
+  await expect(board.locator('[aria-live="assertive"]')).toContainText('To Do, position 1 of 3')
+  await press('ArrowDown', 'Escape')
   await expect(card(board, 'Design onboarding empty states')).toBeFocused()
   await press('/', 'ArrowDown')
   await expect(board.locator('input[aria-label="Search tasks"]:focus')).toHaveCount(1)
