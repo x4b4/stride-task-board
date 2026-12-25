@@ -155,6 +155,8 @@
 
 ### Fixed
 
+- In a focus queue on a phone, scroll task controls above a completion message without losing Undo.
+
 - Pressing Escape while editing a task title or description now discards the draft instead of saving it.
 
 - The small text in messages was too dark to read in dark mode.
