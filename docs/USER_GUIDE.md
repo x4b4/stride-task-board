@@ -59,7 +59,7 @@ The circle also shows progress: dashed for To Do, half full for In Progress, thr
 
 Click a card to open it. Changes save as you go; there's no save button. The browser's Back button closes it. Each task has its own address, so you can bookmark one in this browser.
 
-- **Title and description:** click the text to edit. `Esc` cancels. Web links in a description appear under it, ready to open.
+- **Title and description:** click the text to edit. `Esc` cancels. Web links in a description appear under it, ready to open. Addresses containing login credentials or ambiguous separators stay as text.
 - **Checklist:** type an item and press `Enter`, or paste a list of steps (one per line, with optional checkmarks). Use the pencil to edit an item in place. Choose **Reorder**, then use the arrows to move steps; hidden completed steps keep their places. Choose **Reorder** again to finish. The card shows how many are done; click that count to tick items without opening the task. **Hide done** keeps finished steps out of the way; **Show done** brings them back in their original order. Pasting lines like `- [ ] Call Sam` into the description turns them into items.
 - **Due date:** pick a date, or use Today, Tomorrow or In a week.
 - **Repeat:** choose every day, weekday, week, 2 weeks or month. When you finish the task, a new one appears in To Do with the next date and an unticked checklist. Dates you missed are skipped. **Undo**, or reopening the task before you reload, takes the new one back unless you've changed it.

@@ -2526,3 +2526,31 @@ test('links in a description and checklist can be opened', async ({ board }) => 
   expect(await panel.evaluate((el) => [...el.querySelectorAll('div')].every((d) => d.scrollWidth <= d.clientWidth + 1 || getComputedStyle(d).overflowX !== 'auto'))).toBe(true)
   await expect(new AxeBuilder({ page: board }).include('[role=dialog]').analyze().then((r) => r.violations)).resolves.toEqual([])
 })
+
+test('misleading addresses stay plain text in notes, checklists and comments', async ({ board }) => {
+  await card(board, 'Design onboarding empty states').click()
+  const panel = board.getByRole('dialog')
+  const misleading = 'https://docs.example@other.example/a'
+  const credentials = 'https://name:secret@example.com/'
+  const ambiguous = 'https://example.com\\path'
+  const safe = 'https://example.com/path/@name'
+  await panel.getByLabel('Add a description…').fill(`See ${misleading} and ${safe}`)
+  const step = panel.getByLabel('New checklist item')
+  await step.fill(`Check ${credentials} and ${safe}`)
+  await step.press('Enter')
+  await panel.getByLabel('Comment', { exact: true }).fill(`Note ${ambiguous} and ${safe}`)
+  await board.keyboard.press('ControlOrMeta+Enter')
+  await expect(panel.getByRole('list', { name: 'Links' }).getByRole('link')).toHaveCount(1)
+  await expect(panel.getByRole('link', { name: safe, exact: true })).toHaveCount(2)
+  for (const address of [misleading, credentials, ambiguous]) {
+    await expect(panel.getByRole('link', { name: address, exact: true })).toHaveCount(0)
+    await expect(panel.locator('a').filter({ hasText: address })).toHaveCount(0)
+  }
+  await expect(panel.getByLabel('Add a description…')).toHaveValue(`See ${misleading} and ${safe}`)
+  await expect(panel.getByRole('checkbox', { name: `Check ${credentials} and ${safe}` })).toBeVisible()
+  await expect(panel.getByText(`Note ${ambiguous} and ${safe}`, { exact: true })).toBeVisible()
+  await board.reload()
+  await expect(panel.getByRole('list', { name: 'Links' }).getByRole('link')).toHaveCount(1)
+  await expect(panel.getByRole('link', { name: safe, exact: true })).toHaveCount(2)
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})

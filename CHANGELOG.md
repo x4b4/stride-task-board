@@ -4,6 +4,8 @@
 
 ### Added
 
+- Misleading web addresses and addresses containing login credentials remain plain text instead of becoming links.
+
 - Open web links in a task's description and checklist with one click.
 
 - Select a date in Month view to open its week directly.

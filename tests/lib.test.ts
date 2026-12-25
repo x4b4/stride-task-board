@@ -373,6 +373,12 @@ describe('links in comments', () => {
     ])
     expect(linksIn('nothing here')).toEqual([])
   })
+  it('leaves misleading or credential-bearing addresses as plain text', () => {
+    const text = 'https://docs.example@other.example/a https://name:secret@example.com/ https://example.com\\path https:///example.com https://example.com/\u202ereversed and https://example.com/path/@name?email=a@b.com'
+    expect(linkify(text).map((part) => part.text).join('')).toBe(text)
+    expect(links(text)).toEqual(['https://example.com/path/@name?email=a@b.com'])
+    expect(linksIn(text)).toEqual([{ href: 'https://example.com/path/@name?email=a@b.com', name: 'example.com/path/@name?email=a@b.com' }])
+  })
 })
 
 describe('quick add', () => {
