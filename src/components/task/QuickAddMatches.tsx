@@ -1,7 +1,8 @@
-import { CalendarDays, X } from 'lucide-react'
+import { CalendarDays, Timer, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { PRIORITY_META } from '../../lib/constants'
 import { formatDue } from '../../lib/dates'
+import { formatEstimate } from '../../lib/duration'
 import type { QuickAddMatch } from '../../lib/quickAdd'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
@@ -55,6 +56,8 @@ function describe(match: QuickAddMatch): string {
       return `Due ${formatDue(match.date)}`
     case 'priority':
       return `${PRIORITY_META[match.priority].label} priority`
+    case 'estimate':
+      return `Takes ${formatEstimate(match.minutes)}`
     case 'label':
       return match.label.name
     case 'member':
@@ -68,6 +71,8 @@ function MatchIcon({ match }: { match: QuickAddMatch }) {
       return <CalendarDays className="size-3" />
     case 'priority':
       return <PriorityIcon priority={match.priority} />
+    case 'estimate':
+      return <Timer className="size-3" />
     case 'label':
       return <span className="size-2.5 rounded-[3px]" style={{ backgroundColor: match.label.color }} />
     case 'member':

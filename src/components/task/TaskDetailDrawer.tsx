@@ -9,6 +9,7 @@ import { parseDescription, serializeDescription, type ChecklistItem } from '../.
 import { formatDue, timeAgo } from '../../lib/dates'
 import { linksIn } from '../../lib/linkify'
 import { MOD } from '../../lib/platform'
+import { withEstimate } from '../../lib/estimate'
 import { withRepeat } from '../../lib/repeat'
 import { heldUpBy, waitChoices, waitingTasks, withWaiting } from '../../lib/waiting'
 import type { Activity, Comment, Priority, Repeat, Status, Task } from '../../lib/types'
@@ -17,7 +18,7 @@ import { Button, IconButton, Kbd } from '../ui/Button'
 import { LinkedText } from '../ui/LinkedText'
 import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
-import { DateField, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker, TaskChip, WaitPicker } from './fields'
+import { DateField, EstimatePicker, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker, TaskChip, WaitPicker } from './fields'
 
 export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Task; onClose: () => void; onOpen: (id: string) => void; onFocus: () => void }) {
   const { data: members = [] } = useMembers()
@@ -30,10 +31,10 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
   const waiting = waitingTasks(tasks)
   const waitsOn = waiting.get(task.id) ?? []
   const heldUp = heldUpBy(task.id, tasks, waiting)
-  const { prose, items, repeat, waitsOn: waitIds } = parseDescription(task.description)
+  const { prose, items, repeat, waitsOn: waitIds, estimate } = parseDescription(task.description)
   const links = linksIn(prose)
-  const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat) => {
-    const description = serializeDescription(nextProse, nextItems, nextRepeat, waitIds)
+  const saveDescription = (nextProse: string, nextItems: ChecklistItem[], nextRepeat = repeat, nextEstimate = estimate) => {
+    const description = serializeDescription(nextProse, nextItems, nextRepeat, waitIds, nextEstimate)
     if ((description?.length ?? 0) > 5000) {
       toast.error('That’s too long', { description: 'The description and checklist share a 5,000 character limit.' })
       return false
@@ -45,6 +46,12 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
   const setRepeat = (next: Repeat | undefined) => {
     const description = withRepeat(task.description, next)
     if ((description?.length ?? 0) > 5000) return void toast.error('The description is too long to add a repeat')
+    update(task.id, { description })
+  }
+
+  const setEstimate = (next: number | undefined) => {
+    const description = withEstimate(task.description, next)
+    if ((description?.length ?? 0) > 5000) return void toast.error('The description is too long to add this')
     update(task.id, { description })
   }
 
@@ -96,7 +103,7 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
             onSave={(d) => {
               // A checklist typed as Markdown joins the items below.
               const typed = parseDescription(d)
-              saveDescription(typed.prose, [...items, ...typed.items], typed.repeat ?? repeat)
+              saveDescription(typed.prose, [...items, ...typed.items], typed.repeat ?? repeat, typed.estimate ?? estimate)
             }}
           />
           {links.length > 0 && (
@@ -122,6 +129,9 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
           </FieldRow>
           <FieldRow label="Due date">
             <DateField value={task.due_date} onChange={(due_date) => update(task.id, { due_date })} />
+          </FieldRow>
+          <FieldRow label="Time needed">
+            <EstimatePicker value={estimate} onChange={setEstimate} />
           </FieldRow>
           {task.status !== 'done' && (
             <FieldRow label="Repeat">

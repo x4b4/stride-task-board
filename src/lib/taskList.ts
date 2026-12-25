@@ -1,6 +1,6 @@
 import { serializeDescription, type ChecklistItem } from './checklist'
 import { GAP, topOf } from './position'
-import { parseQuickAdd, quickAddFields, type QuickAddMatch } from './quickAdd'
+import { parseQuickAdd, quickAddEstimate, quickAddFields, type QuickAddMatch } from './quickAdd'
 import type { Label, NewTask, Status, Task, TeamMember } from './types'
 
 /** Enough for a long meeting's notes without flooding a board by accident. */
@@ -35,7 +35,7 @@ const BULLET = /^(?:[-*+•◦▪–—]\s+|\d{1,3}[.)]\s+)?(?:\[([ xX]?)\]\s+|(
 /** How far a line is indented, with a tab counting as four spaces. */
 const indentOf = (line: string) => /^\s*/.exec(line)![0].replace(/\t/g, '    ').length
 
-const describeTask = (task: Pick<ListedTask, 'full' | 'checklist'>) => serializeDescription(task.full ?? '', task.checklist)
+const describeTask = (task: Pick<ListedTask, 'full' | 'checklist' | 'matches'>) => serializeDescription(task.full ?? '', task.checklist, undefined, undefined, quickAddEstimate(task.matches))
 
 export function shorten(title: string): string {
   if (title.length <= MAX_TITLE) return title
@@ -86,7 +86,7 @@ export function parseTaskList(
     }
     const { title, matches } = parseQuickAdd(line, { members, labels, keep: keep[line], now })
     const short = shorten(title)
-    tasks.push({ source: raw, line, title: short, matches, done, full: short === title ? null : title.slice(0, MAX_DESCRIPTION), checklist: [] })
+    tasks.push({ source: raw, line, title: short, matches, done, full: short === title ? null : title.slice(0, MAX_DESCRIPTION - 20), checklist: [] })
   }
   return { tasks, headings }
 }

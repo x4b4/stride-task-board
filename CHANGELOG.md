@@ -4,6 +4,8 @@
 
 ### Added
 
+- Say how long a task takes, with **Time needed** or `~2h` in quick add. Each column adds up its tasks.
+
 - In list selection, use arrow keys to move and Shift+Space to tick a range of tasks.
 
 - **Small cards** in Board options fits more tasks on the board.

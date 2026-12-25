@@ -4,7 +4,9 @@ import { Plus } from 'lucide-react'
 import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
-import { parseQuickAdd, quickAddFields } from '../../lib/quickAdd'
+import { formatEstimate, formatHours } from '../../lib/duration'
+import { totalEstimate, withEstimate } from '../../lib/estimate'
+import { parseQuickAdd, quickAddEstimate, quickAddFields } from '../../lib/quickAdd'
 import { isList } from '../../lib/taskList'
 import type { NewTask, Status, Task } from '../../lib/types'
 import { QuickAddMatches } from '../task/QuickAddMatches'
@@ -45,6 +47,7 @@ export function Column({ status, tasks, shown = tasks.length, onFold, totalInCol
   const list = useRef<HTMLDivElement>(null)
   const visible = tasks.slice(0, shown)
   const hidden = tasks.length - visible.length
+  const time = totalEstimate(tasks)
   const toggleFold = () => {
     onFold?.(hidden === 0)
     // Carry on from the first task that was hidden, or from the top once folded.
@@ -66,12 +69,21 @@ export function Column({ status, tasks, shown = tasks.length, onFold, totalInCol
       >
         <header className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-3.5">
           <span className="h-4 w-1.5 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: meta.color }} aria-hidden />
-          <h2 className="-mr-1 font-display text-[15px] font-bold tracking-[-0.005em] text-ink">{meta.label}</h2>
+          <h2 className="-mr-1 font-display text-[15px] font-bold whitespace-nowrap tracking-[-0.005em] text-ink">{meta.label}</h2>
           {onLimitChange ? (
             <ColumnCount column={meta.label} shown={tasks.length} total={filtered ? totalInColumn : tasks.length} limit={limit} onLimitChange={onLimitChange} />
           ) : (
             <span className="px-1.5 text-[13px] font-medium text-ink-3 tabular">
               {filtered && tasks.length !== totalInColumn ? `${tasks.length} of ${totalInColumn}` : tasks.length}
+            </span>
+          )}
+          {time > 0 && (
+            // Drops out of sight, whole, when a long name or a limit leaves no room for it.
+            <span className="relative -ml-2 flex h-5 min-w-0 flex-1 flex-wrap overflow-hidden text-[12px] leading-5 text-ink-3 tabular">
+              <span className="h-5 w-0" />
+              <span title={`These tasks take ${formatEstimate(time)}`} className="shrink-0 whitespace-nowrap">
+                <span className="sr-only">Takes </span>{formatHours(time)}
+              </span>
             </span>
           )}
           <IconButton label={`Add task to ${meta.label}`} className="ml-auto hover:bg-surface" onClick={() => onOpenCreate(status)}>
@@ -155,7 +167,7 @@ function QuickAdd({ status, members, labels, onSubmit, onPasteList, onDone }: Qu
     [value, members, labels, keep],
   )
   const submit = () => {
-    if (title) onSubmit({ title, status, ...quickAddFields(matches) })
+    if (title) onSubmit({ title, status, description: withEstimate(null, quickAddEstimate(matches)), ...quickAddFields(matches) })
     setValue('')
     setKeep([])
   }
@@ -207,7 +219,7 @@ function QuickAdd({ status, members, labels, onSubmit, onPasteList, onDone }: Qu
         </div>
       )}
       <p id="quick-add-hint" className="px-1 text-[12px] text-ink-3">
-        {matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try ending with “friday”, or use #label, @name or !high. You can also paste a list.'}
+        {matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try ending with “friday”, or use #label, @name, !high or ~2h. You can also paste a list.'}
       </p>
     </div>
   )

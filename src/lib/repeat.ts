@@ -26,10 +26,10 @@ export function nextDue(due: string | null, repeat: Repeat, now = new Date()): s
 
 /** The task to add when a repeating one is finished: the same, with a new date and nothing ticked. */
 export function nextTask(task: Task, repeat: Repeat, now = new Date()): NewTask {
-  const { prose, items } = parseDescription(task.description)
+  const { prose, items, estimate } = parseDescription(task.description)
   return {
     title: task.title,
-    description: serializeDescription(prose, items.map((i) => ({ ...i, done: false })), repeat),
+    description: serializeDescription(prose, items.map((i) => ({ ...i, done: false })), repeat, undefined, estimate),
     status: 'todo',
     priority: task.priority,
     due_date: nextDue(task.due_date, repeat, now),
@@ -40,6 +40,6 @@ export function nextTask(task: Task, repeat: Repeat, now = new Date()): NewTask 
 
 /** The same description, repeating or not. */
 export function withRepeat(description: string | null, repeat: Repeat | undefined): string | null {
-  const { prose, items, waitsOn } = parseDescription(description)
-  return serializeDescription(prose, items, repeat, waitsOn)
+  const { prose, items, waitsOn, estimate } = parseDescription(description)
+  return serializeDescription(prose, items, repeat, waitsOn, estimate)
 }

@@ -1,10 +1,11 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { AlignLeft, Check, ChevronDown, Clock, Hourglass, ListChecks, MessageSquare, Repeat as RepeatIcon } from 'lucide-react'
+import { AlignLeft, Check, ChevronDown, Clock, Hourglass, ListChecks, MessageSquare, Repeat as RepeatIcon, Timer } from 'lucide-react'
 import { memo, useId, useMemo, useState, type KeyboardEvent, type SyntheticEvent } from 'react'
 import { useUpdateTask } from '../../hooks/queries'
 import { parseDescription, toggleChecklistItem, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
+import { formatEstimate } from '../../lib/duration'
 import { repeatLabel } from '../../lib/repeat'
 import { stuckLabel } from '../../lib/stuck'
 import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
@@ -45,7 +46,7 @@ const ownPress = {
 export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, small, onToggleDone, onMenu, ticked }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
-  const { prose, items, repeat } = useMemo(() => parseDescription(task.description), [task.description])
+  const { prose, items, repeat, estimate } = useMemo(() => parseDescription(task.description), [task.description])
   const done = task.status === 'done'
   const waitsOn = waiting.get(task.id)
   const [stepsOpen, setStepsOpen] = useState(false)
@@ -84,6 +85,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {/* Normal is the default, so only the exceptions are worth showing. */}
         {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
+        {estimate && <EstimateMark minutes={estimate} />}
         {waitsOn && <WaitingMark on={waitsOn} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
@@ -166,6 +168,16 @@ export function StuckMark({ days }: { days?: number }) {
     <span title={`${days} days in this column`} className="inline-flex h-[22px] items-center gap-1 rounded-md bg-surface-2 px-1.5 text-[12px] font-medium text-ink-2 tabular">
       <Clock className="size-3" aria-hidden />
       {stuckLabel(days)}
+    </span>
+  )
+}
+
+export function EstimateMark({ minutes }: { minutes: number }) {
+  const text = formatEstimate(minutes)
+  return (
+    <span className="relative inline-flex items-center gap-1 text-[12px] whitespace-nowrap text-ink-3 tabular" title={`Takes ${text}`}>
+      <Timer className="size-3.5" aria-hidden />
+      <span className="sr-only">Takes </span>{text}
     </span>
   )
 }

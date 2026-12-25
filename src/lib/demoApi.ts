@@ -317,13 +317,13 @@ function seed(): Store {
   const research = label('Research', '#0B8F80')
 
   task('todo', 'Design onboarding empty states', {
-    d: 'Illustrations and copy for the first-run board.\n\n- [x] First-run board\n- [ ] Empty columns\n- [ ] Search with no results',
+    d: 'Illustrations and copy for the first-run board.\n\n- [x] First-run board\n- [ ] Empty columns\n- [ ] Search with no results\n\nTakes 3h',
     due: 4, who: [mia], tags: [design],
   })
   task('todo', 'Interview five people about weekly planning', { p: 'low', due: 9, tags: [research] })
   const reorder = task('todo', 'Let people reorder labels', { tags: [feature] })
   const flicker = task('in_progress', 'Fix drag flicker in Safari', {
-    d: 'The card briefly snaps back to where it started before landing in the new column.',
+    d: 'The card briefly snaps back to where it started before landing in the new column.\n\nTakes 1h 30m',
     p: 'high', due: -1, who: [leo], tags: [bug],
   })
   const shortcuts = task('in_progress', 'Keyboard shortcuts for the whole board', {
