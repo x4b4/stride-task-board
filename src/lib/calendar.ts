@@ -35,12 +35,16 @@ export function monthWeeks(month: Date, weekStartsOn: WeekStart = 0): CalendarDa
 
 export const shiftMonth = (month: Date, by: number) => addMonths(startOfMonth(month), by)
 
+const byPriority = (a: Task, b: Task) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) || a.position - b.position
+
+/** Unfinished tasks that still need a day, higher priority first. */
+export const undatedTasks = (tasks: Task[]) => tasks.filter((t) => !t.due_date && t.status !== 'done').sort(byPriority)
+
 /** Tasks by due date. Within a day, unfinished work comes first, then higher priority, then board order. */
 export function tasksByDay(tasks: Task[]): Map<string, Task[]> {
   const days = new Map<string, Task[]>()
   for (const t of tasks) if (t.due_date) days.set(t.due_date, [...(days.get(t.due_date) ?? []), t])
   const done = (t: Task) => Number(t.status === 'done')
-  for (const list of days.values())
-    list.sort((a, b) => done(a) - done(b) || PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) || a.position - b.position)
+  for (const list of days.values()) list.sort((a, b) => done(a) - done(b) || byPriority(a, b))
   return days
 }

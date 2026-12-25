@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { card, column, expect, expectFocusClock, savedFocusTimer, test, undo } from './helpers'
 
 test('quick add puts tasks on top; Escape discards', async ({ board }) => {
@@ -571,9 +571,32 @@ test.describe('calendar view', () => {
     await expect(cell.getByRole('listitem')).toHaveCount(5)
   })
 
+  test('a task without a date can be dragged onto a day, and back', async ({ page }) => {
+    const title = 'Let people reorder labels'
+    const tray = page.getByRole('region', { name: 'No due date' })
+    const drag = async (from: Locator, to: Locator) => {
+      const a = (await from.boundingBox())!
+      const b = (await to.boundingBox())!
+      await page.mouse.move(a.x + 20, a.y + 10)
+      await page.mouse.down()
+      await page.mouse.move(b.x + 40, b.y + b.height / 2, { steps: 8 })
+      await page.mouse.up()
+    }
+    await expect(tray.getByRole('listitem')).toHaveCount(1)
+    await drag(tray.getByRole('button', { name: title }), day(page, '2026-06-18'))
+    await expect(day(page, '2026-06-18').getByText(title)).toBeVisible()
+    await expect(tray).toHaveCount(0)
+    await undo(page)
+    await expect(tray.getByText(title)).toBeVisible()
+    await drag(day(page, '2026-06-12').getByRole('button', { name: /^Weekly digest/ }), tray)
+    await expect(tray.getByText('Weekly digest email')).toBeVisible()
+    await expect(day(page, '2026-06-12').getByRole('listitem')).toHaveCount(0)
+  })
+
   test('tasks without a date are one click away, and filters apply', async ({ page }) => {
-    await page.getByRole('button', { name: '2 without a due date' }).click()
+    await page.getByRole('button', { name: '1 without a due date' }).click()
     await expect(page.getByText('Let people reorder labels')).toBeVisible()
+    await expect(page.getByText('Pick a name and draw the logo')).toHaveCount(0)
     await expect(page.getByText('Weekly digest email')).toHaveCount(0)
     await page.getByRole('button', { name: 'Clear all' }).click()
     await page.getByRole('button', { name: 'Calendar view' }).click()
