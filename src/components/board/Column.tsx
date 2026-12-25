@@ -12,7 +12,7 @@ import type { OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { StatusIcon } from '../ui/Badges'
 import { IconButton } from '../ui/Button'
 import { ColumnCount } from './ColumnCount'
-import { SortableTaskCard, type CardLookups } from './TaskCard'
+import { SortableTaskCard, TickTaskCard, type CardLookups } from './TaskCard'
 
 interface ColumnProps extends CardLookups {
   status: Status
@@ -33,9 +33,12 @@ interface ColumnProps extends CardLookups {
   onOpenCreate: (status: Status) => void
   onPasteList: (status: Status, text: string) => void
   onToggleDone: (task: Task) => void
+  /** Ids of ticked tasks, or null when not selecting. */
+  ticked: Set<string> | null
+  onTick: (id: string) => void
 }
 
-export function Column({ status, tasks, shown = tasks.length, onFold, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, members, labels, waiting, stuck }: ColumnProps) {
+export function Column({ status, tasks, shown = tasks.length, onFold, totalInColumn, filtered, isDragging, limit, onLimitChange, onOpen, onMenu, onQuickAdd, onOpenCreate, onPasteList, onToggleDone, ticked, onTick, members, labels, waiting, stuck }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { type: 'column' } })
   const meta = STATUS_META[status]
   const [adding, setAdding] = useState(false)
@@ -81,9 +84,13 @@ export function Column({ status, tasks, shown = tasks.length, onFold, totalInCol
           {adding && <QuickAdd status={status} members={members} labels={labels} onSubmit={onQuickAdd} onPasteList={onPasteList} onDone={() => setAdding(false)} />}
 
           <SortableContext items={visible.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-            {visible.map((task) => (
-              <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} members={members} labels={labels} waiting={waiting} stuck={stuck} />
-            ))}
+            {visible.map((task) =>
+              ticked ? (
+                <TickTaskCard key={task.id} task={task} ticked={ticked.has(task.id)} onTick={onTick} members={members} labels={labels} waiting={waiting} stuck={stuck} />
+              ) : (
+                <SortableTaskCard key={task.id} task={task} onOpen={onOpen} onMenu={onMenu} onTick={onTick} onToggleDone={onToggleDone} members={members} labels={labels} waiting={waiting} stuck={stuck} />
+              ),
+            )}
           </SortableContext>
 
           {onFold && !isDragging && (
