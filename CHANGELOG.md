@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Undoing a reset or backup restore no longer replaces newer board settings or a board saved in another tab.
+
 - Moving task dates into order respects other dated prerequisites too, so the moved tasks don't get a new impossible schedule.
 
 - Task priorities and date fields fit narrow phones without scrolling sideways.

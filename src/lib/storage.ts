@@ -1,3 +1,5 @@
+const failedWrites = new Map<string, number>()
+
 /** localStorage that never throws: some private modes block it, and preferences aren't worth crashing for. */
 export const prefs = {
   get(key: string): string | null {
@@ -12,7 +14,8 @@ export const prefs = {
       if (value === null) localStorage.removeItem(key)
       else localStorage.setItem(key, value)
     } catch {
-      /* the choice just won't persist */
+      // A newer in-memory preference must also stop an old board Undo.
+      failedWrites.set(key, (failedWrites.get(key) ?? 0) + 1)
     }
   },
 }
@@ -32,3 +35,21 @@ export const SORT_KEY = 'stride-sort'
 export const GROUP_KEY = 'stride-group'
 export const BOARD_NAME_KEY = 'stride-board-name'
 export const DEFAULT_BOARD_NAME = 'Product Board'
+
+export const savedFiltersKey = (workspaceId: string) => 'stride-saved-filters:' + workspaceId
+export const columnLimitsKey = (workspaceId: string) => 'stride-column-limits:' + workspaceId
+export const foldedColumnsKey = (workspaceId: string) => 'stride-folded-columns:' + workspaceId
+
+/** A board replacement must not overwrite settings changed in this or another tab. */
+export function guardBoardPreferences(workspaceId: string | null): () => boolean {
+  const keys = [BOARD_NAME_KEY, ...(workspaceId ? [savedFiltersKey(workspaceId), columnLimitsKey(workspaceId), foldedColumnsKey(workspaceId)] : [])]
+  const read = (key: string) => {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return undefined
+    }
+  }
+  const snapshot = keys.map((key) => ({ key, value: read(key), failures: failedWrites.get(key) ?? 0 }))
+  return () => snapshot.every(({ key, value, failures }) => read(key) === value && (failedWrites.get(key) ?? 0) === failures)
+}

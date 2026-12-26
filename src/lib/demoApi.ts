@@ -249,10 +249,18 @@ export const exportDemo = () => JSON.stringify({ app: 'stride', ...current() }, 
 export async function swapDemo(swap: () => void | Promise<void>): Promise<() => boolean> {
   const before = structuredClone(current())
   await swap()
-  const after = JSON.stringify(current())
+  // The replacement was written to memory even if storage was full. Don't capture
+  // another tab's board as the replacement, or overwrite a newer saved board.
+  const after = JSON.stringify(memory)
+  const savedAfter = stale === undefined ? after : stale
   return () => {
     if (JSON.stringify(current()) !== after) return false
-    write(before, true)
+    try {
+      if (localStorage.getItem(DEMO_KEY) !== savedAfter) return false
+    } catch {
+      if (stale === undefined) return false
+    }
+    write(before)
     return true
   }
 }

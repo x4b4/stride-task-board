@@ -15,7 +15,7 @@ import { countText, openCounts, type OpenCount } from '../../lib/openCounts'
 import { useInstall } from '../../lib/install'
 import { MOD } from '../../lib/platform'
 import { useUnsaved } from '../../lib/saving'
-import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
+import { BOARD_NAME_KEY, guardBoardPreferences, prefs } from '../../lib/storage'
 import { readColumnLimits, writeColumnLimits } from '../../lib/columnLimits'
 import { readFoldedColumns, writeFoldedColumns } from '../../lib/foldedColumns'
 import { readSavedFilters, writeSavedFilters } from '../../lib/savedFilters'
@@ -558,10 +558,11 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
     try {
       const { importDemo, swapDemo } = await import('../../lib/demoApi')
       const text = await file.text()
+      const unchanged = guardBoardPreferences(state.status === 'ready' ? state.user.id : null)
       const putBack = await swapDemo(() => importDemo(text))
       await qc.invalidateQueries()
       boardSwapped('Backup restored', () => {
-        const done = putBack()
+        const done = unchanged() && putBack()
         if (done) void qc.invalidateQueries()
         return done
       })
@@ -583,12 +584,14 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
     }
     setUp(null, { filters: [], limits: {}, folded: [] })
     if (!isDemo) return startNewGuest()
+    const unchanged = guardBoardPreferences(id)
     const { swapDemo } = await import('../../lib/demoApi')
     const putBack = await swapDemo(startNewGuest)
     boardSwapped('Fresh board ready', () => {
-      const done = putBack()
+      const done = unchanged() && putBack()
       if (done) {
         if (kept) setUp(name, kept)
+        else prefs.set(BOARD_NAME_KEY, name)
         reload()
       }
       return done

@@ -1,7 +1,6 @@
-import { prefs } from './storage'
+import { foldedColumnsKey, prefs } from './storage'
 import { STATUSES, type Status } from './types'
 
-const key = (workspaceId: string) => 'stride-folded-columns:' + workspaceId
 
 /** Ignore damaged preferences rather than break the board on reload. */
 export function parseFoldedColumns(raw: string | null): Status[] {
@@ -13,6 +12,6 @@ export function parseFoldedColumns(raw: string | null): Status[] {
   }
 }
 
-export const readFoldedColumns = (workspaceId: string) => parseFoldedColumns(prefs.get(key(workspaceId)))
+export const readFoldedColumns = (workspaceId: string) => parseFoldedColumns(prefs.get(foldedColumnsKey(workspaceId)))
 export const writeFoldedColumns = (workspaceId: string, folded: readonly Status[]) =>
-  prefs.set(key(workspaceId), folded.length ? JSON.stringify(folded) : null)
+  prefs.set(foldedColumnsKey(workspaceId), folded.length ? JSON.stringify(folded) : null)
