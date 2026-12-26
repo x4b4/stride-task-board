@@ -916,7 +916,9 @@ test('export uses the current filter and downloads a readable CSV by keyboard', 
   await expect(card(board, 'Design onboarding empty states')).toHaveCount(0)
   await board.getByLabel('Board options').filter({ visible: true }).press('Enter')
   const exportButton = board.getByRole('button', { name: 'Export tasks (CSV)' })
-  await board.keyboard.press('Tab')
+  await expect(board.getByRole('button', { name: 'Stand-up' })).toBeFocused()
+  // Tab goes down the menu in order.
+  for (let i = 0; i < 7; i++) await board.keyboard.press('Tab')
   await expect(exportButton).toBeFocused()
   const [download] = await Promise.all([board.waitForEvent('download'), board.keyboard.press('Enter')])
   expect(download.suggestedFilename()).toMatch(/^stride-tasks-\d{4}-\d{2}-\d{2}\.csv$/)
