@@ -13,9 +13,9 @@ test('a column folds away, stays folded after a reload and opens for a search', 
   await board.reload()
   await expect(strip(board, 'Done')).toBeVisible()
 
-  await board.getByRole('textbox', { name: 'Search tasks' }).fill('logo')
+  await board.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('logo')
   await expect(card(board, 'Pick a name and draw the logo')).toBeVisible()
-  await board.getByRole('textbox', { name: 'Search tasks' }).fill('')
+  await board.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('')
   await expect(strip(board, 'Done')).toBeVisible()
 
   await strip(board, 'Done').press('Enter')

@@ -1,4 +1,4 @@
-import type { DueFilter, Priority, Status } from './types'
+import type { AvailabilityFilter, DueFilter, Priority, Status } from './types'
 
 export const STATUS_META: Record<Status, { label: string; color: string; hint: string }> = {
   todo: { label: 'To Do', color: '#77829B', hint: 'Ideas and work that is ready to pick up.' },
@@ -20,6 +20,8 @@ export const DUE_META: Record<DueFilter, { label: string; color: string }> = {
   week: { label: 'Next 7 days', color: 'var(--accent)' },
   none: { label: 'No due date', color: 'var(--line-strong)' },
 }
+
+export const AVAILABILITY_LABELS: Record<AvailabilityFilter, string> = { ready: 'Ready', waiting: 'Waiting', stuck: 'Stuck' }
 
 /** Palette for team members and labels. Each is dark enough for white initials (4.5:1 or better). */
 export const SWATCHES = [

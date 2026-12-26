@@ -672,7 +672,7 @@ test.describe('calendar view', () => {
     await expect(page.getByText('Weekly digest email')).toHaveCount(0)
     await page.getByRole('button', { name: 'Clear all' }).click()
     await page.getByRole('button', { name: 'Calendar view' }).click()
-    await page.getByRole('textbox', { name: 'Search tasks' }).fill('digest')
+    await page.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('digest')
     await expect(page.locator('td').getByRole('listitem')).toHaveCount(1)
   })
 })
@@ -1713,7 +1713,7 @@ test('find task words in any order and clear just the search by keyboard', async
   const title = 'Design onboarding empty states'
   const other = 'Weekly digest email'
   await board.keyboard.press('/')
-  const search = board.getByRole('textbox', { name: 'Search tasks' })
+  const search = board.getByRole('combobox', { name: 'Search tasks', exact: true })
   await expect(search).toBeFocused()
   await search.fill('columns    DESIGN')
   await expect(card(board, title)).toBeVisible()
@@ -2052,7 +2052,7 @@ test('resume a focus timer from the board even when search hides the task', asyn
   await board.keyboard.press('Escape')
   const resume = board.getByRole('button', { name: `Return to focus: ${title}` })
   await expect(resume).toBeVisible()
-  await board.getByRole('textbox', { name: 'Search tasks' }).fill('weekly digest')
+  await board.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('weekly digest')
   await expect(card(board, title)).toHaveCount(0)
   await board.clock.runFor(60_000)
   await expect(resume).toContainText('24:00')
@@ -2076,7 +2076,7 @@ test('resume a focus timer from the board even when search hides the task', asyn
   await focus.getByRole('button', { name: 'Mark done' }).click()
   await expect(resume).toHaveCount(0)
   await expect(board).toHaveTitle(/Stride/)
-  await board.getByRole('textbox', { name: 'Search tasks' }).fill('')
+  await board.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('')
   await card(board, 'Design onboarding empty states').focus()
   await board.keyboard.press('f')
   await board.getByRole('dialog', { name: 'Focus: Design onboarding empty states' }).getByRole('button', { name: 'Start' }).click()
@@ -2084,7 +2084,7 @@ test('resume a focus timer from the board even when search hides the task', asyn
   await board.getByRole('button', { name: 'Dismiss focus timer' }).click()
   await expect(board.getByRole('button', { name: /Return to focus:/ })).toHaveCount(0)
   await expect(board).toHaveTitle(/Stride/)
-  await expect(board.getByRole('textbox', { name: 'Search tasks' })).toBeFocused()
+  await expect(board.getByRole('combobox', { name: 'Search tasks', exact: true })).toBeFocused()
 })
 
 test('a long Done column folds after ten, and still takes drops, searches and opens in full', async ({ board }) => {
@@ -2111,10 +2111,10 @@ test('a long Done column folds after ten, and still takes drops, searches and op
   await expect(cards).toHaveCount(10)
 
   // Search looks through the folded ones too.
-  await board.getByRole('textbox', { name: 'Search tasks' }).fill('old task')
+  await board.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('old task')
   await expect(cards).toHaveCount(12)
   await expect(done.getByRole('button', { name: /^Show/ })).toHaveCount(0)
-  await board.getByRole('textbox', { name: 'Search tasks' }).fill('')
+  await board.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('')
 
   // Under the last one shown: it lands there, not below the folded ones, and stays in sight.
   await card(board, 'Old task 8').scrollIntoViewIfNeeded()

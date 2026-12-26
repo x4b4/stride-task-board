@@ -647,7 +647,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const other = 'Weekly digest email'
       // A physical keyboard on a narrow screen can still use the search shortcut.
       await board.keyboard.press('/')
-      const search = board.getByRole('textbox', { name: 'Search tasks' })
+      const search = board.getByRole('combobox', { name: 'Search tasks', exact: true })
       await expect(search).toBeFocused()
       await search.fill('illustrations onboarding')
       await expect(board.getByText(title, { exact: true })).toBeVisible()
