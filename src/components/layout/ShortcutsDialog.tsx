@@ -9,6 +9,7 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
     rows: [
       ['Open the command menu', [MOD, 'K']],
       ['New task', ['C']],
+      ['Add tasks you copied', [MOD, 'V']],
       ['Undo the last change', [MOD, 'Z']],
       ['Search', ['/']],
       ['Next view: board, list, calendar', ['V']],

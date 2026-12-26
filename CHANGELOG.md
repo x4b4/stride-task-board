@@ -12,6 +12,8 @@
 
 ### Added
 
+- Paste a list, a spreadsheet or a shared Stride link anywhere on the board, or drop a file or some text on it.
+
 - **Plan for me** in the calendar finds a day for every task without a due date.
 
 - **Finished by week** estimates how long your open tasks would take at your recent pace.

@@ -3,11 +3,11 @@ import { useMemo, useRef, useState } from 'react'
 import { useCreateLabel, useCreateMember, useCreateTasks, useLabels, useMembers } from '../../hooks/queries'
 import { countTasks } from '../../lib/bulk'
 import { STATUS_META, SWATCHES } from '../../lib/constants'
+import { readListFile, toList } from '../../lib/listFile'
 import { LIST_TEMPLATES } from '../../lib/listTemplates'
 import { MOD } from '../../lib/platform'
 import { MAX_LIST, parseTaskList, statusOf } from '../../lib/taskList'
 import { parseTaskTable } from '../../lib/taskTable'
-import { readTrello } from '../../lib/trello'
 import type { Status } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
 import { Button, Kbd } from '../ui/Button'
@@ -20,10 +20,6 @@ const EXAMPLE = `- Book the venue friday
   - Write the text
   - Check the guest list`
 
-const MAX_FILE = 1_000_000
-/** Trello's files carry the board's whole history along with its cards. */
-const MAX_TRELLO = 20_000_000
-
 let draft = ''
 
 /** Turns a pasted or typed list into tasks, showing what each line becomes before anything is added. */
@@ -34,14 +30,15 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
   const createLabel = useCreateLabel()
   const createMember = useCreateMember()
   const [naming, setNaming] = useState(false)
-  const [text, setText] = useState(initialText ?? draft)
+  const [start] = useState(() => toList(initialText ?? draft))
+  const [text, setText] = useState(start.text)
   const [status, setStatus] = useState(initialStatus)
   /** Recognized words to leave in a title, by line. */
   const [keep, setKeep] = useState<Record<string, string[]>>({})
   const [failed, setFailed] = useState(false)
   const [fileError, setFileError] = useState('')
   /** How many cards a Trello board had, when that's more than fit. */
-  const [cards, setCards] = useState(0)
+  const [cards, setCards] = useState(start.cards)
   const box = useRef<HTMLTextAreaElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
@@ -90,19 +87,16 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
   }
   /** Puts text in the box, turning a Trello board into rows first. */
   const take = (content: string) => {
-    const board = readTrello(content)
-    setCards(board && board.cards > MAX_LIST ? board.cards : 0)
-    setText(board?.csv ?? content)
+    const list = toList(content)
+    setCards(list.cards)
+    setText(list.text)
     setFailed(false)
   }
   const openFile = async (picked: File) => {
-    const json = /\.json$/i.test(picked.name)
-    const tooBig = picked.size > (json ? MAX_TRELLO : MAX_FILE)
-    const content = tooBig ? '' : await picked.text().catch(() => '')
-    if (!content.trim()) return setFileError(tooBig ? `That file is too big. The limit is ${json ? 20 : 1} MB.` : 'That file couldn’t be read.')
-    if (json && !readTrello(content)) return setFileError('That isn’t a Trello board.')
+    const read = await readListFile(picked)
+    if ('error' in read) return setFileError(read.error)
     setFileError('')
-    take(content)
+    take(read.text)
     box.current?.focus()
   }
 
@@ -150,7 +144,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
                   <input
                     ref={file}
                     type="file"
-                    accept=".csv,.tsv,.txt,.json,text/csv,application/json"
+                    accept=".csv,.tsv,.txt,.md,.json,text/csv,application/json"
                     aria-label="Trello or CSV file"
                     hidden
                     onChange={(e) => {
