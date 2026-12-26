@@ -22,6 +22,8 @@
 
 ### Added
 
+- **Keep timer on top** in Focus moves the timer to a small window above your other apps. Chrome and Edge on a computer.
+
 - **Stand-up** goes round the team one person at a time: what's done, under way, waiting and next. Find it in Board options.
 
 - **Board in rows** splits the board by person, priority or label. Drag a card to another row to change that too. Find it in Board options.

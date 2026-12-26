@@ -1,10 +1,11 @@
-import { ArrowRight, Check, ChevronDown, Pause, Play, Timer, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Pause, PictureInPicture2, Play, Timer, Volume2, VolumeX, X } from 'lucide-react'
 import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { useSetStatus, useUpdateTask } from '../../hooks/queries'
+import { useFocusClock } from '../../hooks/useFocusClock'
 import { parseDescription, toggleChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { formatEstimate } from '../../lib/duration'
-import { focusLengths, formatLeft, isRunning, newTimer, pause, start, timeLeft, type FocusTimer } from '../../lib/focusTimer'
+import { focusLengths, newTimer, pause, start, type FocusTimer } from '../../lib/focusTimer'
 import { parseMarkdown } from '../../lib/markdown'
 import type { Task } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
@@ -14,32 +15,22 @@ import { FullScreen } from '../ui/Overlay'
 
 const RING = 2 * Math.PI * 54
 
-/** Keep ticking only while running; the deadline handles time spent in another tab. */
-function useFocusClock(timer: FocusTimer, title: string) {
-  const [now, setNow] = useState(() => Date.now())
-  const running = isRunning(timer, now)
-  const left = timeLeft(timer, now)
-  const clock = formatLeft(left)
-  useEffect(() => {
-    if (!running) return
-    const id = window.setInterval(() => setNow(Date.now()), 250)
-    return () => window.clearInterval(id)
-  }, [running])
-
-  const tab = left === 0 ? 'Time’s up' : running ? clock : null
+/** The clock, also shown in the browser tab. */
+function useTabClock(timer: FocusTimer, title: string) {
+  const focus = useFocusClock(timer)
+  const tab = focus.left === 0 ? 'Time’s up' : focus.running ? focus.clock : null
   useEffect(() => {
     if (!tab) return
     const before = document.title
     document.title = `${tab} · ${title}`
     return () => { document.title = before }
   }, [tab, title])
-
-  return { running, left, clock, syncClock: () => setNow(Date.now()) }
+  return focus
 }
 
 /** A compact way back to the current session, even when the task is filtered out. */
 export function FocusResume({ task, timer, onOpen, onDismiss }: { task: Task; timer: FocusTimer; onOpen: () => void; onDismiss: () => void }) {
-  const { running, left, clock } = useFocusClock(timer, task.title)
+  const { running, left, clock } = useTabClock(timer, task.title)
   const readout = left === 0 ? 'Time’s up' : running || left === timer.length ? clock : `${clock} · Paused`
   return (
     <div className="mx-4 mb-3 flex items-center rounded-xl bg-surface shadow-card sm:mx-6">
@@ -102,7 +93,7 @@ function useFocusToastClearance(inQueue: boolean) {
 }
 
 /** One task, its checklist and a timer. Nothing else on screen. */
-export function FocusView({ task, timer: saved, place, next, sound, onSoundChange, onNext, onTimerChange, onClose }: {
+export function FocusView({ task, timer: saved, place, next, sound, onSoundChange, onFloat, onNext, onTimerChange, onClose }: {
   task: Task; timer?: FocusTimer
   /** Where this task is among several picked together, such as "2 of 4". */
   place?: string
@@ -110,6 +101,8 @@ export function FocusView({ task, timer: saved, place, next, sound, onSoundChang
   /** Whether a chime plays when the timer runs out. */
   sound: boolean
   onSoundChange: (on: boolean) => void
+  /** Moves the timer to a small window on top of other apps, where the browser can. */
+  onFloat?: () => void
   onNext: () => void
   onTimerChange: (timer: FocusTimer) => void; onClose: () => void
 }) {
@@ -123,7 +116,7 @@ export function FocusView({ task, timer: saved, place, next, sound, onSoundChang
   const { choices, first } = focusLengths(estimate)
   const [unused] = useState(() => newTimer(first))
   const timer = saved ?? unused
-  const { running, left, clock, syncClock } = useFocusClock(timer, task.title)
+  const { running, left, clock, syncClock } = useTabClock(timer, task.title)
   const change = (next: FocusTimer) => {
     syncClock()
     onTimerChange(next)
@@ -136,6 +129,11 @@ export function FocusView({ task, timer: saved, place, next, sound, onSoundChang
       <IconButton label="Chime when time’s up" aria-pressed={sound} onClick={() => onSoundChange(!sound)} className="absolute top-4 right-16 size-10">
         {sound ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
       </IconButton>
+      {onFloat && task.status !== 'done' && (
+        <IconButton label="Keep timer on top" onClick={() => (change(timer), onFloat())} className="absolute top-4 right-28 size-10">
+          <PictureInPicture2 className="size-5" />
+        </IconButton>
+      )}
       <IconButton label="Close" onClick={onClose} className="absolute top-4 right-4 size-10">
         <X className="size-5" />
       </IconButton>
