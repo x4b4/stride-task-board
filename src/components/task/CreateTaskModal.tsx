@@ -21,7 +21,7 @@ let draft: {
   labelIds: string[]
 } | null = null
 
-export function CreateTaskModal({ initialStatus, initialDue, initialText, returnFocus, onClose }: { initialStatus: Status; initialDue?: string; initialText?: { title?: string; description?: string | null }; returnFocus?: HTMLElement; onClose: () => void }) {
+export function CreateTaskModal({ initialStatus, initialDue, initialPerson, initialText, returnFocus, onClose }: { initialStatus: Status; initialDue?: string; initialPerson?: string; initialText?: { title?: string; description?: string | null }; returnFocus?: HTMLElement; onClose: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const { data: board = [] } = useTasks()
@@ -37,7 +37,7 @@ export function CreateTaskModal({ initialStatus, initialDue, initialText, return
   const [dueDate, setDueDate] = useState<string | null>(initialDue ?? previous?.dueDate ?? null)
   const [repeat, setRepeat] = useState<Repeat | undefined>(previous?.repeat)
   const [estimate, setEstimate] = useState<number | undefined>(previous?.estimate)
-  const [assigneeIds, setAssigneeIds] = useState<string[]>(previous?.assigneeIds ?? [])
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(initialPerson ? [initialPerson] : previous?.assigneeIds ?? [])
   const [labelIds, setLabelIds] = useState<string[]>(previous?.labelIds ?? [])
 
   // Closing by accident keeps what was typed for next time; creating or cancelling clears it.

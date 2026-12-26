@@ -3,7 +3,8 @@ import { PRIORITIES, type Task } from './types'
 
 export type WeekStart = 0 | 1 | 6
 
-export type CalendarSpan = 'month' | 'week'
+/** People is a week with a row for each person. */
+export type CalendarSpan = 'month' | 'week' | 'people'
 
 export interface CalendarDay {
   iso: string // YYYY-MM-DD, the same shape as a task's due date
