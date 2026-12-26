@@ -7,6 +7,7 @@ import { Toaster } from 'sonner'
 import App from './App'
 import { GuestSessionProvider } from './hooks/useGuestSession'
 import './index.css'
+import './lib/install'
 import { isDemo } from './lib/mode'
 
 // A demo board is in this browser, so it never waits for a connection.

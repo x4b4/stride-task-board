@@ -35,6 +35,16 @@ const saved = async (url) => (await caches.open(CACHE)).match(url, { ignoreVary:
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
+  // Something shared from another app. It goes after the #, so it never leaves this device.
+  if (request.method === 'POST' && request.url === `${HOME}share`) {
+    event.respondWith(
+      request.formData().then((data) => {
+        const given = ['title', 'text', 'url'].map((name) => [name, data.get(name)]).filter(([, value]) => value && typeof value === 'string')
+        return Response.redirect(`${HOME}#new?${new URLSearchParams(given.map(([name, value]) => [name, value.slice(0, 20000)]))}`, 303)
+      }),
+    )
+    return
+  }
   if (request.method !== 'GET') return
   const { origin, pathname } = new URL(request.url)
   const url = origin + pathname

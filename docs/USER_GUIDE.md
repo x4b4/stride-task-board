@@ -44,6 +44,8 @@ Click the board's name to change it. The name is remembered in this browser only
 
 New tasks appear at the top of their column.
 
+- **From another app:** [install Stride](#installing-stride) on Android, then pick it in the share menu of a web page or note. A page becomes a new task with its link. Several lines open the list window. Nothing is added until you say so, and what you share isn't sent anywhere.
+
 ## Moving and finishing tasks
 
 - **Mouse:** drag a card to another column or place.
@@ -199,6 +201,12 @@ Open **Board options** (the three dots at the bottom of the sidebar), then **Exp
 ## Printing
 
 Choose **Print tasks** in Board options, or press `⌘P` / `Ctrl+P`, for a list with boxes to tick, people, dates and checklists. Search or filter first to print only some tasks. Finished tasks are left off unless you filter by Done.
+
+## Installing Stride
+
+In Chrome or Edge, choose **Install Stride** in Board options. It opens in its own window with the same board. On Android and Windows, hold or right-click its icon for **New task**.
+
+In Safari on an iPhone, use **Share**, then **Add to Home Screen**. That copy keeps its own board, so bring yours over with [a backup](#backing-up).
 
 ## Backing up
 
