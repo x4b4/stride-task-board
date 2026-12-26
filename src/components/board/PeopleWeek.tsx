@@ -1,5 +1,6 @@
 import { useDroppable } from '@dnd-kit/core'
 import { format } from 'date-fns'
+import { Plus } from 'lucide-react'
 import type { CalendarDay } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
 import type { TaskGroup } from '../../lib/group'
@@ -7,6 +8,7 @@ import { FULL_DAY, type PersonDay } from '../../lib/peopleWeek'
 import { UNASSIGNED, type Task } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { Avatar } from '../ui/Avatar'
+import { IconButton } from '../ui/Button'
 import { OpenWorkload } from '../ui/OpenWorkload'
 import { AddButton } from './CalendarAdd'
 import { DraggableTask, TaskButton } from './CalendarTask'
@@ -23,7 +25,7 @@ function PersonName({ person }: { person: TaskGroup }) {
 }
 
 /** One week with a row for each person, to see who has too much on a day and move it. */
-export function PeopleWeek({ people, week, title, today, onOpen, onAdd }: { people: TaskGroup[]; week: CalendarDay[]; title: string; today: string; onOpen: (id: string) => void; onAdd: (due: string, person?: string) => void }) {
+export function PeopleWeek({ people, week, title, today, onOpen, onAdd }: { people: TaskGroup[]; week: CalendarDay[]; title: string; today: string; onOpen: (id: string) => void; onAdd: (due: string | undefined, person?: string, opener?: HTMLElement) => void }) {
   return (
     <table className="w-full min-w-[860px] table-fixed border-collapse border-b border-line" aria-label={`Tasks by person, ${title}`}>
       <thead>
@@ -54,14 +56,14 @@ export function PeopleWeek({ people, week, title, today, onOpen, onAdd }: { peop
   )
 }
 
-function PersonDayCell({ person, day, onOpen, onAdd }: { person: TaskGroup; day: CalendarDay; onOpen: (id: string) => void; onAdd: (due: string, person?: string) => void }) {
+function PersonDayCell({ person, day, onOpen, onAdd }: { person: TaskGroup; day: CalendarDay; onOpen: (id: string) => void; onAdd: (due: string | undefined, person?: string, opener?: HTMLElement) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: `${person.key}|${day.iso}`, data: { person: person.key, due: day.iso } satisfies PersonDay })
   const tasks = dueIn(person, [day])
   return (
     <td ref={setNodeRef} data-person-day={`${person.name}, ${day.iso}`} className={cn('group/day h-20 border-t border-l border-line p-1 align-top', isOver && 'bg-accent-soft')}>
       <div className="flex h-6 items-center">
         <OpenWorkload tasks={tasks} full={FULL_DAY} className="px-1" />
-        <AddButton day={day} person={person.name} onAdd={(due) => onAdd(due, person.key === UNASSIGNED ? undefined : person.key)}
+        <AddButton day={day} person={person.name} onAdd={(due, opener) => onAdd(due, person.key === UNASSIGNED ? undefined : person.key, opener)}
           className="ml-auto size-6 opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" />
       </div>
       <ul className="space-y-1">
@@ -75,23 +77,31 @@ function PersonDayCell({ person, day, onOpen, onAdd }: { person: TaskGroup; day:
 const NO_FACES = new Map()
 
 /** The same week on a phone: each person, then what they have, by day. */
-export function PeopleList({ people, week, onOpen, onMenu }: { people: TaskGroup[]; week: CalendarDay[]; onOpen: (id: string) => void; onMenu: OpenTaskMenu }) {
+export function PeopleList({ people, week, onOpen, onMenu, onAdd }: { people: TaskGroup[]; week: CalendarDay[]; onOpen: (id: string) => void; onMenu: OpenTaskMenu; onAdd: (due: string | undefined, person?: string, opener?: HTMLElement) => void }) {
   const busy = people.map((person) => ({ person, days: week.map((day) => ({ day, tasks: dueIn(person, [day]) })).filter((d) => d.tasks.length > 0) }))
   return (
     <>
       {busy.map(({ person, days }) => (
         <section key={person.key} aria-label={person.name} className="mb-5">
-          <h3 className="flex h-10 items-center gap-2 text-[14px] font-semibold">
+          <h3 className="flex min-h-11 items-center gap-2 text-[14px] font-semibold">
             <PersonName person={person} />
             <OpenWorkload tasks={dueIn(person, week)} className="ml-auto shrink-0" />
+            {days.length === 0 && (
+              <IconButton className="ml-auto size-11" label={person.key === UNASSIGNED ? 'New unassigned task' : `New task for ${person.name}`}
+                onClick={(e) => onAdd(undefined, person.key === UNASSIGNED ? undefined : person.key, e.currentTarget)}>
+                <Plus className="size-4" />
+              </IconButton>
+            )}
           </h3>
           {days.length === 0 && <p className="text-[13px] text-ink-3">Nothing due.</p>}
           {days.map(({ day, tasks }) => (
             <div key={day.iso} className="mb-2">
-              <p className="flex h-7 items-center text-[12.5px] font-medium text-ink-3">
-                {format(day.date, 'EEE, MMM d')}
-                <OpenWorkload tasks={tasks} full={FULL_DAY} className="ml-auto" />
-              </p>
+              <div className="flex min-h-11 items-center gap-1 text-[12.5px] font-medium text-ink-3">
+                <span className="mr-auto">{format(day.date, 'EEE, MMM d')}</span>
+                <OpenWorkload tasks={tasks} full={FULL_DAY} />
+                <AddButton day={day} person={person.name} className="size-11"
+                  onAdd={(due, opener) => onAdd(due, person.key === UNASSIGNED ? undefined : person.key, opener)} />
+              </div>
               <ul className="space-y-1.5">
                 {tasks.map((t: Task) => (
                   <li key={t.id} data-task={t.id} className="flex items-center gap-1">

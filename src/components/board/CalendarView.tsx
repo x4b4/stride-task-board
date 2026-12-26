@@ -47,7 +47,7 @@ interface CalendarViewProps {
   onReschedule: (task: Task, due: string | null) => void
   /** Changes who has a task, its date or both. */
   onMove: (task: Task, patch: TaskPatch, where: string) => void
-  onAdd: (due: string, person?: string) => void
+  onAdd: (due: string | undefined, person?: string, opener?: HTMLElement) => void
   onShowUndated: () => void
   /** Gives these tasks dates, with at most this many minutes a day for each person. */
   onPlan: (tasks: Task[], perDay: number) => void
@@ -229,7 +229,7 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
                 {weeks.map((week) => (
                   <tr key={week[0].iso}>
                     {week.map((d) => (
-                      <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} revealTaskId={targetTaskId} members={byWeek ? members : undefined} onOpen={onOpen} onAdd={onAdd} onWeek={byWeek ? undefined : openWeek} />
+                      <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} revealTaskId={targetTaskId} members={byWeek ? members : undefined} onOpen={onOpen} onAdd={(due, opener) => onAdd(due, undefined, opener)} onWeek={byWeek ? undefined : openWeek} />
                     ))}
                   </tr>
                 ))}
@@ -241,7 +241,7 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
       </DndContext>
 
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto sm:hidden">
-        {byPerson && <PeopleList people={people} week={weeks[0]} onOpen={onOpen} onMenu={onMenu} />}
+        {byPerson && <PeopleList people={people} week={weeks[0]} onOpen={onOpen} onMenu={onMenu} onAdd={onAdd} />}
         {!byPerson && listed.map((d) => {
           const due = byDay.get(d.iso) ?? []
           return (
@@ -257,7 +257,7 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
                   )}
                 </h3>
                 {byWeek && <OpenWorkload tasks={due} className="ml-auto mr-1" />}
-                <AddButton day={d} onAdd={onAdd} />
+                <AddButton day={d} onAdd={(due, opener) => onAdd(due, undefined, opener)} />
               </div>
               {due.length > 0 ? (
                 <ul className="space-y-1.5">
@@ -374,7 +374,7 @@ interface DayCellProps {
   /** Set when a week is on show, which has room for whole titles and who has each task. */
   members?: Map<string, TeamMember>
   onOpen: (id: string) => void
-  onAdd: (due: string) => void
+  onAdd: (due: string, opener: HTMLElement) => void
   onWeek?: (day: CalendarDay) => void
 }
 

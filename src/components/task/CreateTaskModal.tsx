@@ -28,7 +28,7 @@ export function CreateTaskModal({ initialStatus, initialDue, initialPerson, init
   const find = useMemo(() => sameTitles(board), [board])
   const create = useCreateTask()
 
-  // An app-icon shortcut or incoming share is a separate task, not a continuation of a draft.
+  // A calendar addition, app-icon shortcut or incoming share is separate from a draft.
   const previous = initialText === undefined ? draft : null
   const [title, setTitle] = useState(initialText?.title ?? previous?.title ?? '')
   const [description, setDescription] = useState(initialText?.description ?? previous?.description ?? '')
