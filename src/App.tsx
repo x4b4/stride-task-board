@@ -593,7 +593,7 @@ function Workspace({ userId }: { userId: string }) {
               }}
               onExport={() => download(`stride-calendar-${todayISO()}.ics`, tasksIcs(visibleTasks, allTasks), 'text/calendar')}
               onMove={moveToGroup}
-              onAdd={(due, person) => setCreating({ status: 'todo', due, person })}
+              onAdd={(due, person, opener) => setCreating({ status: 'todo', due, person, text: {}, opener })}
               onShowUndated={() => (setFilters({ ...filters, statuses: filters.statuses.length ? filters.statuses : STATUSES.filter((s) => s !== 'done'), due: ['none'] }), changeView('list'))}
             />
           ) : rows ? (

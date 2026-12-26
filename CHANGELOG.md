@@ -40,6 +40,8 @@
 
 ### Added
 
+- Add tasks directly to a person's day from Calendar on a phone. Empty people can start an undated task. Calendar additions keep an unrelated draft separate.
+
 - **People** in Calendar shows a week with a row for each person. Days over 8 hours turn red. Drag a task to someone else, another day or both.
 
 - **Start over** and **Restore a backup** can be undone.
