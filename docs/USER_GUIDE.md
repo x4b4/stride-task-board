@@ -79,7 +79,7 @@ Click a card to open it. Changes save as you go; there's no save button. The bro
 
 ## Changing a task without opening it
 
-Right-click a task in any view, or focus it and press `M`. Set its status, priority or due date, pick people and labels, duplicate it or delete it. On a phone, tap the three dots instead. On the board, choose **Top** or **Bottom** to move an open task to either end of its column, including tasks hidden by filters. **Undo** restores its old place. **Copy task link** saves a bookmark to the task on your board, not access to your board for anyone else. **Copy task summary** copies its status, dates, people, labels, notes and checklist as plain text (not its comments or board links).
+Right-click a task in any view, or focus it and press `M`. Set its status, priority or due date, pick people and labels, duplicate it or delete it. On a phone, tap the three dots instead. On the board, choose **Top** or **Bottom** to move an open task to either end of its column, including tasks hidden by filters. **Undo** restores its old place. **Copy task link** saves a bookmark to the task on your board, not access to your board for anyone else. **Copy task summary** copies its status, dates, people, labels, notes and checklist as plain text (not its comments or board links). If the browser blocks copying, choose **Select text** to copy the exact link or summary by hand.
 
 ## Catching up
 
