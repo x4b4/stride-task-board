@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Task priorities and date fields fit narrow phones without scrolling sideways.
+
 - Duplicate-title warnings keep distinct names such as C# and C++ separate, and failed list entries stay visible for retry without a success message covering the button.
 
 - Calendar planning leaves circular waits and tasks with undated prerequisites outside the plan undated, and counts them separately.
