@@ -48,6 +48,7 @@ import { linkHash, MAX_FILE, readListFile } from './lib/listFile'
 import { isShareHash, readShare } from './lib/shareLink'
 import { isNewTaskHash, readNewTask, type SharedIn } from './lib/newTaskLink'
 import { planDates } from './lib/planDates'
+import { canStandup } from './lib/standup'
 import { waitingTasks } from './lib/waiting'
 import { ROWS, type Rows } from './lib/boardRows'
 import { CARDS_KEY, prefs, ROWS_KEY, SIDEBAR_KEY, SOUND_KEY, VIEW_KEY } from './lib/storage'
@@ -269,6 +270,7 @@ function Workspace({ userId }: { userId: string }) {
   const isFiltered = isFiltering(filters)
   const anyOverdue = visibleTasks.some((t) => matchesDue(t, 'overdue'))
   const anyOpen = visibleTasks.some((t) => t.status !== 'done')
+  const standupAvailable = canStandup(visibleTasks)
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
   const dialogOpen = !!(commandOpen || shortcutsOpen || updateOpen || standup !== null || finishedOpen || map || catchingUp ||
@@ -417,7 +419,7 @@ function Workspace({ userId }: { userId: string }) {
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
     { id: 'update', label: 'Write a status update', icon: <ClipboardList className="size-4" />, run: () => setUpdateOpen(true) },
-    ...(anyOpen ? [{ id: 'standup', label: 'Stand-up, one person at a time', icon: <Users className="size-4" />, run: () => setStandup('') }] : []),
+    ...(standupAvailable ? [{ id: 'standup', label: 'Stand-up, one person at a time', icon: <Users className="size-4" />, run: () => setStandup('') }] : []),
     ...(anyOverdue ? [{ id: 'catch-up', label: 'Catch up on overdue tasks', icon: <CalendarClock className="size-4" />, run: () => setCatchingUp(true) }] : []),
     ...(anyOpen ? [{ id: 'what-now', label: 'What now? Pick tasks that fit your time', icon: <Timer className="size-4" />, run: () => setChoosing(true) }] : []),
     { id: 'finished', label: 'Finished by week', icon: <ChartColumn className="size-4" />, run: () => setFinishedOpen(true) },
@@ -459,7 +461,7 @@ function Workspace({ userId }: { userId: string }) {
     onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onStatusUpdate: () => (setMenuOpen(false), setUpdateOpen(true)),
-    onStandup: anyOpen ? () => (setMenuOpen(false), setStandup('')) : undefined,
+    onStandup: standupAvailable ? () => (setMenuOpen(false), setStandup('')) : undefined,
     onOpenFinished: () => (setMenuOpen(false), setFinishedOpen(true)),
     onOpenMap: waiting.size > 0 ? () => (setMenuOpen(false), setMap({})) : undefined,
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Filtered stand-ups keep outside blocker titles off screen, count them honestly, and can include recently finished tasks even with no open work.
+
 - A shared webpage stays one task when its title and link arrive on separate lines. Long shared notes keep their source link.
 
 - Shared tasks open with fresh fields, wait for any open dialog and leave existing drafts alone. Only the demo advertises the Android share target.

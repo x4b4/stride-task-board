@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
 import { useEffect, useEffectEvent, type ReactNode } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { cn } from '../../lib/cn'
-import { NEXT_SHOWN, standupTurns } from '../../lib/standup'
+import { NEXT_SHOWN, standupTurns, standupWaitingNote } from '../../lib/standup'
 import { periodStart } from '../../lib/statusUpdate'
 import { stuckLabel } from '../../lib/stuck'
 import type { Task, TeamMember } from '../../lib/types'
@@ -30,12 +30,19 @@ interface Props {
 export function StandupView({ tasks, members, waiting, stuck, person, onPersonChange, onOpenTask, onClose }: Props) {
   const since = periodStart('day')
   const finished = useFinishedSince(tasks, since)
+  const visible = new Set(tasks.map((t) => t.id))
   const turns = standupTurns(tasks, finished.data?.map((f) => f.task) ?? [], members, waiting)
   const idOf = (at: number) => turns[at]?.member?.id ?? NOBODY
   const at = Math.max(0, turns.findIndex((_, i) => idOf(i) === person))
   const turn = turns.at(at)
   const last = at >= turns.length - 1
   const go = (to: number) => turns[to] && onPersonChange(idOf(to))
+  const finishedMessage = finished.isError ? (
+    <span className="flex flex-wrap items-center gap-2">
+      Couldn’t load finished tasks.
+      <Button size="sm" onClick={() => void finished.refetch()}>Try again</Button>
+    </span>
+  ) : finished.isPending ? 'Loading…' : undefined
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
@@ -102,15 +109,10 @@ export function StandupView({ tasks, members, waiting, stuck, person, onPersonCh
               <span className="shrink-0 text-[14px] text-ink-2 tabular">{at + 1} of {turns.length}</span>
             </div>
             <div key={idOf(at)} className="animate-fade-in grid items-start gap-3 md:grid-cols-3">
-              {section(`Done since ${format(since, 'EEEE')}`, turn.finished.map((t) => row(t)), finished.isError ? (
-                <span className="flex flex-wrap items-center gap-2">
-                  Couldn’t load finished tasks.
-                  <Button size="sm" onClick={() => void finished.refetch()}>Try again</Button>
-                </span>
-              ) : finished.isPending ? 'Loading…' : undefined)}
+              {section(`Done since ${format(since, 'EEEE')}`, turn.finished.map((t) => row(t)), finishedMessage)}
               {section('Doing', turn.doing.map((t) => row(t, stuck.has(t.id) && <span className="font-medium text-warning">{stuckLabel(stuck.get(t.id)!)}</span>)))}
               <div className="grid gap-3">
-                {turn.waiting.length > 0 && section('Waiting', turn.waiting.map((t) => row(t, `on ${waiting.get(t.id)!.map((w) => w.title).join(', ')}`)))}
+                {turn.waiting.length > 0 && section('Waiting', turn.waiting.map((t) => row(t, standupWaitingNote(waiting.get(t.id)!, visible))))}
                 {section('Up next', [
                   ...turn.next.slice(0, NEXT_SHOWN).map((t) => row(t)),
                   ...(turn.next.length > NEXT_SHOWN ? [<li key="more" className="px-3 py-1.5 text-[13.5px] text-ink-2">{turn.next.length - NEXT_SHOWN} more</li>] : []),
@@ -129,7 +131,7 @@ export function StandupView({ tasks, members, waiting, stuck, person, onPersonCh
             </div>
           </>
         ) : (
-          <p role="status" className="m-auto text-[17px] text-ink-2">{finished.isPending ? 'Loading…' : 'Nothing to talk about.'}</p>
+          <div role={finished.isError ? 'alert' : 'status'} className="m-auto text-[17px] text-ink-2">{finishedMessage ?? 'Nothing to talk about.'}</div>
         )}
       </div>
     </FullScreen>
