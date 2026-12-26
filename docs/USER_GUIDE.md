@@ -186,7 +186,7 @@ Press `?` in Stride to see these.
 
 ## Writing a status update
 
-Open **Board options** and choose **Write a status update**, or find it with `⌘K` / `Ctrl+K`. It lists what was finished since the last working day, or in the last 7 days, and what's in progress, in review, waiting or overdue. Edit the text if you like, then **Copy**. Filter first to write about one person or label.
+Open **Board options** and choose **Write a status update**, or find it with `⌘K` / `Ctrl+K`. It lists what was finished since the last working day, or in the last 7 days, and what's in progress, in review, waiting or overdue. Edit the text if you like, then **Copy**. Filter first to cover matching tasks; outside blockers are counted, not named.
 
 ## Running a stand-up
 

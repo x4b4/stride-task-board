@@ -1817,7 +1817,11 @@ test('a status update can be read, edited and copied', async ({ board, context }
   await board.keyboard.type('status update')
   await board.keyboard.press('Enter')
   await expect(dialog.getByText('Matching tasks only')).toBeVisible()
-  await expect(text).toHaveValue('Waiting\n- Let people reorder labels (on “Fix drag flicker in Safari”)')
+  const filtered = 'Waiting\n- Let people reorder labels (on 1 task outside selection)'
+  await expect(text).toHaveValue(filtered)
+  await dialog.getByRole('button', { name: 'Copy' }).click()
+  await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible()
+  expect(await board.evaluate(() => navigator.clipboard.readText())).toBe(filtered)
 })
 
 test('copy a task bookmark with the keyboard and open it on the same board', async ({ board, context }) => {
