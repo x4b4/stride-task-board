@@ -44,6 +44,8 @@ Click the board's name to change it. The name is remembered in this browser only
 
 New tasks appear at the top of their column.
 
+If an unfinished task has the same title, Stride says **Already on your board**. You can still add it. In a list, **Leave out** drops every one at once.
+
 - **From another app:** [install Stride](#installing-stride) on Android, then pick it in the share menu of a web page or note. A page becomes a new task with its link. Several lines open the list window. Nothing is added until you say so, and what you share isn't sent anywhere.
 
 ## Moving and finishing tasks
@@ -91,7 +93,7 @@ When something is overdue, **Catch up** appears under the board's name. It shows
 
 ## Picking what to do
 
-**What now?** under the board's name asks how much time you have, from 30 minutes to 4 hours. It picks tasks that fit: late ones first, then those due soon, then by priority. Tasks waiting on others are left out. One with no **Time needed** counts as 25 minutes and shows a `~`. Use × to swap one out, then **Start** to focus on them one after another. Search or filter first to pick from only some tasks.
+**What now?** under the board's name asks how much time you have, from 30 minutes to 4 hours. It picks tasks that fit: late ones first, then those due soon, then by priority. Tasks waiting on others are left out; a ready task can move up if it helps unblock more urgent matching work. One with no **Time needed** counts as 25 minutes and shows a `~`. Use × to swap one out, then **Start** to focus on them one after another. Search or filter first to pick from only some tasks.
 
 ## Focusing on one task
 

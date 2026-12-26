@@ -34,6 +34,8 @@
 
 - Stride says when a task you're adding is on the board already. When adding a list, you can leave those out.
 
+- **What now?** brings ready prerequisites forward when they help unblock more urgent matching tasks.
+
 - **Keep timer on top** in Focus moves the timer to a small window above your other apps. Chrome and Edge on a computer.
 
 - **Stand-up** goes round the team one person at a time: what's done, under way, waiting and next. Find it in Board options.
