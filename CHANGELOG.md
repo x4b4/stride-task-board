@@ -34,6 +34,8 @@
 
 ### Added
 
+- **Due too early** marks a task due before one it waits on. Open it to move the dates into order.
+
 - Stride says when a task you're adding is on the board already. When adding a list, you can leave those out.
 
 - **What now?** brings ready prerequisites forward when they help unblock more urgent matching tasks.

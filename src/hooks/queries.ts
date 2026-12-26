@@ -5,6 +5,7 @@ import * as api from '../lib/api'
 import { bulkEdits, countTasks, undoOf, type BulkChange } from '../lib/bulk'
 import { parseDescription, putStepBack, takeStep, type ChecklistItem } from '../lib/checklist'
 import { STATUS_META } from '../lib/constants'
+import { dueBefore } from '../lib/dateOrder'
 import { formatDue } from '../lib/dates'
 import { dropPatch, NOBODY, type DropSpot } from '../lib/dropOn'
 import { columnEdgePosition, topOf, type ColumnEdge } from '../lib/position'
@@ -12,7 +13,7 @@ import { withMoreSpent } from '../lib/estimate'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask, taskFromStep } from '../lib/taskCopy'
 import { maybeStuck, stuckFor } from '../lib/stuck'
-import { readyAfter } from '../lib/waiting'
+import { heldUpBy, readyAfter, waitingTasks } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
 import { finishedAt, maybeFinished } from '../lib/statusUpdate'
 import { undoStack, type UndoEntry, type UndoResult } from '../lib/undo'
@@ -307,16 +308,27 @@ export function useMoveToColumnEdge() {
   )
 }
 
+/** What a new date gets wrong, if anything. */
+function clash(id: string, tasks: Task[]): string | undefined {
+  const waiting = waitingTasks(tasks)
+  const task = tasks.find((t) => t.id === id)
+  const late = task && dueBefore(task, waiting.get(id))
+  if (late) return `Too early: waits on ${late.title}`
+  const after = heldUpBy(id, tasks, waiting).filter((t) => task?.due_date && t.due_date && t.due_date < task.due_date)
+  return after.length > 0 ? `${after.length === 1 ? after[0].title : countTasks(after.length)} now due too early` : undefined
+}
+
 /** Give a task a new due date without opening it, with an undo. */
 export function useReschedule() {
+  const qc = useQueryClient()
   const update = useUpdateTask()
   return useCallback(
     (task: Task, due: string | null) => {
       const undo = update(task.id, { due_date: due }, { errorTitle: 'Couldn’t change the due date' })
-      const id = toast.success(due ? `Due ${formatDue(due)}` : 'Due date removed', { description: task.title, action: undoAction(undo) })
+      const id = toast.success(due ? `Due ${formatDue(due)}` : 'Due date removed', { description: [task.title, clash(task.id, qc.getQueryData<Task[]>(keys.tasks) ?? [])].filter(Boolean).join(' · '), action: undoAction(undo) })
       if (undo) undo.toast = id
     },
-    [update],
+    [qc, update],
   )
 }
 

@@ -2,10 +2,11 @@ import { format } from 'date-fns'
 import { ArrowRight, ChevronDown, Copy, ExternalLink, Pencil, Timer, Trash2, Workflow, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useStepToTask, useTasks, useUpdateTask } from '../../hooks/queries'
+import { useActivity, useAddComment, useBulkUpdate, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useStepToTask, useTasks, useUpdateTask } from '../../hooks/queries'
 import { activityFeed } from '../../lib/activityFeed'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { changeDescription, parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
+import { datesInOrder, dueBefore } from '../../lib/dateOrder'
 import { formatDue, timeAgo } from '../../lib/dates'
 import { linksIn } from '../../lib/linkify'
 import { hasFormatting, parseMarkdown } from '../../lib/markdown'
@@ -35,6 +36,15 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus, onOpenMap }: 
   const waitsOn = waiting.get(task.id) ?? []
   const heldUp = heldUpBy(task.id, tasks, waiting)
   const { prose, items, repeat, waitsOn: waitIds, estimate, spent } = parseDescription(task.description)
+  const bulk = useBulkUpdate()
+  // Where the date was before it was changed here, so the tasks after it can keep their gap.
+  const [dateWas, setDateWas] = useState<{ id: string; due: string | null }>()
+  const late = dueBefore(task, waitsOn)
+  const tooEarly = task.due_date ? heldUp.filter((t) => t.due_date && t.due_date < task.due_date!) : []
+  const fixDates = () => {
+    const dueDates = datesInOrder(task.id, tasks, dateWas?.id === task.id ? dateWas.due : null)
+    bulk(tasks.filter((t) => dueDates.has(t.id)), { dueDates }, 'moved later')
+  }
   const links = linksIn(prose)
   const blocks = parseMarkdown(prose)
   const formatted = hasFormatting(blocks)
@@ -153,7 +163,15 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus, onOpenMap }: 
             <PriorityPicker value={task.priority} onChange={(priority) => update(task.id, { priority })} />
           </FieldRow>
           <FieldRow label="Due date">
-            <DateField value={task.due_date} onChange={(due_date) => update(task.id, { due_date })} />
+            <DateField value={task.due_date} onChange={(due_date) => (setDateWas({ id: task.id, due: task.due_date }), update(task.id, { due_date }))} />
+            {(late || tooEarly.length > 0) && (
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-danger-soft px-2.5 py-1.5 text-[13px] text-danger">
+                <span className="min-w-0 break-words">
+                  {late ? `Waits on “${late.title}”, due ${formatDue(late.due_date!)}` : `${tooEarly.length === 1 ? `“${tooEarly[0].title}” waits on this but is` : `${tooEarly.length} tasks wait on this but are`} due sooner`}
+                </span>
+                <Button size="sm" onClick={fixDates}>{late ? `Move to ${formatDue(late.due_date!)}` : tooEarly.length === 1 ? 'Move it later' : 'Move them later'}</Button>
+              </div>
+            )}
           </FieldRow>
           <FieldRow label="Time needed">
             <div className="flex flex-wrap items-center gap-1">

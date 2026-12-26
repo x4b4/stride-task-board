@@ -447,7 +447,7 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
           <LabelPill key={l.id} label={l} />
         ))}
         {estimate && <EstimateMark minutes={estimate} spent={spent} />}
-        {waitsOn && <WaitingMark on={waitsOn} />}
+        {waitsOn && <WaitingMark task={task} on={waitsOn} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 && <ChecklistCount items={items} />}

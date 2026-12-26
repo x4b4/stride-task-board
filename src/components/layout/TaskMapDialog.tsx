@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useMemo } from 'react'
 import { cn } from '../../lib/cn'
+import { dueBefore } from '../../lib/dateOrder'
 import { taskMap, type Chain } from '../../lib/taskMap'
 import type { Task } from '../../lib/types'
 import { DueBadge, StatusIcon } from '../ui/Badges'
@@ -73,6 +74,7 @@ function ChainMap({ chain, waiting, taskId, onOpenTask }: { chain: Chain } & Pic
       <ul>
         {chain.tasks.map(({ task, column, row, holdsUp, inLoop }) => {
           const on = waiting.get(task.id)
+          const late = !inLoop && dueBefore(task, on)
           return (
             <li key={task.id} className="absolute" style={{ left: left(column), top: top(row), ...CARD }}>
               <button
@@ -98,6 +100,7 @@ function ChainMap({ chain, waiting, taskId, onOpenTask }: { chain: Chain } & Pic
                         <span>Loop</span><span className="sr-only"> (circular wait)</span>
                       </span>
                     )}
+                    {late && <span className="shrink-0 font-semibold text-danger" title={`Due before ${late.title}`}>Too early</span>}
                     {holdsUp > 0 && <span className="truncate">Holds up {holdsUp}</span>}
                   </span>
                   {on && <span className="sr-only">, waiting on {on.map((t) => t.title).join(', ')}</span>}
