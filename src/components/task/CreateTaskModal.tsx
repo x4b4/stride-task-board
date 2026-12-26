@@ -1,12 +1,14 @@
-import { useState, type FormEvent } from 'react'
-import { useCreateTask, useLabels, useMembers } from '../../hooks/queries'
+import { useMemo, useState, type FormEvent } from 'react'
+import { useCreateTask, useLabels, useMembers, useTasks } from '../../hooks/queries'
 import { MOD } from '../../lib/platform'
 import { withEstimate } from '../../lib/estimate'
 import { withRepeat } from '../../lib/repeat'
+import { sameTitles } from '../../lib/sameTask'
 import type { Priority, Repeat, Status } from '../../lib/types'
 import { Button, Kbd } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
 import { DateField, EstimatePicker, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker } from './fields'
+import { OnBoard } from './OnBoard'
 
 let draft: {
   title: string
@@ -22,6 +24,8 @@ let draft: {
 export function CreateTaskModal({ initialStatus, initialDue, initialText, returnFocus, onClose }: { initialStatus: Status; initialDue?: string; initialText?: { title?: string; description?: string | null }; returnFocus?: HTMLElement; onClose: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
+  const { data: board = [] } = useTasks()
+  const find = useMemo(() => sameTitles(board), [board])
   const create = useCreateTask()
 
   // An app-icon shortcut or incoming share is a separate task, not a continuation of a draft.
@@ -47,6 +51,7 @@ export function CreateTaskModal({ initialStatus, initialDue, initialText, return
     onClose()
   }
 
+  const same = create.isPending ? undefined : find(title, status)
   const canSubmit = title.trim().length > 0 && !create.isPending
 
   const submit = (e?: FormEvent) => {
@@ -87,6 +92,7 @@ export function CreateTaskModal({ initialStatus, initialDue, initialText, return
             aria-label="Task title"
             className="mt-1 w-full bg-transparent font-display text-[22px] font-bold tracking-[-0.02em] outline-none placeholder:text-ink-3"
           />
+          <p role="status" className="text-[13px]">{same && <OnBoard task={same} />}</p>
           <textarea
             value={description}
             // Leaves room for the repeat and time lines.
