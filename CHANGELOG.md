@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- A shared webpage stays one task when its title and link arrive on separate lines. Long shared notes keep their source link.
+
 - Shared tasks open with fresh fields, wait for any open dialog and leave existing drafts alone. Only the demo advertises the Android share target.
 
 - Saving, removing or undoing a list template from an old tab no longer overwrites a newer saved list.
