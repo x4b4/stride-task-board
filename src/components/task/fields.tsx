@@ -14,7 +14,7 @@ import { Popover } from '../ui/Popover'
 
 export function FieldRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[96px_1fr] items-start gap-3 py-1">
+    <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-3 py-1 max-[379px]:grid-cols-[72px_minmax(0,1fr)] max-[379px]:gap-2">
       <span className="pt-[6px] text-[13px] text-ink-3">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
@@ -214,7 +214,7 @@ export function WaitPicker({ value, choices, onOpen, onChange }: { value: Task[]
 
 export function PriorityPicker({ value, onChange }: { value: Priority; onChange: (p: Priority) => void }) {
   return (
-    <div role="radiogroup" aria-label="Priority" className="inline-flex rounded-lg bg-surface-2 p-0.5">
+    <div role="radiogroup" aria-label="Priority" className="inline-flex max-w-full flex-wrap rounded-lg bg-surface-2 p-0.5">
       {PRIORITIES.map((p) => (
         <button
           key={p}
@@ -223,7 +223,7 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
           aria-checked={p === value}
           onClick={() => onChange(p)}
           className={cn(
-            'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-all',
+            'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-all pointer-coarse:h-11',
             p === value ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
           )}
         >
@@ -258,7 +258,7 @@ export function DateField({ value, onChange }: { value: string | null; onChange:
         onChange={(e) => onChange(e.target.value || null)}
         aria-label="Due date"
         className={cn(
-          'h-8 rounded-lg bg-transparent px-2 text-[13.5px] font-medium outline-none hover:bg-surface-2 focus:bg-surface-2 tabular',
+          'h-8 max-w-full min-w-0 rounded-lg bg-transparent px-2 text-[13.5px] font-medium outline-none hover:bg-surface-2 focus:bg-surface-2 tabular',
           value ? 'text-ink' : 'text-ink-3',
         )}
       />
