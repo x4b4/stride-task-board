@@ -341,6 +341,23 @@ export function useDropOn() {
   )
 }
 
+/** Save what dragging a task to another list group changes, with an undo. */
+export function useMoveToGroup() {
+  const update = useUpdateTask()
+  const setStatus = useSetStatus()
+  const reschedule = useReschedule()
+  return useCallback(
+    (task: Task, patch: TaskPatch, group: string) => {
+      if (patch.status) return setStatus(task, patch.status)
+      if (patch.due_date !== undefined) return reschedule(task, patch.due_date)
+      const undo = update(task.id, patch)
+      const id = toast.success(`Moved to ${group}`, { description: task.title, action: undoAction(undo) })
+      if (undo) undo.toast = id
+    },
+    [update, setStatus, reschedule],
+  )
+}
+
 /** Make one change to several tasks, with a single message and a single undo. */
 export function useBulkUpdate() {
   const qc = useQueryClient()

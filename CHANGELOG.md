@@ -16,6 +16,8 @@
 
 ### Added
 
+- Drag a task to another group in List view to change its status, date, person, priority or label.
+
 - Filter from the search box: type a name, label or word such as “overdue” and choose the filter, or type `@mia`, `#bug` or `!high`.
 
 - **Task map** shows which tasks wait on which. Open it from Board options, or **Map** in a task.
