@@ -16,6 +16,8 @@
 
 ### Added
 
+- Rename a task right on the board or list: press `R`, or choose **Rename** in its menu.
+
 - Drag a task to another group in List view to change its status, date, person, priority or label.
 
 - Filter from the search box: type a name, label or word such as “overdue” and choose the filter, or type `@mia`, `#bug` or `!high`.

@@ -3,6 +3,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { AlignLeft, Check, ChevronDown, Clock, Hourglass, ListChecks, MessageSquare, Repeat as RepeatIcon, Timer } from 'lucide-react'
 import { memo, useId, useMemo, useState, type KeyboardEvent, type SyntheticEvent } from 'react'
 import { useUpdateTask } from '../../hooks/queries'
+import { useRenaming } from '../../hooks/useRenaming'
 import { parseDescription, toggleChecklistItem, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { formatEstimate } from '../../lib/duration'
@@ -10,6 +11,7 @@ import { isArrowKey } from '../../lib/nextTask'
 import { repeatLabel } from '../../lib/repeat'
 import { stuckLabel } from '../../lib/stuck'
 import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
+import { RenameTask } from '../task/RenameTask'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
 import { CompleteButton, DueBadge, LabelDot, LabelPill, PriorityIcon } from '../ui/Badges'
@@ -52,6 +54,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
   const waitsOn = waiting.get(task.id)
   const [stepsOpen, setStepsOpen] = useState(false)
   const stepsId = useId()
+  const renaming = useRenaming(task.id)
 
   return (
     <>
@@ -65,9 +68,13 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
             </span>
           )}
         </span>
-        <p className={cn('min-w-0 flex-1 text-[14px] leading-snug font-medium break-words', done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink')}>
-          <Marked text={task.title} />
-        </p>
+        {renaming && onMenu ? (
+          <RenameTask task={task} onDone={renaming.onDone} />
+        ) : (
+          <p className={cn('min-w-0 flex-1 text-[14px] leading-snug font-medium break-words', done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink')}>
+            <Marked text={task.title} />
+          </p>
+        )}
         {small && <AvatarStack members={assignees} size={20} />}
         {/* On a small card the button reaches past a one-line title, over the empty end of the next line. */}
         {onMenu && <span className={cn('contents', small && '[&>button]:-mb-5')}><TouchTaskMenuButton task={task} onMenu={onMenu} /></span>}

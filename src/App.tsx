@@ -27,6 +27,7 @@ import { useBringIn } from './hooks/useBringIn'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { SearchWords } from './hooks/useSearchWords'
+import { RenamingTask } from './hooks/useRenaming'
 import { useTheme } from './hooks/useTheme'
 import { formatDue, todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
@@ -175,7 +176,7 @@ function Workspace({ userId }: { userId: string }) {
     return () => window.removeEventListener('hashchange', openShare)
   }, [openTasks])
   const [openTaskId, setOpenTaskId, closeTask] = useOpenTask()
-  const [taskMenu, setTaskMenu] = useState<{ id: string; at: Point; fromButton?: boolean } | null>(null)
+  const [taskMenu, setTaskMenu] = useState<{ id: string; row?: string; at: Point; fromButton?: boolean } | null>(null)
   // Ids of tasks ticked on the board, or null when not selecting. The list keeps its own.
   const [ticked, setTicked] = useState<Set<string> | null>(null)
   const lastTicked = useRef<string | null>(null)
@@ -193,8 +194,11 @@ function Workspace({ userId }: { userId: string }) {
     if (lastTicked.current) focusTask(lastTicked.current)
     if (!selecting) lastTicked.current = null
   }, [selecting])
-  const openMenuOn = useCallback((el: HTMLElement | undefined, at: Point) => setTaskMenu(el ? { id: el.dataset.task!, at } : null), [])
-  const openTouchMenu = useCallback((id: string, at: Point) => setTaskMenu({ id, at, fromButton: true }), [])
+  const openMenuOn = useCallback((el: HTMLElement | undefined, at: Point) => setTaskMenu(el ? { id: el.dataset.task!, row: el.dataset.row, at } : null), [])
+  const openTouchMenu = useCallback((id: string, at: Point) => {
+    const row = taskAt(document.elementFromPoint(at.x + 4, at.y - 4))?.dataset.row
+    setTaskMenu({ id, row, at, fromButton: true })
+  }, [])
   const closeTaskMenu = useCallback((reveal = false) => {
     setTaskMenu(null)
     // The task may have moved to another column, so find it again once it has.
@@ -206,6 +210,14 @@ function Workspace({ userId }: { userId: string }) {
     if (taskMenu?.fromButton || reveal) window.setTimeout(restore, 0)
     else requestAnimationFrame(restore)
   }, [taskMenu])
+  const [renaming, setRenaming] = useState<{ id: string; row?: string } | null>(null)
+  const renamingTask = useMemo(() => renaming && {
+    ...renaming,
+    onDone: (byKey: boolean) => {
+      setRenaming(null)
+      if (byKey) window.setTimeout(() => focusTask(renaming.id), 0)
+    },
+  }, [renaming])
   const [focusId, setFocusId] = useState<string | null>(null)
   // Tasks picked to focus on one after another.
   const [focusQueue, setFocusQueue] = useState<string[]>([])
@@ -333,6 +345,10 @@ function Workspace({ userId }: { userId: string }) {
           const el = taskAt(document.activeElement)
           const box = el?.getBoundingClientRect()
           if (box) openMenuOn(el, { x: box.left + 24, y: box.top + 24 })
+        },
+        r: () => {
+          const el = taskAt(document.activeElement)
+          if (el && !selecting && view !== 'calendar') setRenaming({ id: el.dataset.task!, row: el.dataset.row })
         },
         f: () => {
           const id = taskAt(document.activeElement)?.dataset.task
@@ -466,6 +482,7 @@ function Workspace({ userId }: { userId: string }) {
             openMenuOn(el, { x: e.clientX, y: e.clientY })
           }}
         >
+          <RenamingTask value={renamingTask}>
           <SearchWords value={words}>
           {tasksQuery.isPending ? (
             <BoardSkeleton />
@@ -521,6 +538,7 @@ function Workspace({ userId }: { userId: string }) {
             />
           )}
           </SearchWords>
+          </RenamingTask>
         </div>
       </main>
 
@@ -551,6 +569,11 @@ function Workspace({ userId }: { userId: string }) {
           orderTasks={view === 'board' && menuTask.status !== 'done' ? allTasks : undefined}
           onClose={closeTaskMenu}
           onFocus={() => focusOn([menuTask.id])}
+          onRename={view === 'calendar' ? undefined : () => {
+            // The title takes focus, not the task.
+            setTaskMenu(null)
+            setRenaming({ id: menuTask.id, row: taskMenu.row })
+          }}
           onSelect={view === 'board' ? () => tick(menuTask.id) : undefined}
           onCalendar={menuTask.due_date ? () => {
             // The calendar takes focus, not the menu button in the old view.

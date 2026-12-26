@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { ArrowRight, ChevronDown, Copy, ExternalLink, Pencil, Timer, Trash2, Workflow, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useStepToTask, useTasks, useUpdateTask } from '../../hooks/queries'
 import { activityFeed } from '../../lib/activityFeed'
@@ -18,6 +18,7 @@ import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { FormattedText } from '../ui/FormattedText'
 import { LinkedText } from '../ui/LinkedText'
+import { EditableText } from '../ui/EditableText'
 import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
 import { DateField, EstimatePicker, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker, TaskChip, WaitPicker } from './fields'
@@ -200,94 +201,6 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus, onOpenMap }: 
 
       <CommentComposer taskId={task.id} />
     </Drawer>
-  )
-}
-
-/** Inline-editable text that saves on blur / Enter and reverts on Escape. */
-function EditableText({
-  value,
-  onSave,
-  onDone,
-  autoFocus,
-  placeholder,
-  multiline,
-  required,
-  maxLength,
-  className,
-}: {
-  value: string
-  /** False when it couldn't be saved, to keep what was typed. */
-  onSave: (v: string) => boolean | void
-  onDone?: (byKey: boolean) => void
-  autoFocus?: boolean
-  placeholder: string
-  multiline?: boolean
-  required?: boolean
-  maxLength: number
-  className?: string
-}) {
-  const [draft, setDraft] = useState(value)
-  const [savedValue, setSavedValue] = useState(value)
-  const ref = useRef<HTMLTextAreaElement>(null)
-  const cancelled = useRef(false)
-  const byKey = useRef(false)
-  // Pick up external changes (e.g. realtime update from another tab).
-  if (value !== savedValue) {
-    setSavedValue(value)
-    setDraft(value)
-  }
-
-  // Auto-grow to fit content.
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = '0px'
-    el.style.height = `${el.scrollHeight}px`
-  }, [draft])
-
-  useEffect(() => {
-    if (!autoFocus) return
-    const el = ref.current
-    el?.focus({ preventScroll: true })
-    el?.setSelectionRange(el.value.length, el.value.length)
-  }, [autoFocus])
-
-  const commit = () => {
-    const done = () => onDone?.(byKey.current)
-    // Escape blurs synchronously, before React has restored the saved draft.
-    if (cancelled.current) {
-      cancelled.current = false
-      return done()
-    }
-    const next = multiline ? draft.trim() : draft.replace(/\s+/g, ' ').trim()
-    if (required && !next) return setDraft(value)
-    if (next === value || onSave(next) !== false) done()
-  }
-
-  return (
-    <textarea
-      ref={ref}
-      rows={1}
-      value={draft}
-      maxLength={maxLength}
-      placeholder={placeholder}
-      aria-label={placeholder}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => (commit(), (byKey.current = false))}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation()
-          cancelled.current = byKey.current = true
-          setDraft(value)
-          e.currentTarget.blur()
-        } else if (e.key === 'Enter' && (!multiline || e.metaKey || e.ctrlKey)) {
-          e.preventDefault()
-          byKey.current = true
-          e.currentTarget.blur()
-        }
-      }}
-      className={`-mx-1.5 block w-[calc(100%+12px)] resize-none overflow-hidden rounded-md bg-transparent px-1.5 py-0.5 outline-none placeholder:text-ink-3 hover:bg-surface-2/60 focus:bg-surface-2/60 ${className ?? ''}`}
-    />
   )
 }
 
