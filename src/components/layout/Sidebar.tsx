@@ -6,14 +6,15 @@ import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLa
 import { useGuestSession } from '../../hooks/useGuestSession'
 import { useTheme } from '../../hooks/useTheme'
 import { DUE_META, STATUS_META, SWATCHES } from '../../lib/constants'
+import { downloadBackup } from '../../lib/backup'
 import { cn } from '../../lib/cn'
 import { dropPatch, NOBODY, type DropSpot } from '../../lib/dropOn'
-import { todayISO } from '../../lib/dates'
 import { matchesDue, toggleIn } from '../../lib/filters'
 import { isDemo } from '../../lib/mode'
 import { countText, openCounts, type OpenCount } from '../../lib/openCounts'
 import { useInstall } from '../../lib/install'
 import { MOD } from '../../lib/platform'
+import { useUnsaved } from '../../lib/saving'
 import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
 import { writeColumnLimits } from '../../lib/columnLimits'
 import { writeFoldedColumns } from '../../lib/foldedColumns'
@@ -543,21 +544,11 @@ function InlineForm({
 
 // ---------------------------------------------------------------- footer
 
-async function downloadBackup() {
-  const { exportDemo } = await import('../../lib/demoApi')
-  const url = URL.createObjectURL(new Blob([exportDemo()], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `stride-backup-${todayISO()}.json`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-  toast.success('Backup saved', { description: 'It’s in your downloads.' })
-}
-
 function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenShortcuts, onExportTasks, onPrint, smallCards, onChangeCards, onAddRows }: Pick<SidebarProps, 'onAddList' | 'onStatusUpdate' | 'onStandup' | 'onOpenMap' | 'onOpenShortcuts' | 'onExportTasks' | 'onPrint' | 'smallCards' | 'onChangeCards' | 'onAddRows'>) {
   const { state, startNewGuest } = useGuestSession()
   const { theme, toggle } = useTheme()
   const install = useInstall()
+  const unsaved = useUnsaved()
   const qc = useQueryClient()
   const [resetting, setResetting] = useState(false)
   const [restoring, setRestoring] = useState<File | null>(null)
@@ -578,7 +569,7 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
     <div className="flex shrink-0 items-center gap-1 border-t border-line py-2.5 pr-2 pl-4">
       <div className="min-w-0 leading-tight">
         <p className="text-[13px] font-medium">{isDemo ? 'Demo board' : 'Guest board'}</p>
-        <p className="text-[12px] text-ink-3">{isDemo ? 'Saved in this browser' : 'Private to you'}</p>
+        <p className="text-[12px] text-ink-3">{!isDemo ? 'Private to you' : unsaved ? 'Not being saved' : 'Saved in this browser'}</p>
       </div>
       <div className="ml-auto flex">
         <IconButton label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggle}>

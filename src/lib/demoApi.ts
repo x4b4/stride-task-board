@@ -5,6 +5,7 @@
  */
 import { addDays, format } from 'date-fns'
 import type { Backend } from './api'
+import { setUnsaved } from './saving'
 import { PRIORITIES, STATUSES, type Activity, type ActivityKind, type Comment, type Label, type Priority, type Status, type Task, type TeamMember } from './types'
 
 export const DEMO_KEY = 'stride-demo'
@@ -23,10 +24,13 @@ interface Store {
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 const now = () => new Date().toISOString()
 
-// Used when storage is blocked (some private modes): the demo still works until reload.
+// Used when storage is blocked or full: the demo still works until reload, and the page says so.
 let memory: Store | null = null
+/** What storage held when a save failed. Undefined while saves work. */
+let stale: string | null | undefined
 
 function read(): Store | null {
+  if (stale !== undefined) return memory
   try {
     const raw = localStorage.getItem(DEMO_KEY)
     if (raw) {
@@ -39,13 +43,27 @@ function read(): Store | null {
   return memory
 }
 
-function write(store: Store) {
+/** `replace` is for a board the person chose to swap in, whatever is saved now. */
+function write(store: Store, replace = false) {
   memory = store
   try {
+    if (stale !== undefined && !replace) {
+      // Another tab saved since. Its changes aren't in this one, so don't write over them.
+      const saved = localStorage.getItem(DEMO_KEY)
+      if (saved !== null && saved !== stale) return
+    }
     localStorage.setItem(DEMO_KEY, JSON.stringify(store))
+    stale = undefined
   } catch {
-    /* blocked or full — kept in memory */
+    if (stale === undefined) {
+      try {
+        stale = localStorage.getItem(DEMO_KEY)
+      } catch {
+        stale = null
+      }
+    }
   }
+  setUnsaved(stale !== undefined)
 }
 
 function current(): Store {
@@ -87,7 +105,7 @@ export const demoApi: Backend = {
     return USER
   },
   async resetGuest() {
-    write(seed())
+    write(seed(), true)
   },
   onGuestChange: () => () => {},
   onTasksChange(_userId, cb) {
@@ -269,7 +287,7 @@ export function importDemo(text: string): void {
   const belongs = (r: Row) => known.has(String(r.task_id))
   const comments = rows<Comment>('comments', (r) => belongs(r) && text_(r.body, 2000))
   const activity = rows<Activity>('activity', (r) => belongs(r) && text_(r.kind, 50) && !!r.meta && typeof r.meta === 'object')
-  write({ version: 1, tasks, members, labels, comments, activity })
+  write({ version: 1, tasks, members, labels, comments, activity }, true)
 }
 
 // ---------------------------------------------------------------- sample board

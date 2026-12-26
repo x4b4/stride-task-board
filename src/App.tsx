@@ -17,6 +17,7 @@ import { WhatNowDialog } from './components/layout/WhatNowDialog'
 import { StandupView } from './components/layout/StandupView'
 import { StatusUpdateDialog } from './components/layout/StatusUpdateDialog'
 import { Sidebar } from './components/layout/Sidebar'
+import { UnsavedNotice } from './components/layout/UnsavedNotice'
 import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
 import { AddListModal } from './components/task/AddListModal'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
@@ -526,6 +527,7 @@ function Workspace({ userId }: { userId: string }) {
           onOpenMenu={() => setMenuOpen(true)}
           onShowSidebar={sidebarHidden ? toggleSidebar : undefined}
         />
+        <UnsavedNotice />
         {!focused && session && sessionTask && <FocusResume task={sessionTask} timer={session.timer} onOpen={() => {
           fromResume.current = true
           setFocusId(sessionTask.id)
