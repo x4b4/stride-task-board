@@ -12,16 +12,17 @@ export function useBringIn(onText: (text: string) => void, onFile: (file: File) 
   })
 
   useEffect(() => {
-    const receive = (data: DataTransfer | null) => {
+    const receive = (data: DataTransfer | null, dropped: boolean) => {
       const file = data?.files[0]
       const text = data?.getData('text/plain') ?? ''
-      // Copied spreadsheet cells can come with a picture of themselves, so text goes first.
-      if (text.trim()) take.current.onText(text)
-      else if (file) take.current.onFile(file)
+      // A dropped file can include its path as plain text; import the file, not its path.
+      // Copied spreadsheet cells can come with a picture of themselves, so paste still prefers text.
+      if (file && (dropped || !text.trim())) take.current.onFile(file)
+      else if (text.trim()) take.current.onText(text)
       return !!text.trim() || !!file
     }
     const onPaste = (e: ClipboardEvent) => {
-      if (!e.defaultPrevented && !isField(e.target) && !isBusy() && receive(e.clipboardData)) e.preventDefault()
+      if (!e.defaultPrevented && !isField(e.target) && !isBusy() && receive(e.clipboardData, false)) e.preventDefault()
     }
 
     // A link or some selected text dragged from the board itself isn't new.
@@ -44,7 +45,7 @@ export function useBringIn(onText: (text: string) => void, onFile: (file: File) 
       setOver(false)
       if (own || (!e.dataTransfer?.types.includes('Files') && isField(e.target))) return
       e.preventDefault()
-      if (!isBusy()) receive(e.dataTransfer)
+      if (!isBusy()) receive(e.dataTransfer, true)
     }
     window.addEventListener('paste', onPaste)
     window.addEventListener('dragstart', onDragStart)
