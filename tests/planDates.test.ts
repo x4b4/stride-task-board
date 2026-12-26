@@ -33,9 +33,33 @@ describe('planning dates', () => {
       .toEqual({ first: '2026-12-24', next: '2026-12-25', after: '2026-12-29' })
   })
 
-  it('still finishes when tasks wait on each other', () => {
-    const [a, b] = [task('a', 30), task('b', 30)]
-    expect(plan([a, b], { waiting: { a: [b], b: [a] } })).toEqual({ a: '2026-12-24', b: '2026-12-24' })
+  it('leaves circular waits and their dependents undated, but plans independent tasks', () => {
+    const [a, b, c, ready] = ['a', 'b', 'c', 'ready'].map((id) => task(id, 30))
+    expect(plan([a, b, c, ready], { waiting: { a: [b], b: [a], c: [b] } })).toEqual({ ready: '2026-12-24' })
+  })
+
+  it('does not give a filtered task a date before a hidden undated prerequisite', () => {
+    const outside = task('outside', 30)
+    const a = task('a', 30)
+    expect(plan([task('b', 30), a, task('ready')], {
+      others: [outside], waiting: { a: [outside], b: [a] },
+    })).toEqual({ ready: '2026-12-24' })
+  })
+
+  it('does not date an undated task in a loop through a dated task', () => {
+    const a = task('a', 30)
+    const b = task('b', 30, { due_date: '2026-12-29' })
+    expect(plan([a, task('ready')], {
+      others: [b], waiting: { a: [b], b: [a] },
+    })).toEqual({ ready: '2026-12-24' })
+  })
+
+  it('considers dates of transitive prerequisites even if their dependent already has a date', () => {
+    const early = task('early', 30, { due_date: '2026-12-24' })
+    const late = task('late', 30, { due_date: '2026-12-29' })
+    expect(plan([task('a', 30)], {
+      others: [early, late], waiting: { a: [early], early: [late] },
+    })).toEqual({ a: '2026-12-29' })
   })
 
   it('gives a long task a day of its own, and counts 25 minutes when no time is set', () => {

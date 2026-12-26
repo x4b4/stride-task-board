@@ -311,7 +311,7 @@ function NoDateTray({ tasks, onOpen, onShowAll, onPlan }: { tasks: Task[]; onOpe
   )
 }
 
-/** Finds a day for every task without one. */
+/** Finds dates for the undated tasks it can plan. */
 function PlanButton({ onPlan }: { onPlan: (perDay: number) => void }) {
   return (
     <Popover

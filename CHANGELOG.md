@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Calendar planning leaves circular waits and tasks with undated prerequisites outside the plan undated, and counts them separately.
+
 - Copied status updates count blockers outside the filter without naming unselected tasks.
 
 - When the browser is out of space or blocks storage, the demo board keeps your changes on screen, says they aren't being saved and offers a backup. Before, they could vanish without a word.
