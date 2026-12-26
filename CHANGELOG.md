@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Dropping a file imports its contents instead of a companion file path. Pasting spreadsheet cells still uses the text.
+
 - Task maps mark circular waits and count every other task held up by them.
 
 - Copy a task link or summary by hand if the browser blocks automatic copying.
