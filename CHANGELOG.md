@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Moving task dates into order respects other dated prerequisites too, so the moved tasks don't get a new impossible schedule.
+
 - Task priorities and date fields fit narrow phones without scrolling sideways.
 
 - Duplicate-title warnings keep distinct names such as C# and C++ separate, and failed list entries stay visible for retry without a success message covering the button.

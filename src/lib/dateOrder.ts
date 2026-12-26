@@ -31,7 +31,12 @@ export function datesInOrder(id: string, tasks: readonly Task[], from?: string |
       if (!now || now >= after || !on.some((t) => t.id === at)) continue
       // Only the first move keeps the gap, so tasks waiting on each other can't chase forever.
       const kept = gap > 0 && next !== id && !moved.has(next) ? format(addDays(parseISO(now), gap), 'yyyy-MM-dd') : after
-      move(next, kept > after ? kept : after)
+      // A task pushed by one prerequisite still needs to follow every other dated prerequisite.
+      const earliest = on.reduce((latest, t) => {
+        const date = due.get(t.id)
+        return date && date > latest ? date : latest
+      }, after)
+      move(next, kept > earliest ? kept : earliest)
       queue.push(next)
     }
   }
