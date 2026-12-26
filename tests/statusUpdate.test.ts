@@ -63,5 +63,20 @@ Overdue, not started
 - Task missed (due Dec 1, overdue)`,
     )
   })
+  it('counts blockers outside the selected tasks without naming them', () => {
+    const held = task('held', 'todo', { description: 'Waiting on #inside, #outside, #other' })
+    const inside = task('inside', 'in_progress', { title: 'Selected blocker' })
+    const outside = task('outside', 'todo', { title: 'Outside title' })
+    const other = task('other', 'todo', { title: 'Another outside title' })
+    const lookups = { members, waiting: waitingTasks([held, inside, outside, other]) }
+    expect(statusUpdate([held], [], lookups, now)).toBe('Waiting\n- Task held (on 3 tasks outside selection)')
+    expect(statusUpdate([held, inside], [], lookups, now)).toBe('In progress\n- Selected blocker\n\nWaiting\n- Task held (on “Selected blocker” and 2 tasks outside selection)')
+    expect(statusUpdate([held, inside, outside, other], [], lookups, now)).toContain('on “Selected blocker” and “Outside title” and “Another outside title”')
+  })
+  it('does not include finished history outside the current selection', () => {
+    const done = task('done', 'done')
+    const hidden = task('hidden', 'done', { title: 'Outside completion' })
+    expect(statusUpdate([done], [done, hidden], { members, waiting: new Map() }, now)).toBe('Done\n- Task done')
+  })
   it('is empty when nothing was finished or started', () => expect(write([task('a', 'todo'), task('b', 'done')])).toBe(''))
 })

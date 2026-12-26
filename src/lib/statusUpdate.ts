@@ -30,6 +30,16 @@ interface Lookups {
 
 /** What got done, what's under way and what's stuck, as plain text to paste in a chat or email. Empty when there's nothing to say. */
 export function statusUpdate(tasks: readonly Task[], finished: readonly Task[], { members, waiting }: Lookups, now = new Date()): string {
+  // The full dependency graph still decides readiness, but only the chosen
+  // tasks belong in the text someone may paste into a chat or email.
+  const visible = new Map(tasks.map((task) => [task.id, task]))
+  const waitingNote = (task: Task) => {
+    const blockers = [...new Map((waiting.get(task.id) ?? []).map((blocker) => [blocker.id, blocker])).values()]
+    const names = blockers.filter((blocker) => visible.has(blocker.id)).map((blocker) => `“${blocker.title.replace(/\s+/g, ' ').trim()}”`)
+    const outside = blockers.length - names.length
+    if (outside) names.push(`${outside} ${outside === 1 ? 'task' : 'tasks'} outside selection`)
+    return names.length ? `on ${names.join(' and ')}` : null
+  }
   const line = (task: Task, ...notes: (string | false | null)[]) => {
     const names = task.assignee_ids.flatMap((id) => members.get(id)?.name ?? [])
     const extra = [names.join(' and '), ...notes].filter(Boolean).join(', ')
@@ -44,10 +54,10 @@ export function statusUpdate(tasks: readonly Task[], finished: readonly Task[], 
   const inOrder = tasks.filter((t) => t.status !== 'done').sort((a, b) => a.position - b.position)
   const active = (status: Task['status']) => inOrder.filter((t) => t.status === status && !waiting.has(t.id)).map((t) => line(t, due(t)))
   const sections: [string, string[]][] = [
-    ['Done', finished.map((t) => line(t))],
+    ['Done', finished.flatMap((f) => { const t = visible.get(f.id); return t?.status === 'done' ? [line(t)] : [] })],
     ['In progress', active('in_progress')],
     ['In review', active('in_review')],
-    ['Waiting', inOrder.filter((t) => waiting.has(t.id)).map((t) => line(t, `on ${waiting.get(t.id)!.map((w) => `“${w.title}”`).join(' and ')}`, due(t)))],
+    ['Waiting', inOrder.filter((t) => waiting.has(t.id)).map((t) => line(t, waitingNote(t), due(t)))],
     ['Overdue, not started', inOrder.filter((t) => t.status === 'todo' && !waiting.has(t.id) && t.due_date && getDueState(t.due_date, t.status, now) === 'overdue').map((t) => line(t, due(t)))],
   ]
   return sections.filter(([, lines]) => lines.length > 0).map(([title, lines]) => [title, ...lines].join('\n')).join('\n\n')
