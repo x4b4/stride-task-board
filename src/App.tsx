@@ -43,7 +43,7 @@ import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
 import { chimeAt } from './lib/chime'
 import { parseDescription } from './lib/checklist'
-import { countTime, focusLengths, focusPlace, newTimer, readFocusSession, saveFocusSession, type FocusSession, type FocusTimer } from './lib/focusTimer'
+import { BOARD_SWAPPED_EVENT, countTime, focusLengths, focusPlace, newTimer, readFocusSession, saveFocusSession, type FocusSession, type FocusTimer } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
 import { linkHash, MAX_FILE, readListFile } from './lib/listFile'
 import { isShareHash, readShare } from './lib/shareLink'
@@ -244,6 +244,17 @@ function Workspace({ userId }: { userId: string }) {
     setFocusId(ids[0] ?? null)
   }, [])
   const [session, setSession] = useState<FocusSession | null>(() => readFocusSession(userId))
+  const focusEpoch = useRef(0)
+  useEffect(() => {
+    const clear = () => {
+      focusEpoch.current++
+      setSession(null)
+      setFocusId(null)
+      setFocusQueue([])
+    }
+    window.addEventListener(BOARD_SWAPPED_EVENT, clear)
+    return () => window.removeEventListener(BOARD_SWAPPED_EVENT, clear)
+  }, [])
   const addSpent = useAddSpent()
   const setStatus = useSetStatus()
   /** Adds the time focused so far to the task. */
@@ -307,14 +318,16 @@ function Workspace({ userId }: { userId: string }) {
   const ended = !!session && tasksQuery.isSuccess && !sessionTask
   useEffect(() => {
     if (!ended) return
-    const id = window.setTimeout(endSession, 0)
+    const epoch = focusEpoch.current
+    const id = window.setTimeout(() => { if (epoch === focusEpoch.current) endSession() }, 0)
     return () => window.clearTimeout(id)
   }, [ended, endSession])
   const canCount = !!sessionTask
   useEffect(() => {
     if (!canCount || !session?.timer.endsAt) return
     // Count a timer that runs out, even if nobody comes back to it.
-    const id = window.setTimeout(() => setSession(count(session)), Math.max(0, session.timer.endsAt - Date.now()))
+    const epoch = focusEpoch.current
+    const id = window.setTimeout(() => { if (epoch === focusEpoch.current) setSession(count(session)) }, Math.max(0, session.timer.endsAt - Date.now()))
     return () => window.clearTimeout(id)
   }, [canCount, session, count])
   useEffect(() => saveFocusSession(userId, session), [userId, session])

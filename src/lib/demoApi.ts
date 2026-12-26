@@ -267,6 +267,11 @@ export async function swapDemo(swap: () => void | Promise<void>): Promise<() => 
 
 /** Replace the demo board with a saved one. Throws, changing nothing, if the file isn't a valid backup. */
 export function importDemo(text: string): void {
+  prepareDemoImport(text)()
+}
+
+/** Validate before any old board action is settled; applying the checked backup is synchronous. */
+export function prepareDemoImport(text: string): () => void {
   let data: Record<string, unknown>
   try {
     data = JSON.parse(text)
@@ -307,7 +312,7 @@ export function importDemo(text: string): void {
   const belongs = (r: Row) => known.has(String(r.task_id))
   const comments = rows<Comment>('comments', (r) => belongs(r) && text_(r.body, 2000))
   const activity = rows<Activity>('activity', (r) => belongs(r) && text_(r.kind, 50) && !!r.meta && typeof r.meta === 'object')
-  write({ version: 1, tasks, members, labels, comments, activity }, true)
+  return () => write({ version: 1, tasks, members, labels, comments, activity }, true)
 }
 
 // ---------------------------------------------------------------- sample board

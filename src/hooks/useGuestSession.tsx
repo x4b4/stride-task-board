@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import * as api from '../lib/api'
 import type { GuestUser } from '../lib/api'
+import { clearFocusSession } from '../lib/focusTimer'
 
 type SessionState =
   | { status: 'loading' }
@@ -12,7 +13,7 @@ interface GuestSession {
   state: SessionState
   retry: () => void
   /** Leave this workspace and start over with a fresh sample board. */
-  startNewGuest: () => Promise<void>
+  startNewGuest: (afterReset?: () => void) => Promise<boolean>
   /** Read the board again after it was swapped for another. */
   reload: () => void
 }
@@ -71,15 +72,18 @@ export function GuestSessionProvider({ children }: { children: ReactNode }) {
     retry()
   }, [queryClient, retry])
 
-  const startNewGuest = useCallback(async () => {
+  const startNewGuest = useCallback(async (afterReset?: () => void) => {
     setState({ status: 'loading' })
     try {
       await api.resetGuest()
     } catch (error) {
       setState({ status: 'error', message: describe(error) })
-      return
+      return false
     }
+    clearFocusSession()
+    afterReset?.()
     reload()
+    return true
   }, [reload])
 
   return (

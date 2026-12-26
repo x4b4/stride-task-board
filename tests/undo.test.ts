@@ -31,6 +31,16 @@ describe('undoStack', () => {
     expect(stack.size).toBe(1)
   })
 
+  it('clears old actions including any retained toast callback', () => {
+    const stack = undoStack()
+    const old = stack.add('Old board', () => 'undone')
+    expect(stack.clear()).toEqual([old])
+    expect(old.run()).toBe('gone')
+    const replacement = stack.add('Replacement', () => 'undone')
+    expect(stack.undoLast()?.entry).toBe(replacement)
+    expect(stack.undoLast()).toBeUndefined()
+  })
+
   it('forgets failed changes and the oldest past the limit', () => {
     const stack = undoStack(2)
     stack.add('a', () => 'undone')

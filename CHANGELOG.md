@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Restoring a backup or starting over no longer lets a delayed delete, old Undo or focus timer change the replacement board.
+
 - CSV and calendar exports count prerequisites outside the file instead of exposing their titles. Included task titles and notes stay readable.
 
 - Undoing a reset or backup restore no longer replaces newer board settings or a board saved in another tab.

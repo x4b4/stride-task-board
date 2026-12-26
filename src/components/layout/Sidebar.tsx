@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, MonitorDown, Moon, PanelLeftClose, Pencil, Plus, Printer, RotateCcw, Rows3, TableRowsSplit, Search, Sun, Upload, Users, Workflow, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { boardSwapped, useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
+import { boardSwapped, finishPendingDeletes, useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
 import { useGuestSession } from '../../hooks/useGuestSession'
 import { useTheme } from '../../hooks/useTheme'
 import { DUE_META, STATUS_META, SWATCHES } from '../../lib/constants'
@@ -556,18 +556,19 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
 
   const restore = async (file: File) => {
     try {
-      const { importDemo, swapDemo } = await import('../../lib/demoApi')
-      const text = await file.text()
+      const { prepareDemoImport, swapDemo } = await import('../../lib/demoApi')
+      const apply = prepareDemoImport(await file.text())
+      await finishPendingDeletes()
       const unchanged = guardBoardPreferences(state.status === 'ready' ? state.user.id : null)
-      const putBack = await swapDemo(() => importDemo(text))
-      await qc.invalidateQueries()
+      const putBack = await swapDemo(apply)
       boardSwapped('Backup restored', () => {
         const done = unchanged() && putBack()
         if (done) void qc.invalidateQueries()
         return done
       })
+      await qc.invalidateQueries()
     } catch (e) {
-      toast.error('Couldn’t restore that file', { description: e instanceof Error ? e.message : undefined })
+      toast.error('Couldn’t restore that file', { description: e instanceof Error ? e.message : undefined, position: 'top-right' })
     }
   }
 
@@ -582,20 +583,32 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
       writeColumnLimits(id, limits)
       writeFoldedColumns(id, folded)
     }
-    setUp(null, { filters: [], limits: {}, folded: [] })
-    if (!isDemo) return startNewGuest()
-    const unchanged = guardBoardPreferences(id)
-    const { swapDemo } = await import('../../lib/demoApi')
-    const putBack = await swapDemo(startNewGuest)
-    boardSwapped('Fresh board ready', () => {
-      const done = unchanged() && putBack()
-      if (done) {
-        if (kept) setUp(name, kept)
-        else prefs.set(BOARD_NAME_KEY, name)
-        reload()
-      }
-      return done
-    })
+    if (!isDemo) {
+      setUp(null, { filters: [], limits: {}, folded: [] })
+      return startNewGuest()
+    }
+    try {
+      await finishPendingDeletes()
+      const { swapDemo } = await import('../../lib/demoApi')
+      let unchanged = () => false
+      const putBack = await swapDemo(async () => {
+        if (!await startNewGuest(() => {
+          setUp(null, { filters: [], limits: {}, folded: [] })
+          unchanged = guardBoardPreferences(id)
+        })) throw new Error('Couldn’t start a fresh board.')
+      })
+      boardSwapped('Fresh board ready', () => {
+        const done = unchanged() && putBack()
+        if (done) {
+          if (kept) setUp(name, kept)
+          else prefs.set(BOARD_NAME_KEY, name)
+          reload()
+        }
+        return done
+      })
+    } catch (e) {
+      toast.error('Couldn’t start over', { description: e instanceof Error ? e.message : undefined })
+    }
   }
 
   return (

@@ -10,6 +10,7 @@ import { formatDue } from '../lib/dates'
 import { dropPatch, NOBODY, type DropSpot } from '../lib/dropOn'
 import { columnEdgePosition, topOf, type ColumnEdge } from '../lib/position'
 import { withMoreSpent } from '../lib/estimate'
+import { BOARD_SWAPPED_EVENT, clearFocusSession } from '../lib/focusTimer'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask, taskFromStep } from '../lib/taskCopy'
 import { maybeStuck, stuckFor } from '../lib/stuck'
@@ -33,12 +34,17 @@ const errorText = (e: unknown) => {
 }
 
 /** Tasks the user deleted but can still undo. Hidden from refetches until the delete is final. */
-const pendingDeletes = new Map<string, () => void>()
+const pendingDeletes = new Map<string, () => Promise<void>>()
 const fetchVisibleTasks = async () => (await api.fetchTasks()).filter((t) => !pendingDeletes.has(t.id))
 
 if (typeof window !== 'undefined') {
   // Leaving the page counts as "didn't undo".
-  window.addEventListener('pagehide', () => [...pendingDeletes.values()].forEach((commit) => commit()))
+  window.addEventListener('pagehide', () => [...pendingDeletes.values()].forEach((commit) => void commit()))
+}
+
+/** Finish old-board deletes before taking a replacement snapshot. One bulk delete can own several ids. */
+export async function finishPendingDeletes() {
+  while (pendingDeletes.size) await Promise.all([...new Set(pendingDeletes.values())].map((commit) => commit()))
 }
 
 // ---------------------------------------------------------------- reads
@@ -123,9 +129,23 @@ const undoAction = (entry: UndoEntry | undefined) => ({
   },
 })
 
+/** Old actions and timers belong only to the old board, even if task ids are shared with a backup. */
+function clearBoardActions() {
+  for (const entry of changes.clear()) if (entry.toast !== undefined) toast.dismiss(entry.toast)
+  finished.clear()
+  clearFocusSession()
+  window.dispatchEvent(new Event(BOARD_SWAPPED_EVENT))
+}
+
 /** Says the whole board was swapped, and offers the old one back. */
 export function boardSwapped(message: string, putBack: () => boolean) {
-  const undo = changes.add('Your board is back', () => (putBack() ? 'undone' : 'changed'))
+  clearBoardActions()
+  const undo = changes.add('Your board is back', () => {
+    // A delayed delete on the new board is a new change even before it reaches storage.
+    if (pendingDeletes.size || !putBack()) return 'changed'
+    clearBoardActions()
+    return 'undone'
+  })
   undo.toast = toast.success(message, { action: undoAction(undo), duration: 15_000 })
 }
 
@@ -161,7 +181,7 @@ function useAddNext() {
   const qc = useQueryClient()
   return useCallback(
     function add(task: Task, entry: Finished, quiet?: boolean) {
-      if (entry.reopened) return // undone before the finished task was even saved
+      if (entry.reopened || finished.get(task.id) !== entry) return // undone, or belongs to a replaced board
       const input = nextTask(task, entry.repeat)
       api.createTask({ ...input, position: topOf(qc.getQueryData<Task[]>(keys.tasks) ?? [], 'todo') }).then(
         (next) => {
@@ -572,21 +592,22 @@ export function useDeleteTasks() {
         void qc.invalidateQueries({ queryKey: keys.tasks })
       }
       let committed = false
-      const commit = () => {
-        if (committed) return // every task here shares this, and leaving the page calls each one's
+      let completion: Promise<void> | undefined
+      const commit = (): Promise<void> => {
+        if (completion) return completion // every task here shares this in-flight deletion
+        if (committed) return Promise.resolve() // already undone
         committed = true
         undo?.forget()
         clearTimeout(timer)
         toast.dismiss(toastId) // hovering pauses the toast; don't offer an undo that's too late
-        for (const task of tasks) {
-          api.deleteTask(task.id).then(
-            () => pendingDeletes.delete(task.id),
-            (e) => {
-              restore([task])
-              toast.error('Couldn’t delete the task', { id: `delete-${tasks[0].id}`, description: errorText(e) })
-            },
-          )
-        }
+        completion = Promise.all(tasks.map((task) => api.deleteTask(task.id).then(
+          () => { pendingDeletes.delete(task.id) },
+          (e) => {
+            restore([task])
+            toast.error('Couldn’t delete the task', { id: `delete-${tasks[0].id}`, description: errorText(e) })
+          },
+        ))).then(() => undefined)
+        return completion
       }
       const bringBack = () => {
         if (committed) return
