@@ -1,18 +1,21 @@
+import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core'
+import { getEventCoordinates } from '@dnd-kit/utilities'
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListChecks, MessageSquare, Plus } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
-import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useBulkUpdate, useDeleteTasks, useMoveToGroup } from '../../hooks/queries'
 import { rangeBetween } from '../../lib/bulk'
 import { parseDescription } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { openWorkload } from '../../lib/estimate'
-import { GROUPINGS, groupTasks, type Grouping } from '../../lib/group'
+import { GROUPINGS, groupTasks, type Grouping, type TaskGroup } from '../../lib/group'
+import { groupPatch } from '../../lib/listDrop'
 import { SORTS, type Sort } from '../../lib/sort'
 import { GROUP_KEY, prefs, SORT_KEY } from '../../lib/storage'
 import { STATUSES, type Filters, type Label, type Status, type Task, type TeamMember } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
-import { CompleteButton, DueBadge, LabelPill, PriorityIcon } from '../ui/Badges'
+import { CompleteButton, DueBadge, LabelPill, PriorityIcon, StatusIcon } from '../ui/Badges'
 import { MatchedLine, Marked } from '../ui/Marked'
 import { OpenWorkload } from '../ui/OpenWorkload'
 import { SelectionBar } from './SelectionBar'
@@ -27,6 +30,26 @@ interface ListViewProps extends CardLookups {
   onToggleDone: (task: Task) => void
   onFocusTasks: (ids: string[]) => void
   onExportTasks?: (tasks: Task[]) => void
+}
+
+/** A row being dragged, and the group it came from. */
+interface Dragged {
+  task: Task
+  from: string
+}
+
+/** The preview sits just above the pointer, so what's under it can be read. */
+const PREVIEW = { left: 24, height: 40, gap: 10 }
+
+/** An undo message can still be up when the next drag starts. */
+const ABOVE_MESSAGES = 1_000_000_000
+
+/** Empty groups float over the list while dragging, so they win over what's under them. */
+const EMPTY = 'empty:'
+const underPointer: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  const empty = hits.find((hit) => String(hit.id).startsWith(EMPTY))
+  return empty ? [empty] : hits
 }
 
 /** The same tasks as compact rows, in groups, for scanning a long board. */
@@ -44,7 +67,8 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
   if (collapse.filters !== filters) setCollapse({ filters, keys: new Set() })
   const collapsed = collapse.filters === filters ? collapse.keys : new Set<string>()
   const groupId = useId()
-  const groups = groupTasks(tasks, by, sort, { members, labels })
+  const allGroups = groupTasks(tasks, by, sort, { members, labels }, undefined, true)
+  const groups = allGroups.filter((g) => g.tasks.length > 0)
   // By person, a bar beside each name shows who has the most to do.
   const workloads = by === 'person' ? groups.map((g) => openWorkload(g.tasks).minutes) : []
   const busiest = workloads.filter(Boolean).length > 1 ? Math.max(...workloads) : 0
@@ -64,6 +88,18 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
   const selected = shown.filter((t) => ticked?.has(t.id))
   const bulkUpdate = useBulkUpdate()
   const deleteTasks = useDeleteTasks()
+
+  const [dragged, setDragged] = useState<Dragged | null>(null)
+  /** Where on the row it was picked up. */
+  const [grip, setGrip] = useState({ x: 0, y: 0 })
+  const moveToGroup = useMoveToGroup()
+  // The same feel as the calendar. Without a pointer, the task's menu makes the same changes.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+  )
+  const takes = (key: string) => !!dragged && !!groupPatch(dragged.task, by, dragged.from, key)
+  const emptySpots = allGroups.filter((g) => g.tasks.length === 0 && takes(g.key))
 
   const wasSelecting = useRef(false)
   useEffect(() => {
@@ -205,13 +241,30 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
           Select
         </Button>
       )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={underPointer}
+        onDragStart={({ active, activatorEvent }) => {
+          const at = getEventCoordinates(activatorEvent)
+          const box = (activatorEvent.target as Element).closest('li')?.getBoundingClientRect()
+          if (at && box) setGrip({ x: at.x - box.left, y: at.y - box.top })
+          setDragged((active.data.current as Dragged | undefined) ?? null)
+        }}
+        onDragCancel={() => setDragged(null)}
+        onDragEnd={({ over }) => {
+          setDragged(null)
+          const group = over && allGroups.find((g) => g.key === String(over.id).replace(EMPTY, ''))
+          const patch = dragged && group && groupPatch(dragged.task, by, dragged.from, group.key)
+          if (patch) moveToGroup(dragged.task, patch, group.name)
+        }}
+      >
       {groups.map((g, i) => {
         const open = !collapsed.has(g.key)
         const listId = `${groupId}-${g.key}`
         const Chevron = open ? ChevronDown : ChevronRight
         const status = by === 'status' ? STATUSES.find((value) => value === g.key) : undefined
         return (
-          <section key={g.key} aria-label={g.name} className={open ? 'mb-5' : 'mb-1.5'}>
+          <GroupSection key={g.key} id={g.key} name={g.name} takes={takes(g.key)} dimmed={!!dragged && dragged.from !== g.key && !takes(g.key)} className={open ? 'mb-5' : 'mb-1.5'}>
             <div className="flex h-9 items-center">
               {open && selecting && by !== 'none' && (
                 <GroupSelection
@@ -247,12 +300,46 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
             </div>
             <ul id={listId} hidden={!open} className="overflow-hidden rounded-2xl bg-surface shadow-card">
               {open && g.tasks.map((task) => (
-                <Row key={task.id} row={`${g.key}:${task.id}`} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} onNavigate={focusSelectionRow} onSelectionBox={(row, box) => { if (box) selectionBoxes.current.set(row, box); else selectionBoxes.current.delete(row) }} members={members} labels={labels} waiting={waiting} stuck={stuck} />
+                <Row key={task.id} row={`${g.key}:${task.id}`} from={g.key} draggable={by !== 'none'} task={task} onOpen={onOpen} onMenu={onMenu} onToggleDone={onToggleDone} ticked={ticked && ticked.has(task.id)} onTick={tick} onNavigate={focusSelectionRow} onSelectionBox={(row, box) => { if (box) selectionBoxes.current.set(row, box); else selectionBoxes.current.delete(row) }} members={members} labels={labels} waiting={waiting} stuck={stuck} />
               ))}
             </ul>
-          </section>
+          </GroupSection>
         )
       })}
+        {emptySpots.length > 0 && (
+          <div style={{ zIndex: ABOVE_MESSAGES }} className="pointer-events-none fixed inset-x-4 bottom-4 flex flex-wrap justify-center gap-2">
+            {emptySpots.map((g) => <EmptySpot key={g.key} group={g} />)}
+          </div>
+        )}
+        <DragOverlay dropAnimation={null} zIndex={ABOVE_MESSAGES}>
+          {dragged && (
+            <div style={{ height: PREVIEW.height, transform: `translate(${grip.x - PREVIEW.left}px, ${grip.y - PREVIEW.height - PREVIEW.gap}px)` }} className="flex w-fit max-w-72 cursor-grabbing items-center gap-2 rounded-xl bg-surface px-3 text-[14px] font-medium shadow-lift">
+              <StatusIcon status={dragged.task.status} size={16} />
+              <span className="truncate">{dragged.task.title}</span>
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
+    </div>
+  )
+}
+
+function GroupSection({ id, name, takes, dimmed, className, children }: { id: string; name: string; takes: boolean; dimmed: boolean; className: string; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id, disabled: !takes })
+  return (
+    <section ref={setNodeRef} aria-label={name} className={cn('rounded-2xl transition-opacity', className, dimmed && 'opacity-40', isOver && takes && 'bg-accent-soft ring-2 ring-accent')}>
+      {children}
+    </section>
+  )
+}
+
+/** A group with no tasks yet, shown only while there's something to drop on it. */
+function EmptySpot({ group }: { group: TaskGroup }) {
+  const { setNodeRef, isOver } = useDroppable({ id: EMPTY + group.key })
+  return (
+    <div ref={setNodeRef} data-empty-spot className={cn('flex h-11 items-center gap-2 rounded-xl border-2 border-dashed bg-surface px-4 text-[14px] font-semibold shadow-lift', isOver ? 'border-accent bg-accent-soft' : 'border-line-strong')}>
+      <span className="h-4 w-1.5 -skew-x-[15deg] rounded-[3px]" style={{ backgroundColor: group.color }} aria-hidden />
+      {group.name}
     </div>
   )
 }
@@ -301,6 +388,9 @@ function Choice<T extends string>({ name, value, options, onChange }: ChoiceProp
 interface RowProps extends CardLookups {
   /** Its place in the list. Unlike the task's id, no two rows share it. */
   row: string
+  /** The group it's in. */
+  from: string
+  draggable: boolean
   task: Task
   onOpen: (id: string) => void
   onMenu: OpenTaskMenu
@@ -312,7 +402,7 @@ interface RowProps extends CardLookups {
   onSelectionBox: (row: string, box: HTMLInputElement | null) => void
 }
 
-function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, onNavigate, onSelectionBox, members, labels, waiting, stuck }: RowProps) {
+function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked, onTick, onNavigate, onSelectionBox, members, labels, waiting, stuck }: RowProps) {
   const { items, repeat, estimate, spent } = parseDescription(task.description)
   const done = task.status === 'done'
   const waitsOn = waiting.get(task.id)
@@ -322,13 +412,18 @@ function Row({ row, task, onOpen, onMenu, onToggleDone, ticked, onTick, onNaviga
     done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink',
   )
   const boxId = `select-${row}`
+  // Only the listeners: dnd-kit's attributes would announce a keyboard drag that isn't here.
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: row, data: { task, from } satisfies Dragged, disabled: !draggable || ticked !== null })
   return (
     <li
+      ref={setNodeRef}
+      {...listeners}
       // While selecting, the bar at the top makes the changes.
       data-task={ticked === null ? task.id : undefined}
       className={cn(
         'relative flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3.5 py-2 first:border-t-0',
         ticked ? 'bg-accent-soft' : 'hover:bg-surface-2/60',
+        isDragging && 'opacity-40',
       )}
     >
       {ticked === null ? (

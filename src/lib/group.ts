@@ -36,7 +36,7 @@ export function dueGroup(task: Pick<Task, 'due_date' | 'status'>, now = new Date
 const inBoardOrder = (tasks: Task[]) => STATUSES.flatMap((s) => sortTasks(tasks.filter((t) => t.status === s), 'board'))
 
 /**
- * The list's sections, without empty ones. A task with two people or labels is in both
+ * The list's sections, without empty ones unless asked. A task with two people or labels is in both
  * of their groups. Person, Priority and Label put finished tasks at the end.
  * None keeps one list with the chosen order across every status.
  */
@@ -46,6 +46,7 @@ export function groupTasks(
   sort: Sort,
   { members, labels }: { members: Map<string, TeamMember>; labels: Map<string, Label> },
   now = new Date(),
+  keepEmpty = false,
 ): TaskGroup[] {
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
   const pick = (test: (t: Task) => boolean) => tasks.filter(test)
@@ -73,6 +74,6 @@ export function groupTasks(
     return [...all.filter((t) => t.status !== 'done'), ...all.filter((t) => t.status === 'done')]
   }
   return groups[by]()
-    .filter((g) => g.tasks.length > 0)
+    .filter((g) => keepEmpty || g.tasks.length > 0)
     .map((g) => ({ ...g, tasks: sorted(g.tasks) }))
 }
