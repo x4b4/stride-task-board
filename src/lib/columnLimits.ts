@@ -1,11 +1,10 @@
-import { prefs } from './storage'
+import { columnLimitsKey, prefs } from './storage'
 import { STATUSES, type Status } from './types'
 
 /** How many tasks a column should hold at most. Finished work isn't limited. */
 export type ColumnLimits = Partial<Record<Status, number>>
 
 export const MAX_LIMIT = 99
-const key = (workspaceId: string) => 'stride-column-limits:' + workspaceId
 
 const valid = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MAX_LIMIT
 
@@ -27,6 +26,6 @@ export function parseColumnLimits(raw: string | null): ColumnLimits {
   }
 }
 
-export const readColumnLimits = (workspaceId: string) => parseColumnLimits(prefs.get(key(workspaceId)))
+export const readColumnLimits = (workspaceId: string) => parseColumnLimits(prefs.get(columnLimitsKey(workspaceId)))
 export const writeColumnLimits = (workspaceId: string, limits: ColumnLimits) =>
-  prefs.set(key(workspaceId), Object.values(limits).some(valid) ? JSON.stringify(limits) : null)
+  prefs.set(columnLimitsKey(workspaceId), Object.values(limits).some(valid) ? JSON.stringify(limits) : null)

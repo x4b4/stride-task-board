@@ -40,6 +40,49 @@ describe('swapping the whole board', () => {
     expect(await titles()).toContain('New')
   })
 
+  it('does not overwrite another tab after a swap failed to persist', async () => {
+    await add('Mine')
+    full = true
+    const putBack = await swapDemo(() => demoApi.resetGuest())
+    expect(isUnsaved()).toBe(true)
+    full = false
+    const theirs = JSON.stringify({ ...JSON.parse(store.get(DEMO_KEY)!), comments: [] }) + ' '
+    store.set(DEMO_KEY, theirs)
+    expect(putBack()).toBe(false)
+    expect(store.get(DEMO_KEY)).toBe(theirs)
+  })
+
+  it('can undo an unsaved replacement when storage still has the same board', async () => {
+    await add('Mine')
+    const before = exportDemo()
+    full = true
+    const putBack = await swapDemo(() => demoApi.resetGuest())
+    expect(isUnsaved()).toBe(true)
+    expect(putBack()).toBe(true)
+    expect(exportDemo()).toBe(before)
+  })
+
+  it('does not overwrite a board another tab saved after a successful swap', async () => {
+    await add('Mine')
+    const putBack = await swapDemo(() => demoApi.resetGuest())
+    const theirs = JSON.stringify({ ...JSON.parse(store.get(DEMO_KEY)!), activity: [] })
+    store.set(DEMO_KEY, theirs)
+    expect(putBack()).toBe(false)
+    expect(store.get(DEMO_KEY)).toBe(theirs)
+  })
+
+  it('does not capture a different tab’s board while awaiting the replacement', async () => {
+    await add('Mine')
+    let theirs = ''
+    const putBack = await swapDemo(async () => {
+      await demoApi.resetGuest()
+      theirs = JSON.stringify({ ...JSON.parse(store.get(DEMO_KEY)!), activity: [] })
+      store.set(DEMO_KEY, theirs)
+    })
+    expect(putBack()).toBe(false)
+    expect(store.get(DEMO_KEY)).toBe(theirs)
+  })
+
   it('offers nothing when a backup is refused', async () => {
     const before = exportDemo()
     await expect(swapDemo(() => importDemo('{}'))).rejects.toThrow('isn’t a Stride backup')

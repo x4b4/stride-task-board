@@ -1,5 +1,5 @@
 import { isFiltering } from './filters'
-import { prefs } from './storage'
+import { savedFiltersKey, prefs } from './storage'
 import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type Filters } from './types'
 
 export interface SavedFilter {
@@ -9,7 +9,6 @@ export interface SavedFilter {
 
 export const MAX_SAVED_FILTERS = 8
 export const MAX_SAVED_NAME = 40
-const key = (workspaceId: string) => 'stride-saved-filters:' + workspaceId
 
 const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
@@ -62,6 +61,6 @@ export function sameFilters(a: Filters, b: Filters): boolean {
     same(a.priorities, b.priorities) && same(a.labelIds, b.labelIds) && same(a.memberIds, b.memberIds)
 }
 
-export const readSavedFilters = (workspaceId: string) => parseSavedFilters(prefs.get(key(workspaceId)))
+export const readSavedFilters = (workspaceId: string) => parseSavedFilters(prefs.get(savedFiltersKey(workspaceId)))
 export const writeSavedFilters = (workspaceId: string, filters: SavedFilter[]) =>
-  prefs.set(key(workspaceId), filters.length ? JSON.stringify(filters) : null)
+  prefs.set(savedFiltersKey(workspaceId), filters.length ? JSON.stringify(filters) : null)
