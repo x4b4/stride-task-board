@@ -38,6 +38,8 @@
 
 ### Added
 
+- **People** in Calendar shows a week with a row for each person. Days over 8 hours turn red. Drag a task to someone else, another day or both.
+
 - **Start over** and **Restore a backup** can be undone.
 
 - **Due too early** marks a task due before one it waits on. Open it to move the dates into order.

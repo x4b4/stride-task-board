@@ -26,7 +26,7 @@ import { FocusResume, FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
-import { canUndo, undoLast, useAddSpent, useBulkUpdate, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useSetStatus, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
+import { canUndo, undoLast, useAddSpent, useBulkUpdate, useCreateTask, useDropOn, useLabels, useMembers, useMoveToGroup, useRealtimeTasks, useReschedule, useSetStatus, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useBringIn } from './hooks/useBringIn'
 import { useFloatingWindow } from './hooks/useFloatingWindow'
 import { useOpenTask } from './hooks/useOpenTask'
@@ -156,10 +156,11 @@ function Workspace({ userId }: { userId: string }) {
   const { theme, toggle: toggleTheme } = useTheme()
   const toggleDone = useToggleDone()
   const reschedule = useReschedule()
+  const moveToGroup = useMoveToGroup()
   const updateTasks = useBulkUpdate()
   const dropOn = useDropOn()
   const [carried, setCarried] = useState<Carried | null>(null)
-  const [creating, setCreating] = useState<{ status: Status; due?: string; text?: SharedIn; opener?: HTMLElement } | null>(null)
+  const [creating, setCreating] = useState<{ status: Status; due?: string; person?: string; text?: SharedIn; opener?: HTMLElement } | null>(null)
   const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
   const [listing, setListing] = useState<{ status: Status; text?: string; shared?: boolean; isolated?: boolean } | null>(null)
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
@@ -569,6 +570,8 @@ function Workspace({ userId }: { userId: string }) {
               date={calendarDate}
               onDateChange={setCalendarDate}
               members={lookups.members}
+              labels={lookups.labels}
+              filtered={isFiltered}
               showAllDays={calendarAllDays}
               onShowAllDaysChange={setCalendarAllDays}
               targetTaskId={calendarTarget}
@@ -589,7 +592,8 @@ function Workspace({ userId }: { userId: string }) {
                 setCalendarDate(parseISO(days[0]))
               }}
               onExport={() => download(`stride-calendar-${todayISO()}.ics`, tasksIcs(visibleTasks, allTasks), 'text/calendar')}
-              onAdd={(due) => setCreating({ status: 'todo', due })}
+              onMove={moveToGroup}
+              onAdd={(due, person) => setCreating({ status: 'todo', due, person })}
               onShowUndated={() => (setFilters({ ...filters, statuses: filters.statuses.length ? filters.statuses : STATUSES.filter((s) => s !== 'done'), due: ['none'] }), changeView('list'))}
             />
           ) : rows ? (
@@ -613,7 +617,7 @@ function Workspace({ userId }: { userId: string }) {
       {map && <TaskMapDialog tasks={allTasks} waiting={waiting} taskId={map.taskId} onOpenTask={(id) => (setMap(null), setOpenTaskId(id))} onClose={() => setMap(null)} />}
       {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
       {choosing && <WhatNowDialog tasks={visibleTasks} waiting={waiting} onStart={(ids) => (setChoosing(false), focusOn(ids))} onClose={() => setChoosing(false)} />}
-      {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} initialText={creating.text} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
+      {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} initialPerson={creating.person} initialText={creating.text} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
       {bringingIn && (
         <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-canvas/80">
           <p className="font-display text-[20px] font-bold">Drop to add tasks</p>

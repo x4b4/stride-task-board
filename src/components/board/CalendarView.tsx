@@ -1,26 +1,29 @@
-import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
+import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { addDays, format } from 'date-fns'
-import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
+import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { STATUS_META } from '../../lib/constants'
 import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin, type CalendarDay, type CalendarSpan } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
-import { getDueState, todayISO } from '../../lib/dates'
+import { formatDue, todayISO } from '../../lib/dates'
 import { formatEstimate } from '../../lib/duration'
+import { groupTasks } from '../../lib/group'
+import { personDayPatch, type PersonDay } from '../../lib/peopleWeek'
 import { DAY_LENGTHS } from '../../lib/planDates'
 import { CALENDAR_KEY, prefs } from '../../lib/storage'
 import { forCalendar } from '../../lib/taskIcs'
-import type { Task, TeamMember } from '../../lib/types'
+import type { Label, Task, TaskPatch, TeamMember } from '../../lib/types'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
-import { AvatarStack } from '../ui/Avatar'
-import { StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
 import { OpenWorkload } from '../ui/OpenWorkload'
-import { Marked } from '../ui/Marked'
 import { Popover } from '../ui/Popover'
+import { AddButton } from './CalendarAdd'
+import { DraggableTask, TaskButton, TaskChip, type Dragged } from './CalendarTask'
+import { PeopleList, PeopleWeek } from './PeopleWeek'
 
 /** Tasks shown in a day before the rest fold into "more". */
 const PER_DAY = 3
+
+const SPANS = { month: 'Month', week: 'Week', people: 'People' } as const
 
 /** The drop spot that clears a date. */
 const NO_DATE = 'no-date'
@@ -31,6 +34,9 @@ interface CalendarViewProps {
   date: Date
   onDateChange: (date: Date) => void
   members: Map<string, TeamMember>
+  labels: Map<string, Label>
+  /** A search or filter is on, so people without a match are left out. */
+  filtered: boolean
   showAllDays: boolean
   onShowAllDaysChange: (show: boolean) => void
   /** Task chosen from its menu, revealed and focused once. */
@@ -39,7 +45,9 @@ interface CalendarViewProps {
   onMenu: OpenTaskMenu
   onOpen: (id: string) => void
   onReschedule: (task: Task, due: string | null) => void
-  onAdd: (due: string) => void
+  /** Changes who has a task, its date or both. */
+  onMove: (task: Task, patch: TaskPatch, where: string) => void
+  onAdd: (due: string, person?: string) => void
   onShowUndated: () => void
   /** Gives these tasks dates, with at most this many minutes a day for each person. */
   onPlan: (tasks: Task[], perDay: number) => void
@@ -47,21 +55,26 @@ interface CalendarViewProps {
 }
 
 /** Tasks by due date: a month or week grid on wide screens, and a list of days on phones. */
-export function CalendarView({ tasks, date, onDateChange, members, showAllDays, onShowAllDaysChange, targetTaskId, onTargetShown, onOpen, onMenu, onReschedule, onAdd, onShowUndated, onPlan, onExport }: CalendarViewProps) {
+export function CalendarView({ tasks, date, onDateChange, members, labels, filtered, showAllDays, onShowAllDaysChange, targetTaskId, onTargetShown, onOpen, onMenu, onReschedule, onMove, onAdd, onShowUndated, onPlan, onExport }: CalendarViewProps) {
   const root = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const monthTrigger = useRef<HTMLButtonElement>(null)
-  const [dragged, setDragged] = useState<Task | null>(null)
+  const [dragged, setDragged] = useState<Dragged | null>(null)
   const [dateRequest, setDateRequest] = useState<{ iso: string } | null>(null)
   const handledDate = useRef<typeof dateRequest>(null)
-  const [span, setSpan] = useState<CalendarSpan>(() => (prefs.get(CALENDAR_KEY) === 'week' ? 'week' : 'month'))
-  const byWeek = span === 'week'
+  const [span, setSpan] = useState<CalendarSpan>(() => {
+    const saved = prefs.get(CALENDAR_KEY)
+    return saved === 'week' || saved === 'people' ? saved : 'month'
+  })
+  const byWeek = span !== 'month'
+  const byPerson = span === 'people'
   const weeks = useMemo(() => {
     const start = localWeekStart(navigator.language)
     return byWeek ? [weekOf(date, start)] : monthWeeks(date, start)
   }, [date, byWeek])
   const title = byWeek ? weekLabel(weeks[0]) : format(date, 'MMMM yyyy')
   const byDay = useMemo(() => tasksByDay(tasks), [tasks])
+  const people = byPerson ? groupTasks(tasks, 'person', 'priority', { members, labels }, undefined, !filtered) : []
   const undated = useMemo(() => undatedTasks(tasks), [tasks])
   const today = todayISO()
   const listed = weeks.flat().filter((d) => d.inMonth && (byWeek || showAllDays || byDay.has(d.iso) || d.iso === today))
@@ -126,10 +139,10 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
             monthTrigger.current?.focus()
           }} />}
         </Popover>
-        <IconButton label={`Previous ${span}`} onClick={() => onDateChange(byWeek ? addDays(date, -7) : shiftMonth(date, -1))}>
+        <IconButton label={`Previous ${byWeek ? 'week' : 'month'}`} onClick={() => onDateChange(byWeek ? addDays(date, -7) : shiftMonth(date, -1))}>
           <ChevronLeft className="size-4" />
         </IconButton>
-        <IconButton label={`Next ${span}`} onClick={() => onDateChange(byWeek ? addDays(date, 7) : shiftMonth(date, 1))}>
+        <IconButton label={`Next ${byWeek ? 'week' : 'month'}`} onClick={() => onDateChange(byWeek ? addDays(date, 7) : shiftMonth(date, 1))}>
           <ChevronRight className="size-4" />
         </IconButton>
         <Button size="sm" onClick={() => {
@@ -139,7 +152,7 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
           Today
         </Button>
         <div role="group" aria-label="Calendar shows" className="ml-1 flex rounded-lg bg-column p-0.5">
-          {(['month', 'week'] as const).map((s) => (
+          {(Object.keys(SPANS) as CalendarSpan[]).map((s) => (
             <button
               key={s}
               type="button"
@@ -147,12 +160,12 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
               onClick={() => {
                 if (s === span) return
                 setSpan(s)
-                prefs.set(CALENDAR_KEY, s === 'week' ? s : null)
-                if (s === 'week') onDateChange(weekWithin(date, new Date()))
+                prefs.set(CALENDAR_KEY, s === 'month' ? null : s)
+                if (!byWeek) onDateChange(weekWithin(date, new Date()))
               }}
               className={cn('h-7 rounded-md px-2.5 text-[13px] font-medium pointer-coarse:h-9', span === s ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink')}
             >
-              {s === 'month' ? 'Month' : 'Week'}
+              {SPANS[s]}
             </button>
           ))}
         </div>
@@ -180,44 +193,56 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
       <DndContext
         sensors={sensors}
         collisionDetection={pointerWithin}
-        onDragStart={({ active }) => setDragged(tasks.find((t) => t.id === active.id) ?? null)}
+        onDragStart={({ active }) => setDragged(active.data.current as Dragged)}
         onDragCancel={() => setDragged(null)}
         onDragEnd={({ over }) => {
           setDragged(null)
           if (!dragged || !over) return
+          const { task, from } = dragged
+          const to = over.data.current as PersonDay | undefined
+          if (to?.person) {
+            const patch = personDayPatch(task, from, to)
+            if (patch) onMove(task, patch, `${people.find((p) => p.key === to.person)!.name}, ${formatDue(to.due)}`)
+            return
+          }
           const due = over.id === NO_DATE ? null : String(over.id)
-          if (due !== dragged.due_date) onReschedule(dragged, due)
+          if (due !== task.due_date) onReschedule(task, due)
         }}
       >
         {undated.length > 0 && <NoDateTray tasks={undated} onOpen={onOpen} onShowAll={onShowUndated} onPlan={plan} />}
         <div className="scrollbar-thin hidden min-h-0 flex-1 overflow-auto rounded-2xl bg-surface shadow-card sm:block">
-          <table className="h-full w-full table-fixed border-collapse" aria-label={`Tasks due ${byWeek ? '' : 'in '}${title}`}>
-            <thead>
-              <tr>
-                {weeks[0].map((d) => (
-                  <th key={d.iso} scope="col" className="h-8 px-2 text-left text-[12.5px] font-semibold text-ink-3">
-                    <span aria-hidden>{format(d.date, 'EEE')}</span>
-                    <span className="sr-only">{format(d.date, 'EEEE')}</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {weeks.map((week) => (
-                <tr key={week[0].iso}>
-                  {week.map((d) => (
-                    <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} revealTaskId={targetTaskId} members={byWeek ? members : undefined} onOpen={onOpen} onAdd={onAdd} onWeek={byWeek ? undefined : openWeek} />
+          {byPerson ? (
+            <PeopleWeek people={people} week={weeks[0]} title={title} today={today} onOpen={onOpen} onAdd={onAdd} />
+          ) : (
+            <table className="h-full w-full table-fixed border-collapse" aria-label={`Tasks due ${byWeek ? '' : 'in '}${title}`}>
+              <thead>
+                <tr>
+                  {weeks[0].map((d) => (
+                    <th key={d.iso} scope="col" className="h-8 px-2 text-left text-[12.5px] font-semibold text-ink-3">
+                      <span aria-hidden>{format(d.date, 'EEE')}</span>
+                      <span className="sr-only">{format(d.date, 'EEEE')}</span>
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {weeks.map((week) => (
+                  <tr key={week[0].iso}>
+                    {week.map((d) => (
+                      <DayCell key={d.iso} day={d} today={today} tasks={byDay.get(d.iso) ?? []} revealTaskId={targetTaskId} members={byWeek ? members : undefined} onOpen={onOpen} onAdd={onAdd} onWeek={byWeek ? undefined : openWeek} />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
-        <DragOverlay dropAnimation={null}>{dragged && <TaskChip task={dragged} className="shadow-lift" />}</DragOverlay>
+        <DragOverlay dropAnimation={null}>{dragged && <TaskChip task={dragged.task} className="shadow-lift" />}</DragOverlay>
       </DndContext>
 
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto sm:hidden">
-        {listed.map((d) => {
+        {byPerson && <PeopleList people={people} week={weeks[0]} onOpen={onOpen} onMenu={onMenu} />}
+        {!byPerson && listed.map((d) => {
           const due = byDay.get(d.iso) ?? []
           return (
             <section key={d.iso} aria-label={format(d.date, 'EEEE, MMMM d')} className="mb-4">
@@ -249,7 +274,7 @@ export function CalendarView({ tasks, date, onDateChange, members, showAllDays, 
             </section>
           )
         })}
-        {listed.length === 0 && <p className="px-6 py-16 text-center text-[14px] text-ink-3">Nothing is due in {format(date, 'MMMM')}.</p>}
+        {!byPerson && listed.length === 0 && <p className="px-6 py-16 text-center text-[14px] text-ink-3">Nothing is due in {format(date, 'MMMM')}.</p>}
       </div>
     </div>
   )
@@ -418,57 +443,5 @@ function DayCell({ day, today, tasks, revealTaskId, members, onOpen, onAdd, onWe
         </button>
       )}
     </td>
-  )
-}
-
-function AddButton({ day, onAdd, className }: { day: CalendarDay; onAdd: (due: string) => void; className?: string }) {
-  return (
-    <IconButton label={`New task due ${format(day.date, 'MMMM d')}`} onClick={() => onAdd(day.iso)} className={cn('size-7', className)}>
-      <Plus className="size-3.5" />
-    </IconButton>
-  )
-}
-
-function DraggableTask({ task, members, onOpen }: { task: Task; members?: Map<string, TeamMember>; onOpen: (id: string) => void }) {
-  // Only the listeners: dnd-kit's attributes would announce a keyboard drag that isn't here.
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: task.id })
-  return (
-    <div ref={setNodeRef} {...listeners} className={cn(isDragging && 'opacity-40')}>
-      <TaskButton task={task} members={members} onOpen={onOpen} />
-    </div>
-  )
-}
-
-function TaskButton({ task, members, onOpen, roomy }: { task: Task; members?: Map<string, TeamMember>; onOpen: (id: string) => void; roomy?: boolean }) {
-  return (
-    <button type="button" data-task={roomy ? undefined : task.id} data-open title={task.title} onClick={() => onOpen(task.id)} className="block w-full min-w-0 rounded-md text-left">
-      <TaskChip task={task} members={members} roomy={roomy} />
-    </button>
-  )
-}
-
-function TaskChip({ task, members, roomy, className }: { task: Task; members?: Map<string, TeamMember>; roomy?: boolean; className?: string }) {
-  const people = members ? task.assignee_ids.flatMap((id) => members.get(id) ?? []) : []
-  const done = task.status === 'done'
-  const overdue = !!task.due_date && getDueState(task.due_date, task.status) === 'overdue'
-  return (
-    <span
-      className={cn(
-        'flex gap-1.5 rounded-md font-medium',
-        roomy ? 'items-center min-h-11 px-3 py-2 text-[14px] shadow-card' : members ? 'flex-wrap items-start p-1.5 text-[12.5px] leading-[18px]' : 'items-center h-6 px-1.5 text-[12px]',
-        overdue ? 'bg-danger-soft text-danger' : roomy ? 'bg-surface text-ink' : 'bg-surface-2 text-ink',
-        done && 'text-ink-3',
-        className,
-      )}
-    >
-      <span className={cn('flex shrink-0 items-center', members && !roomy && 'h-[18px]')}><StatusIcon status={task.status} size={roomy ? 16 : members ? 14 : 12} /></span>
-      <span className={cn('min-w-0', roomy ? 'flex-1 break-words' : members ? 'line-clamp-4 flex-1 break-words' : 'truncate', done && 'line-through decoration-ink-3/40')}><Marked text={task.title} /></span>
-      <span className="sr-only">
-        , {STATUS_META[task.status].label}
-        {overdue && ', overdue'}
-      </span>
-      {roomy && overdue && <span className="ml-auto shrink-0 text-[12px]" aria-hidden>Overdue</span>}
-      {people.length > 0 && <span className={cn('flex shrink-0 justify-end', !roomy && 'basis-full')}><AvatarStack members={people} size={roomy ? 20 : 18} /></span>}
-    </span>
   )
 }

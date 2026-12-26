@@ -361,18 +361,20 @@ export function useDropOn() {
 
 /** Save what dragging a task to another list group changes, with an undo. */
 export function useMoveToGroup() {
+  const qc = useQueryClient()
   const update = useUpdateTask()
   const setStatus = useSetStatus()
   const reschedule = useReschedule()
   return useCallback(
     (task: Task, patch: TaskPatch, group: string) => {
       if (patch.status && Object.keys(patch).length === 1) return setStatus(task, patch.status)
-      if (patch.due_date !== undefined) return reschedule(task, patch.due_date)
+      if (patch.due_date !== undefined && Object.keys(patch).length === 1) return reschedule(task, patch.due_date)
       const undo = update(task.id, patch)
-      const id = toast.success(`Moved to ${group}`, { description: task.title, action: undoAction(undo) })
+      const early = patch.due_date ? clash(task.id, qc.getQueryData<Task[]>(keys.tasks) ?? []) : undefined
+      const id = toast.success(`Moved to ${group}`, { description: [task.title, early].filter(Boolean).join(' · '), action: undoAction(undo) })
       if (undo) undo.toast = id
     },
-    [update, setStatus, reschedule],
+    [qc, update, setStatus, reschedule],
   )
 }
 
