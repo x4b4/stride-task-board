@@ -1,0 +1,137 @@
+import { format } from 'date-fns'
+import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
+import { useEffect, useEffectEvent, type ReactNode } from 'react'
+import { useFinishedSince } from '../../hooks/queries'
+import { cn } from '../../lib/cn'
+import { NEXT_SHOWN, standupTurns } from '../../lib/standup'
+import { periodStart } from '../../lib/statusUpdate'
+import { stuckLabel } from '../../lib/stuck'
+import type { Task, TeamMember } from '../../lib/types'
+import { Avatar } from '../ui/Avatar'
+import { DueBadge, StatusIcon } from '../ui/Badges'
+import { Button, IconButton } from '../ui/Button'
+import { FullScreen } from '../ui/Overlay'
+
+const NOBODY = 'nobody'
+
+interface Props {
+  tasks: Task[]
+  members: TeamMember[]
+  waiting: Map<string, Task[]>
+  stuck: Map<string, number>
+  /** Whose turn it is: a person's id, or empty to start with the first. */
+  person: string
+  onPersonChange: (id: string) => void
+  onOpenTask: (id: string) => void
+  onClose: () => void
+}
+
+/** Goes round the team one person at a time, big enough to share on a screen. */
+export function StandupView({ tasks, members, waiting, stuck, person, onPersonChange, onOpenTask, onClose }: Props) {
+  const since = periodStart('day')
+  const finished = useFinishedSince(tasks, since)
+  const turns = standupTurns(tasks, finished.data?.map((f) => f.task) ?? [], members, waiting)
+  const idOf = (at: number) => turns[at]?.member?.id ?? NOBODY
+  const at = Math.max(0, turns.findIndex((_, i) => idOf(i) === person))
+  const turn = turns.at(at)
+  const last = at >= turns.length - 1
+  const go = (to: number) => turns[to] && onPersonChange(idOf(to))
+
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+    if (e.key === 'ArrowRight') go(at + 1)
+    else if (e.key === 'ArrowLeft') go(at - 1)
+  })
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKey(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
+
+  const row = (task: Task, note?: ReactNode) => (
+    <li key={task.id}>
+      <button type="button" onClick={() => onOpenTask(task.id)} className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-surface-2">
+        <span className="mt-1"><StatusIcon status={task.status} size={16} /></span>
+        <span className="min-w-0">
+          <span className="block text-[17px] leading-snug font-medium break-words">{task.title}</span>
+          {(note || (task.due_date && task.status !== 'done')) && (
+            <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-ink-2">
+              {task.due_date && task.status !== 'done' && <DueBadge due={task.due_date} status={task.status} />}
+              {note}
+            </span>
+          )}
+        </span>
+      </button>
+    </li>
+  )
+  const section = (title: string, rows: ReactNode[], empty: ReactNode = 'Nothing') => (
+    <section className="min-w-0 rounded-2xl bg-surface p-3">
+      <h3 className="px-3 pt-1.5 pb-1 font-display text-[15px] font-bold text-ink-2">{title}</h3>
+      {rows.length > 0 ? <ul>{rows}</ul> : <div className="px-3 py-2.5 text-[15px] text-ink-2">{empty}</div>}
+    </section>
+  )
+
+  return (
+    <FullScreen onClose={onClose} label="Stand-up">
+      <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 py-4 sm:px-8 sm:py-6">
+        <div className="flex items-center gap-2">
+          <div role="group" aria-label="Team" className="scrollbar-thin -my-2 flex min-w-0 flex-1 gap-1 overflow-x-auto py-2">
+            {turns.map(({ member }, i) => (
+              <button
+                key={idOf(i)}
+                type="button"
+                aria-pressed={i === at}
+                aria-label={member?.name ?? 'Nobody'}
+                title={member?.name ?? 'Nobody'}
+                onClick={() => go(i)}
+                className={cn('shrink-0 rounded-full p-1 ring-2 transition-colors', i === at ? 'ring-volt' : 'ring-transparent hover:ring-line-strong')}
+              >
+                {member ? <Avatar member={member} size={32} /> : <span className="block size-8 rounded-full border-2 border-dashed border-line-strong" />}
+              </button>
+            ))}
+          </div>
+          <IconButton label="Close" onClick={onClose} className="size-10">
+            <X className="size-5" />
+          </IconButton>
+        </div>
+
+        {turn ? (
+          <>
+            <div role="status" className="mt-6 mb-5 flex items-baseline gap-3 sm:mt-10 sm:mb-7">
+              <h2 className="min-w-0 font-display text-[32px] leading-tight font-bold tracking-[-0.02em] break-words sm:text-[44px]">{turn.member?.name ?? 'Nobody'}</h2>
+              <span className="shrink-0 text-[14px] text-ink-2 tabular">{at + 1} of {turns.length}</span>
+            </div>
+            <div key={idOf(at)} className="animate-fade-in grid items-start gap-3 md:grid-cols-3">
+              {section(`Done since ${format(since, 'EEEE')}`, turn.finished.map((t) => row(t)), finished.isError ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  Couldn’t load finished tasks.
+                  <Button size="sm" onClick={() => void finished.refetch()}>Try again</Button>
+                </span>
+              ) : finished.isPending ? 'Loading…' : undefined)}
+              {section('Doing', turn.doing.map((t) => row(t, stuck.has(t.id) && <span className="font-medium text-warning">{stuckLabel(stuck.get(t.id)!)}</span>)))}
+              <div className="grid gap-3">
+                {turn.waiting.length > 0 && section('Waiting', turn.waiting.map((t) => row(t, `on ${waiting.get(t.id)!.map((w) => w.title).join(', ')}`)))}
+                {section('Up next', [
+                  ...turn.next.slice(0, NEXT_SHOWN).map((t) => row(t)),
+                  ...(turn.next.length > NEXT_SHOWN ? [<li key="more" className="px-3 py-1.5 text-[13.5px] text-ink-2">{turn.next.length - NEXT_SHOWN} more</li>] : []),
+                ])}
+              </div>
+            </div>
+            <div className="sticky bottom-0 mt-auto flex justify-end gap-2 bg-canvas pt-5 pb-1">
+              <Button className="h-11" disabled={at === 0} onClick={() => go(at - 1)}>
+                <ArrowLeft className="size-4" />
+                Back
+              </Button>
+              <Button variant="primary" autoFocus className="h-11 min-w-28" onClick={() => (last ? onClose() : go(at + 1))}>
+                {last ? 'Finish' : 'Next'}
+                {last ? <Check className="size-4" /> : <ArrowRight className="size-4" />}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p role="status" className="m-auto text-[17px] text-ink-2">{finished.isPending ? 'Loading…' : 'Nothing to talk about.'}</p>
+        )}
+      </div>
+    </FullScreen>
+  )
+}

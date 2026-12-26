@@ -22,6 +22,8 @@
 
 ### Added
 
+- **Stand-up** goes round the team one person at a time: what's done, under way, waiting and next. Find it in Board options.
+
 - **Board in rows** splits the board by person, priority or label. Drag a card to another row to change that too. Find it in Board options.
 
 - Install Stride from **Board options**. On Android, you can then share a page or note to it from other apps.
