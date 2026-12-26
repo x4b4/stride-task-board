@@ -1,0 +1,65 @@
+import { AVAILABILITY_LABELS, DUE_META, PRIORITY_META, STATUS_META } from './constants'
+import { findByName, slug } from './quickAdd'
+import { normalizeSearch } from './taskSearch'
+import { AVAILABILITY_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, UNLABELLED, type Filters, type Label, type TeamMember } from './types'
+
+export interface FilterOption {
+  facet: 'memberIds' | 'labelIds' | 'priorities' | 'due' | 'statuses' | 'availability'
+  id: string
+  name: string
+  /** The heading it's under in the Filter menu. */
+  group: string
+}
+/** Filters that fit the end of a search, and the words before it. */
+export interface Suggestions { options: FilterOption[]; rest: string; /** Typed with @, # or !, so it isn't a word to search for. */ marked: boolean }
+type People = { members: TeamMember[]; labels: Label[] }
+
+const MARKS: Record<string, FilterOption['facet']> = { '@': 'memberIds', '#': 'labelIds', '!': 'priorities' }
+const MOST = 5
+
+const allOptions = ({ members, labels }: People): FilterOption[] => [
+  ...members.map((m) => ({ facet: 'memberIds' as const, id: m.id, name: m.name, group: 'Assignee' })),
+  { facet: 'memberIds', id: UNASSIGNED, name: 'Nobody', group: 'Assignee' },
+  ...labels.map((l) => ({ facet: 'labelIds' as const, id: l.id, name: l.name, group: 'Label' })),
+  { facet: 'labelIds', id: UNLABELLED, name: 'No label', group: 'Label' },
+  ...DUE_FILTERS.map((d) => ({ facet: 'due' as const, id: d, name: DUE_META[d].label, group: 'Due' })),
+  ...STATUSES.map((s) => ({ facet: 'statuses' as const, id: s, name: STATUS_META[s].label, group: 'Status' })),
+  ...PRIORITIES.map((p) => ({ facet: 'priorities' as const, id: p, name: PRIORITY_META[p].label, group: 'Priority' })),
+  ...AVAILABILITY_FILTERS.map((a) => ({ facet: 'availability' as const, id: a, name: AVAILABILITY_LABELS[a], group: 'Availability' })),
+]
+
+/** Whether a name, or a later word in it, starts with what was typed. */
+const starts = (name: string, typed: string) => ` ${normalizeSearch(name)}`.includes(` ${typed}`)
+
+/** Filters to offer for the last words typed: “@mi”, “#bug”, “!high”, or just “mia” or “overdue”. */
+export function suggestFilters(text: string, people: People): Suggestions {
+  const none = { options: [], rest: text, marked: false }
+  const mark = /(?:^|\s)([@#!])(\S*)$/.exec(text)
+  if (mark) {
+    const typed = slug(mark[2])
+    const options = allOptions(people).filter((o) => o.facet === MARKS[mark[1]] && (slug(o.name).startsWith(typed) || starts(o.name, typed)))
+    return options.length ? { options, rest: text.slice(0, text.length - mark[2].length - 1), marked: true } : none
+  }
+  if (/\s$/.test(text)) return none
+  // “to do” before “do”, so the whole name is taken.
+  for (const words of [3, 2, 1]) {
+    const end = new RegExp(`(?:^|\\s)(\\S+(?:\\s+\\S+){${words - 1}})$`).exec(text)
+    const typed = end && normalizeSearch(end[1])
+    if (!typed || typed.length < 3) continue
+    const options = allOptions(people).filter((o) => starts(o.name, typed)).slice(0, MOST)
+    if (options.length) return { options, rest: text.slice(0, text.length - end[1].length), marked: false }
+  }
+  return none
+}
+
+/** The one filter a finished “@mia ” means. */
+export function finishedFilter(text: string, people: People): (FilterOption & { rest: string }) | undefined {
+  const typed = /(?:^|\s)([@#!])(\S+)\s$/.exec(text)
+  if (!typed) return
+  const option = findByName(allOptions(people).filter((o) => o.facet === MARKS[typed[1]]), typed[2])
+  return option && { ...option, rest: text.slice(0, text.length - typed[2].length - 2) }
+}
+
+/** The filters with one more chosen, and the words that named it gone from the search. */
+export const withFilter = (filters: Filters, { facet, id }: Pick<FilterOption, 'facet' | 'id'>, search: string): Filters =>
+  ({ ...filters, search: search.trim(), [facet]: [...new Set([...filters[facet], id])] })

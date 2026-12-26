@@ -96,6 +96,7 @@ Press `F` on a task, or choose **Focus** in its menu. It fills the screen with t
 ## Finding tasks
 
 - **Search** looks for every word in titles, descriptions and checklists, in any order, and marks them. If a word isn't in the title, the task shows the line that has it. Clear it with ×. The line under the board name counts matching tasks across the whole board.
+- **Filter from search:** type part of a person, label, status, priority or due date, such as `mia` or `overdue`, then click the filter that appears, or press `↓` and `Enter`. `@mia`, `#bug` and `!high` followed by a space work too.
 - **Stuck:** a task that has sat in In Progress or In Review for a week or more says how long. Moving it starts the count again.
 - **Filter** narrows by status, availability (ready, waiting or stuck), checklist, time needed, due date, priority, label or person, including tasks with no label or assigned person. Choices in the same group widen the results; choices in different groups narrow them. For example, select To Do, In Progress and In Review to focus on unfinished work. Ready shows unfinished tasks with no open dependencies; Waiting shows tasks waiting on others. The Checklist filter finds open steps, all checked, or no checklist, regardless of task status. Remove a chip or clear the filters to show everything.
 - **Sidebar shortcuts:** click Overdue, Due soon, a teammate, Nobody or a label to filter by it. The numbers are open tasks, red when any is overdue.

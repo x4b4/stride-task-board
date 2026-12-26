@@ -1,11 +1,12 @@
 import { Check, Clock, Hourglass, ListChecks, ListFilter, ListTodo, ListX, Menu, PanelLeftOpen, Plus, Search, Timer, X } from 'lucide-react'
-import { forwardRef, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
-import { DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
+import { forwardRef, useId, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
+import { AVAILABILITY_LABELS, DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
+import { finishedFilter, suggestFilters, withFilter, type FilterOption } from '../../lib/searchFilters'
 import { BOARD_NAME_KEY, DEFAULT_BOARD_NAME, prefs } from '../../lib/storage'
 import { VIEW_META, VIEWS, type View } from '../../lib/views'
-import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type AvailabilityFilter, type ChecklistFilter, type Filters, type Label, type TeamMember, type TimeFilter } from '../../lib/types'
+import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type AvailabilityFilter, type ChecklistFilter, type DueFilter, type Filters, type Label, type Priority, type Status, type TeamMember, type TimeFilter } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
@@ -78,7 +79,7 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <SearchField ref={desktopSearch} value={filters.search} onChange={(search) => onFiltersChange({ ...filters, search })} />
+          <SearchField ref={desktopSearch} filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
 
           <div className="hidden sm:block">
             <ViewSwitch view={view} onChange={onViewChange} />
@@ -186,7 +187,7 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
 
       {/* Search and view switch get their own row on phones */}
       <div className="mt-3 flex gap-2 sm:hidden">
-        <SearchField ref={phoneSearch} phone value={filters.search} onChange={(search) => onFiltersChange({ ...filters, search })} />
+        <SearchField ref={phoneSearch} phone filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
         <ViewSwitch view={view} onChange={onViewChange} />
       </div>
 
@@ -195,21 +196,67 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
   )
 })
 
-const SearchField = forwardRef<HTMLInputElement, { value: string; onChange: (value: string) => void; phone?: boolean }>(
-  function SearchField({ value, onChange, phone }, ref) {
+type FilterProps = Pick<ToolbarProps, 'filters' | 'onFiltersChange' | 'members' | 'labels'>
+
+/** Searches as you type, and offers the filters that match the last word. */
+const SearchField = forwardRef<HTMLInputElement, FilterProps & { phone?: boolean }>(
+  function SearchField({ filters, onFiltersChange, members, labels, phone }, ref) {
     const input = useRef<HTMLInputElement>(null)
+    const listId = useId()
     useImperativeHandle(ref, () => input.current!)
+    // What's in the box while it ends in “@mi”, which isn't searched for.
+    const [draft, setDraft] = useState<{ text: string; search: string } | null>(null)
+    const value = draft?.search === filters.search ? draft.text : filters.search
+    const [open, setOpen] = useState(false)
+    const [picked, setPicked] = useState<number | null>(null)
+    const { options, rest, marked } = suggestFilters(value, { members, labels })
+    const showing = open && options.length > 0
+    // Enter only takes a filter you've pointed at, or asked for with @, # or !.
+    const active = showing ? (picked ?? (marked ? 0 : -1)) : -1
+
+    const add = (option: FilterOption, words: string) => {
+      setPicked(null)
+      // Keeps the space after the words left, ready for the next one.
+      setDraft({ text: words, search: words.trim() })
+      onFiltersChange(withFilter(filters, option, words))
+    }
+    const change = (text: string) => {
+      setPicked(null)
+      setOpen(true)
+      const finished = finishedFilter(text, { members, labels })
+      if (finished) return add(finished, finished.rest)
+      const next = suggestFilters(text, { members, labels })
+      const search = next.marked ? next.rest : text
+      setDraft({ text, search })
+      onFiltersChange({ ...filters, search })
+    }
     return (
       <div className={cn('relative', phone ? 'min-w-0 flex-1' : 'hidden sm:block')}>
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-3" />
         <input
           ref={input}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showing}
+          aria-controls={showing ? listId : undefined}
+          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+          autoComplete="off"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => change(e.target.value)}
+          onBlur={() => setOpen(false)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
-              onChange('')
+              change('')
               e.currentTarget.blur()
+            }
+            if (!showing || e.nativeEvent.isComposing) return
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              setPicked(e.key === 'ArrowDown' ? (active + 1) % options.length : active <= 0 ? options.length - 1 : active - 1)
+            }
+            if (e.key === 'Enter' && active >= 0) {
+              e.preventDefault()
+              add(options[active], rest)
             }
           }}
           placeholder="Search tasks"
@@ -225,7 +272,7 @@ const SearchField = forwardRef<HTMLInputElement, { value: string; onChange: (val
             aria-label="Clear search"
             title="Clear search"
             onClick={() => {
-              onChange('')
+              change('')
               input.current?.focus()
             }}
             className="absolute top-1/2 right-1 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"
@@ -237,10 +284,49 @@ const SearchField = forwardRef<HTMLInputElement, { value: string; onChange: (val
             <Kbd>/</Kbd>
           </span>
         )}
+        {showing && (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="Filters"
+            className="animate-pop-in scrollbar-thin absolute top-full left-0 z-30 mt-1.5 max-h-72 w-full min-w-60 overflow-y-auto rounded-xl bg-surface p-1.5 shadow-overlay"
+            // Keep the cursor in the box, so typing carries on.
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {options.map((o, i) => (
+              <li
+                key={`${o.facet}-${o.id}`}
+                ref={i === active ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                onClick={() => add(o, rest)}
+                className={cn('flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-surface-2 pointer-coarse:h-11', i === active && 'bg-surface-2')}
+              >
+                <FilterIcon option={o} members={members} labels={labels} />
+                <span className="truncate">{o.name}</span>
+                <span className="ml-auto shrink-0 text-[12px] text-ink-3">{o.group}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     )
   },
 )
+
+function FilterIcon({ option: { facet, id }, members, labels }: { option: FilterOption } & Pick<FilterProps, 'members' | 'labels'>) {
+  if (facet === 'priorities') return <PriorityIcon priority={id as Priority} />
+  if (facet === 'availability') return <AvailabilityIcon value={id as AvailabilityFilter} />
+  if (facet === 'due') return <Dot color={DUE_META[id as DueFilter].color} />
+  if (facet === 'statuses') return <Dot color={STATUS_META[id as Status].color} />
+  if (facet === 'memberIds') {
+    const member = members.find((m) => m.id === id)
+    return member ? <Avatar member={member} size={16} /> : <span className="size-4 shrink-0 rounded-full border border-dashed border-ink-3" aria-hidden />
+  }
+  const label = labels.find((l) => l.id === id)
+  return label ? <Dot color={label.color} /> : <span className="mx-[3px] size-2.5 shrink-0 rounded-[3px] border border-dashed border-ink-3" aria-hidden />
+}
 
 const nameStyle = 'font-display text-[22px] leading-tight font-extrabold tracking-[-0.025em] sm:text-[26px]'
 
@@ -280,7 +366,6 @@ function BoardName() {
   )
 }
 
-const AVAILABILITY_LABELS: Record<AvailabilityFilter, string> = { ready: 'Ready', waiting: 'Waiting', stuck: 'Stuck' }
 const AVAILABILITY_ICONS = { ready: Check, waiting: Hourglass, stuck: Clock }
 function AvailabilityIcon({ value }: { value: AvailabilityFilter }) {
   const Icon = AVAILABILITY_ICONS[value]
@@ -346,7 +431,7 @@ function CheckRow({ checked, onChange, children }: { checked: boolean; onChange:
   )
 }
 
-function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Pick<ToolbarProps, 'filters' | 'onFiltersChange' | 'members' | 'labels'>) {
+function ActiveFilterChips({ filters, onFiltersChange, members, labels }: FilterProps) {
   const chips: { key: string; name: string; label: ReactNode; remove: () => void }[] = [
     ...filters.statuses.map((s) => ({
       key: `s-${s}`,
