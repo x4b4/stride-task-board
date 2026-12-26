@@ -6,7 +6,7 @@ import { countTasks } from '../../lib/bulk'
 import { STATUS_META, SWATCHES } from '../../lib/constants'
 import { readListFile, toList } from '../../lib/listFile'
 import { LIST_TEMPLATES } from '../../lib/listTemplates'
-import { MAX_TEMPLATE_NAME, MAX_TEMPLATE_TEXT, MAX_TEMPLATES, readTemplates, removeTemplate, sameName, saveTemplate, type ListTemplate } from '../../lib/myTemplates'
+import { MAX_TEMPLATE_NAME, MAX_TEMPLATE_TEXT, MAX_TEMPLATES, readTemplates, removeTemplate, sameName, sameTemplate, saveTemplate, type ListTemplate } from '../../lib/myTemplates'
 import { MOD } from '../../lib/platform'
 import { MAX_LIST, parseTaskList, statusOf } from '../../lib/taskList'
 import { parseTaskTable } from '../../lib/taskTable'
@@ -96,9 +96,19 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
     setFailed(false)
   }
   const forget = (template: ListTemplate) => {
-    setMine(removeTemplate(template.name))
+    const { templates, removed } = removeTemplate(template.name, template)
+    setMine(templates)
     box.current?.focus()
-    toast(`Removed “${template.name}”`, { action: { label: 'Undo', onClick: () => setMine(saveTemplate(template)) } })
+    if (!removed) {
+      toast.error('Couldn’t remove template')
+      return
+    }
+    toast(`Removed “${template.name}”`, { action: { label: 'Undo', onClick: () => {
+      // Undo must not overwrite a list someone saved under this name after the removal.
+      const restored = saveTemplate(template, null)
+      setMine(restored)
+      if (!restored.some((t) => sameTemplate(t, template))) toast.error('Couldn’t restore template')
+    } } })
   }
   const openFile = async (picked: File) => {
     const read = await readListFile(picked)
@@ -264,7 +274,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
 /** Keeps the list in the box to start from another time. */
 function SaveTemplate({ text, mine, onSaved, onClosed }: { text: string; mine: ListTemplate[]; onSaved: (all: ListTemplate[]) => void; /** The name box is gone, so the keyboard needs somewhere to go. */ onClosed: () => void }) {
   const [name, setName] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'changed' | 'storage' | null>(null)
   const close = () => {
     setName(null)
     onClosed()
@@ -278,7 +288,8 @@ function SaveTemplate({ text, mine, onSaved, onClosed }: { text: string; mine: L
         Save as template
       </Button>
     )
-  const replacing = mine.some((t) => sameName(t.name, name))
+  const expected = mine.find((t) => sameName(t.name, name)) ?? null
+  const replacing = !!expected
   const full = !replacing && mine.length >= MAX_TEMPLATES
   return (
     <form
@@ -286,11 +297,12 @@ function SaveTemplate({ text, mine, onSaved, onClosed }: { text: string; mine: L
       onSubmit={(e) => {
         e.preventDefault()
         if (!name.trim() || full) return
-        const all = saveTemplate({ name, text })
-        const done = all.some((t) => sameName(t.name, name) && t.text === text)
-        setFailed(!done)
-        if (!done) return
+        const all = saveTemplate({ name, text }, expected)
+        const current = all.find((t) => sameName(t.name, name))
+        const done = current?.text === text
+        setFailed(done ? null : sameTemplate(current, expected) ? 'storage' : 'changed')
         onSaved(all)
+        if (!done) return
         close()
       }}
       onKeyDown={(e) => {
@@ -303,7 +315,7 @@ function SaveTemplate({ text, mine, onSaved, onClosed }: { text: string; mine: L
         autoFocus
         value={name}
         maxLength={MAX_TEMPLATE_NAME}
-        onChange={(e) => (setName(e.target.value), setFailed(false))}
+        onChange={(e) => (setName(e.target.value), setFailed(null))}
         placeholder="Template name"
         aria-label="Template name"
         className="h-8 min-w-0 flex-1 rounded-lg bg-surface-2 px-2.5 text-[13px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent pointer-coarse:h-11 pointer-coarse:text-base"
@@ -312,7 +324,7 @@ function SaveTemplate({ text, mine, onSaved, onClosed }: { text: string; mine: L
       <IconButton label="Don’t save a template" onClick={close}>
         <X className="size-3.5" />
       </IconButton>
-      {(full || failed) && <p role="alert" className="w-full text-[12.5px] text-ink-2">{full ? `You have ${MAX_TEMPLATES}. Remove one, or use its name to replace it.` : 'This browser couldn’t save it.'}</p>}
+      {(full || failed) && <p role="alert" className="w-full text-[12.5px] text-ink-2">{full ? `You have ${MAX_TEMPLATES}. Remove one, or use its name to replace it.` : failed === 'changed' ? 'Template changed. Review it and try again.' : 'This browser couldn’t save it.'}</p>}
     </form>
   )
 }

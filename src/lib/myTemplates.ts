@@ -13,6 +13,8 @@ export const MAX_TEMPLATE_TEXT = 10_000
 const KEY = 'stride-list-templates'
 
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+/** Compare the version the user saw, not just the name being replaced. */
+export const sameTemplate = (a: ListTemplate | null | undefined, b: ListTemplate | null | undefined) => a?.name === b?.name && a?.text === b?.text
 
 /** Skips anything damaged rather than breaking the window it opens in. */
 export function parseTemplates(raw: string | null): ListTemplate[] {
@@ -40,11 +42,22 @@ function write(templates: ListTemplate[]): ListTemplate[] {
   return readTemplates()
 }
 
-/** Adds one, or replaces the one with that name in its place. Reads first, in case another tab added some. */
-export function saveTemplate({ name, text }: ListTemplate): ListTemplate[] {
+/** Adds one, or replaces a matching version. A null expectation means the name must still be unused. */
+export function saveTemplate({ name, text }: ListTemplate, expected?: ListTemplate | null): ListTemplate[] {
   const all = readTemplates()
   const entry = { name: name.trim(), text }
-  return write(all.some((t) => sameName(t.name, name)) ? all.map((t) => (sameName(t.name, name) ? entry : t)) : [...all, entry])
+  const current = all.find((t) => sameName(t.name, entry.name))
+  if (!entry.name || entry.name.length > MAX_TEMPLATE_NAME || !text.trim() || text.length > MAX_TEMPLATE_TEXT) return all
+  if (expected !== undefined && !sameTemplate(current, expected)) return all
+  if (!current && all.length >= MAX_TEMPLATES) return all
+  return write(current ? all.map((t) => (sameName(t.name, name) ? entry : t)) : [...all, entry])
 }
 
-export const removeTemplate = (name: string) => write(readTemplates().filter((t) => !sameName(t.name, name)))
+/** Remove only the version that was visible, and report what actually persisted. */
+export function removeTemplate(name: string, expected?: ListTemplate): { templates: ListTemplate[]; removed: boolean } {
+  const all = readTemplates()
+  const current = all.find((t) => sameName(t.name, name))
+  if (!current || (expected !== undefined && !sameTemplate(current, expected))) return { templates: all, removed: false }
+  const templates = write(all.filter((t) => !sameName(t.name, name)))
+  return { templates, removed: !templates.some((t) => sameName(t.name, name)) }
+}

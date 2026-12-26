@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Saving, removing or undoing a list template from an old tab no longer overwrites a newer saved list.
+
 - Dropping a file imports its contents instead of a companion file path. Pasting spreadsheet cells still uses the text.
 
 - Task maps mark circular waits and count every other task held up by them.
