@@ -155,6 +155,25 @@ export function withoutIds(description: string | null, titleOf?: (id: string) =>
   return readable.join('\n').trim()
 }
 
+/** Export dependencies without resolving titles of tasks outside the file. Keep ordinary notes and code literal. */
+export function exportDescription(description: string | null, titles: ReadonlyMap<string, string>, known: ReadonlySet<string>): string {
+  const lines = (description ?? '').split('\n')
+  const literal = literalCodeLines(lines)
+  const waits = (line: string, i: number) => literal.has(i) ? undefined : waitsOf(line)
+  const ids = [...new Set(lines.flatMap((line, i) => waits(line, i) ?? []))]
+  if (!ids.length) return description ?? ''
+  const names = ids.flatMap((id) => titles.get(id) ?? [])
+  const outside = ids.filter((id) => !titles.has(id) && known.has(id)).length
+  if (outside) names.push(`${outside} ${outside === 1 ? 'task' : 'tasks'} outside export`)
+  let written = false
+  return lines.flatMap((line, i) => {
+    if (!waits(line, i)) return [line]
+    if (written) return []
+    written = true
+    return names.length ? [`Waiting on ${names.join('; ')}`] : []
+  }).join('\n').trim()
+}
+
 /** Reset checked items and time spent, and remove recognized repeat lines without expanding or changing the prose. */
 export function freshDescription(description: string | null): string | null {
   const lines = (description ?? '').split('\n')
