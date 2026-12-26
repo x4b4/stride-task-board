@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- CSV and calendar exports count prerequisites outside the file instead of exposing their titles. Included task titles and notes stay readable.
+
 - Undoing a reset or backup restore no longer replaces newer board settings or a board saved in another tab.
 
 - Moving task dates into order respects other dated prerequisites too, so the moved tasks don't get a new impossible schedule.

@@ -992,8 +992,8 @@ test('export only visible selected tasks, with each task once and readable depen
   let csv = await exportSelection()
   expect(csv.match(/"Keyboard shortcuts for the whole board","In Progress"/g)).toHaveLength(1)
   expect(csv).toContain('"Let people reorder labels","To Do"')
-  expect(csv).toContain('Waiting on Fix drag flicker in Safari')
-  expect(csv).not.toContain('"Fix drag flicker in Safari","In Progress"')
+  expect(csv).toContain('Waiting on 1 task outside export')
+  expect(csv).not.toContain('Fix drag flicker in Safari')
   expect(csv).not.toContain('Weekly digest email')
   await expect(board.getByText('2 selected')).toBeVisible()
 

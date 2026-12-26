@@ -1,4 +1,4 @@
-import { withoutIds } from './checklist'
+import { exportDescription } from './checklist'
 import type { Task } from './types'
 
 /** Unfinished tasks with a due date: the ones a calendar can hold. */
@@ -23,12 +23,14 @@ function fold(line: string): string {
   return out
 }
 
-/** An iCalendar file (RFC 5545) with an all-day event per task. Steady UIDs let calendar apps update a task instead of adding it again. `all` names tasks others wait on. */
+/** An iCalendar file (RFC 5545) with an all-day event per task. Steady UIDs let calendar apps update a task instead of adding it again. `all` counts dependencies outside the exported events. */
 export function tasksIcs(tasks: Task[], all = tasks, now = new Date()): string {
-  const titles = new Map(all.map((t) => [t.id, t.title]))
+  const included = forCalendar(tasks)
+  const titles = new Map(included.map((t) => [t.id, t.title]))
+  const known = new Set(all.map((t) => t.id))
   const stamp = now.toISOString().replace(/[-:]|\.\d+/g, '')
-  const events = forCalendar(tasks).flatMap((t) => {
-    const notes = withoutIds(t.description, (id) => titles.get(id))
+  const events = included.flatMap((t) => {
+    const notes = exportDescription(t.description, titles, known)
     return [
       'BEGIN:VEVENT',
       `UID:${t.id}@stride`,

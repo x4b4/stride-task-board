@@ -21,6 +21,26 @@ describe('task CSV', () => {
       [person('m1', '+Mia')], [person('l1', '－Label')])
     expect(csv).toBe(header + '"\'  =1+1","In Progress","High","","\'+Mia","\'－Label","\'\t@SUM(1)","2"\r\n')
   })
+  it('counts dependencies outside the exported rows without exposing their titles or ids', () => {
+    const visible = { ...task, id: 'visible-id', title: 'Visible, “budget”' }
+    const hidden = { ...task, id: 'hidden-id', title: 'Confidential dependency' }
+    const second = { ...task, id: 'second-hidden-id', title: 'Another private task' }
+    const selected = { ...task, description: 'Notes\n- [ ] Step\nWaiting on #visible-id, #hidden-id, #missing-id\nWaiting on #hidden-id, #second-hidden-id' }
+    const csv = tasksCsv([selected, visible], [], [], [selected, visible, hidden, second])
+    expect(csv).toContain('Notes\n- [ ] Step\nWaiting on Visible, “budget”; 2 tasks outside export')
+    expect(csv).not.toMatch(/Confidential dependency|Another private task|hidden-id|visible-id|missing-id/)
+    const full = tasksCsv([selected, visible, hidden, second], [], [])
+    expect(full).toContain('Waiting on Visible, “budget”; Confidential dependency; Another private task')
+    expect(full).not.toContain('outside export')
+    expect(full).not.toContain('hidden-id')
+  })
+  it('keeps literal code and notes, but omits deleted metadata references', () => {
+    const hidden = { ...task, id: 'hidden-id', title: 'Private dependency' }
+    const description = 'Example:\n```text\nWaiting on #sample-id\n```\n- [x] Keep this\nWaiting on #hidden-id, #deleted-id'
+    const csv = tasksCsv([{ ...task, description }], [], [], [task, hidden])
+    expect(csv).toContain('Example:\n```text\nWaiting on #sample-id\n```\n- [x] Keep this\nWaiting on 1 task outside export')
+    expect(csv).not.toMatch(/Private dependency|hidden-id|deleted-id/)
+  })
   it('handles empty results and optional fields', () => {
     expect(tasksCsv([], [], [])).toBe(header)
     expect(tasksCsv([{ ...task, title: 'Blank', due_date: null, description: null }], [], []))

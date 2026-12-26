@@ -146,7 +146,7 @@ Calendar view shows the month, with each task on its due date. Search and filter
 - **Change a date:** drag a task to another day. A message lets you undo it. Without a mouse, open the task and change its due date there.
 - **Add a task:** use the **+** on a day. The due date is filled in for you.
 - **Busy days** show the first three tasks. **More** shows the rest.
-- **Use your own calendar app:** **Export** saves unfinished tasks from every month as a calendar file (.ics). Open or import it in Apple, Google or Outlook Calendar. It's a copy, so later changes in Stride need a new export.
+- **Use your own calendar app:** **Export** saves unfinished tasks from every month as a calendar file (.ics). Open or import it in Apple, Google or Outlook Calendar. It's a copy, so later changes in Stride need a new export. Tasks outside the calendar file are counted, not named in dependencies.
 - **Plan tasks without a due date:** drag them from the strip above the days onto a day. Drag a task back to the strip to take its date off. On a phone, tap **without a due date** to list them.
 - **Plan for me** gives those tasks a weekday. Pick the most work each person should have in a day. It counts tasks that already have a date, starts with high priority, and puts a task after the ones it waits on. One with no **Time needed** counts as 25 minutes. After noon it starts with the next day. One **Undo** takes all the dates off. Search or filter first to plan only some tasks. Circular waits and tasks with undated prerequisites outside the plan stay undated.
 
@@ -205,7 +205,7 @@ When a task waits on another, **Board options** has a **Task map**. Tasks on the
 
 ## Exporting tasks
 
-Open **Board options** (the three dots at the bottom of the sidebar), then **Export tasks (CSV)**. Search and filter first to narrow the export. Each matching task appears once, even if it is grouped under several people or labels. The file includes titles, status, priority, due dates, people, labels, descriptions (including checklist text) and comment counts. It works on both demo and guest boards, regardless of view. The file is for spreadsheets and reports, not for restoring your board. In List view, choose **Select**, tick tasks, then **Export CSV** to download only that selection.
+Open **Board options** (the three dots at the bottom of the sidebar), then **Export tasks (CSV)**. Search and filter first to narrow the export. Each matching task appears once, even if it is grouped under several people or labels. The file includes titles, status, priority, due dates, people, labels, descriptions (including checklist text) and comment counts. It works on both demo and guest boards, regardless of view. Dependencies outside the file are counted without names. The file is for spreadsheets and reports, not for restoring your board. In List view, choose **Select**, tick tasks, then **Export CSV** to download only that selection.
 
 ## Printing
 

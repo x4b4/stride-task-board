@@ -25,9 +25,20 @@ describe('calendar file', () => {
   })
   it('names the tasks it waits on instead of their ids', () => {
     const other = { ...task, id: '0b6f1c1e-8f0b-4c53-9a53-0d7a7c1f2a11', title: 'Set a budget' }
-    const ics = tasksIcs([{ ...task, description: `Waiting on #${other.id}` }], [task, other], now)
+    const ics = tasksIcs([{ ...task, description: `Waiting on #${other.id}` }, other], undefined, now)
     expect(ics).toContain('DESCRIPTION:Waiting on Set a budget')
-    expect(ics).not.toContain(other.id)
+    expect(ics).not.toContain(`#${other.id}`)
+  })
+  it('counts existing prerequisites outside exported events even when a matching task is undated or completed', () => {
+    const visible = { ...task, id: 'visible-event', title: 'Visible, budget; review' }
+    const hidden = { ...task, id: 'private-event', title: 'Confidential dependency' }
+    const undated = { ...task, id: 'private-undated', title: 'Undated private task', due_date: null }
+    const done = { ...task, id: 'private-done', title: 'Finished private task', status: 'done' as const }
+    const selected = { ...task, description: 'Notes\n- [ ] Step\nWaiting on #visible-event, #private-event, #private-undated\nWaiting on #private-event, #private-done, #deleted' }
+    const ics = unfold(tasksIcs([selected, visible, undated, done], [selected, visible, hidden, undated, done], now))
+    expect(ics).toContain('DESCRIPTION:Notes\\n- [ ] Step\\nWaiting on Visible\\, budget\\; review\\; 3 tasks outside export')
+    expect(ics).not.toMatch(/Confidential dependency|Undated private task|Finished private task|private-event|private-undated|private-done|#visible-event|#deleted/)
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2)
   })
   it('folds long lines at 75 bytes without splitting a character', () => {
     const title = 'Café 🎉 日本語 '.repeat(20)
