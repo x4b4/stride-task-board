@@ -24,23 +24,26 @@ export function CreateTaskModal({ initialStatus, initialDue, initialText, return
   const { data: labels = [] } = useLabels()
   const create = useCreateTask()
 
-  const [title, setTitle] = useState(initialText?.title || draft?.title || '')
-  const [description, setDescription] = useState((initialText?.title ? initialText.description : draft?.description) ?? '')
+  // An app-icon shortcut or incoming share is a separate task, not a continuation of a draft.
+  const previous = initialText === undefined ? draft : null
+  const [title, setTitle] = useState(initialText?.title ?? previous?.title ?? '')
+  const [description, setDescription] = useState(initialText?.description ?? previous?.description ?? '')
   const [status, setStatus] = useState<Status>(initialStatus)
-  const [priority, setPriority] = useState<Priority>(draft?.priority ?? 'normal')
-  const [dueDate, setDueDate] = useState<string | null>(initialDue ?? draft?.dueDate ?? null)
-  const [repeat, setRepeat] = useState<Repeat | undefined>(draft?.repeat)
-  const [estimate, setEstimate] = useState<number | undefined>(draft?.estimate)
-  const [assigneeIds, setAssigneeIds] = useState<string[]>(draft?.assigneeIds ?? [])
-  const [labelIds, setLabelIds] = useState<string[]>(draft?.labelIds ?? [])
+  const [priority, setPriority] = useState<Priority>(previous?.priority ?? 'normal')
+  const [dueDate, setDueDate] = useState<string | null>(initialDue ?? previous?.dueDate ?? null)
+  const [repeat, setRepeat] = useState<Repeat | undefined>(previous?.repeat)
+  const [estimate, setEstimate] = useState<number | undefined>(previous?.estimate)
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(previous?.assigneeIds ?? [])
+  const [labelIds, setLabelIds] = useState<string[]>(previous?.labelIds ?? [])
 
   // Closing by accident keeps what was typed for next time; creating or cancelling clears it.
   const finish = () => {
-    draft = null
+    if (initialText === undefined) draft = null
     onClose()
   }
   const dismiss = () => {
-    draft = title.trim() || description.trim() ? { title, description, priority, dueDate, repeat, estimate, assigneeIds, labelIds } : null
+    if (create.isPending) return
+    if (initialText === undefined) draft = title.trim() || description.trim() ? { title, description, priority, dueDate, repeat, estimate, assigneeIds, labelIds } : null
     onClose()
   }
 
@@ -123,7 +126,7 @@ export function CreateTaskModal({ initialStatus, initialDue, initialText, return
         </div>
 
         <footer className="flex items-center justify-end gap-2 rounded-b-2xl border-t border-line px-5 py-3">
-          <Button variant="ghost" onClick={finish}>
+          <Button variant="ghost" onClick={finish} disabled={create.isPending}>
             Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!canSubmit}>

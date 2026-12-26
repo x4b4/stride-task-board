@@ -25,7 +25,7 @@ const EXAMPLE = `- Book the venue friday
 let draft = ''
 
 /** Turns a pasted or typed list into tasks, showing what each line becomes before anything is added. */
-export function AddListModal({ initialStatus, initialText, shared = false, onClose }: { initialStatus: Status; initialText?: string; /** Opened from a link of tasks, so there's nothing to type. */ shared?: boolean; onClose: () => void }) {
+export function AddListModal({ initialStatus, initialText, shared = false, isolated = false, onClose }: { initialStatus: Status; initialText?: string; /** Opened from a link of tasks, so there's nothing to type. */ shared?: boolean; isolated?: boolean; onClose: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const { create, saving } = useCreateTasks()
@@ -60,12 +60,12 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
 
   // Closing by accident keeps the list for next time; adding it or cancelling clears it.
   const finish = () => {
-    if (!shared) draft = ''
+    if (!shared && !isolated) draft = ''
     onClose()
   }
   const dismiss = () => {
     if (saving) return // or a line that couldn't be saved would go unnoticed
-    if (!shared) draft = text.trim() ? text : ''
+    if (!shared && !isolated) draft = text.trim() ? text : ''
     onClose()
   }
   const submit = async () => {

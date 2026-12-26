@@ -148,7 +148,7 @@ function Workspace({ userId }: { userId: string }) {
   const [carried, setCarried] = useState<Carried | null>(null)
   const [creating, setCreating] = useState<{ status: Status; due?: string; text?: SharedIn; opener?: HTMLElement } | null>(null)
   const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
-  const [listing, setListing] = useState<{ status: Status; text?: string; shared?: boolean } | null>(null)
+  const [listing, setListing] = useState<{ status: Status; text?: string; shared?: boolean; isolated?: boolean } | null>(null)
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
   const openTasks = useCallback(async (hash: string) => {
     const text = await readShare(hash)
@@ -164,6 +164,7 @@ function Workspace({ userId }: { userId: string }) {
     },
     (file) => void readListFile(file).then((read) => ('error' in read ? toast.error(read.error) : setListing({ status: 'todo', text: read.text }))),
   )
+  const [incoming, setIncoming] = useState<SharedIn[]>([])
   useEffect(() => {
     const openShare = () => {
       const { hash } = location
@@ -172,9 +173,7 @@ function Workspace({ userId }: { userId: string }) {
       // Off the address first, so a reload doesn't offer the same tasks again.
       history.replaceState(null, '', location.pathname + location.search)
       if (!isNew) return void openTasks(hash)
-      const text = readNewTask(hash)
-      if (text.list) setListing({ status: 'todo', text: text.list })
-      else setCreating({ status: 'todo', text })
+      setIncoming((queued) => [...queued, readNewTask(hash)])
     }
     openShare()
     window.addEventListener('hashchange', openShare)
@@ -261,6 +260,20 @@ function Workspace({ userId }: { userId: string }) {
   const anyOpen = visibleTasks.some((t) => t.status !== 'done')
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
+  const dialogOpen = !!(commandOpen || shortcutsOpen || updateOpen || finishedOpen || map || catchingUp ||
+    choosing || creating || listing || openTask || focused)
+  // A share may arrive in an already-open window. Let the current dialog finish
+  // rather than replacing its fields (or stacking a second dialog on top of it).
+  useEffect(() => {
+    if (!incoming.length || dialogOpen) return
+    const timer = window.setTimeout(() => {
+      const [text, ...remaining] = incoming
+      setIncoming(remaining)
+      if (text.list) setListing({ status: 'todo', text: text.list, isolated: true })
+      else setCreating({ status: 'todo', text })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [incoming, dialogOpen])
   const place = focused && focusPlace(focusQueue, focused.id, (id) => allTasks.some((t) => t.id === id && t.status !== 'done'))
   const sessionTask = session && allTasks.find((t) => t.id === session.taskId && t.status !== 'done')
   // Don't erase a session while the board is still loading or unavailable.
@@ -557,13 +570,13 @@ function Workspace({ userId }: { userId: string }) {
       {map && <TaskMapDialog tasks={allTasks} waiting={waiting} taskId={map.taskId} onOpenTask={(id) => (setMap(null), setOpenTaskId(id))} onClose={() => setMap(null)} />}
       {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
       {choosing && <WhatNowDialog tasks={visibleTasks} waiting={waiting} onStart={(ids) => (setChoosing(false), focusOn(ids))} onClose={() => setChoosing(false)} />}
-      {creating && <CreateTaskModal key={creating.text?.title} initialStatus={creating.status} initialDue={creating.due} initialText={creating.text} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
+      {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} initialText={creating.text} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
       {bringingIn && (
         <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-canvas/80">
           <p className="font-display text-[20px] font-bold">Drop to add tasks</p>
         </div>
       )}
-      {listing && <AddListModal key={listing.text} initialStatus={listing.status} initialText={listing.text} shared={listing.shared} onClose={() => setListing(null)} />}
+      {listing && <AddListModal key={listing.text} initialStatus={listing.status} initialText={listing.text} shared={listing.shared} isolated={listing.isolated} onClose={() => setListing(null)} />}
       {menuTask && taskMenu && (
         <TaskMenu
           key={menuTask.id}

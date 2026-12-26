@@ -206,6 +206,8 @@ Choose **Print tasks** in Board options, or press `⌘P` / `Ctrl+P`, for a list 
 
 In Chrome or Edge, choose **Install Stride** in Board options. It opens in its own window with the same board. On Android and Windows, hold or right-click its icon for **New task**.
 
+On the installed demo, share a link or note from Android apps into Stride and review it before adding tasks. Existing drafts stay separate.
+
 In Safari on an iPhone, use **Share**, then **Add to Home Screen**. That copy keeps its own board, so bring yours over with [a backup](#backing-up).
 
 ## Backing up

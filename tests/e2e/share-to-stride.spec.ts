@@ -2,6 +2,11 @@ import { column, expect, test } from './helpers'
 import { shareTo } from './share-to-stride'
 
 test('a page shared from another app becomes a task once you say so', async ({ board, context }) => {
+  const manifest = await board.evaluate(async () => (await fetch(document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href)).json())
+  expect(manifest.share_target).toEqual({
+    action: 'share', method: 'POST', enctype: 'multipart/form-data',
+    params: { title: 'title', text: 'text', url: 'url' },
+  })
   const asked: string[] = []
   context.on('request', (r) => { if (!r.serviceWorker() && r.method() === 'GET') asked.push(r.url()) })
   await shareTo(board, { title: 'Best hikes', text: 'https://example.com/hikes' })

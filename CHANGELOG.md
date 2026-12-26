@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Shared tasks open with fresh fields, wait for any open dialog and leave existing drafts alone. Only the demo advertises the Android share target.
+
 - Saving, removing or undoing a list template from an old tab no longer overwrites a newer saved list.
 
 - Dropping a file imports its contents instead of a companion file path. Pasting spreadsheet cells still uses the text.
