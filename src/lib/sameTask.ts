@@ -1,8 +1,14 @@
 import type { Status, Task } from './types'
 
-/** A title without its capitals, accents, spacing and punctuation. Empty when nothing else is left. */
-export const titleKey = (title: string) =>
-  title.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? ''
+/**
+ * Ignore case, ordinary separators and Latin accents, but keep marks in other scripts
+ * and punctuation that changes a name or expression (C#, C++, node.js, 5%, !=, etc).
+ */
+export const titleKey = (title: string) => {
+  const normalized = title.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').toLowerCase()
+  if (!/[\p{L}\p{N}]/u.test(normalized)) return ''
+  return normalized.match(/[\p{L}\p{N}\p{M}]+(?:[.:?!][\p{L}\p{N}\p{M}]+)*|!={1,2}|[\p{S}#@/\\_%&*=|]+/gu)?.join(' ') ?? ''
+}
 
 /**
  * Finds the task on the board with the same title, unfinished ones first. A finished one only counts

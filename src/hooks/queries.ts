@@ -482,7 +482,8 @@ export function useCreateTasks() {
         qc.setQueryData<Task[]>(keys.tasks, (cur = []) => [...cur, ...created.filter((t) => !cur.some((c) => c.id === t.id))])
         void qc.invalidateQueries({ queryKey: keys.tasks })
         const undo = changes.add(countTasks(created.length), () => undoCreate(created, qc.getQueryData<Task[]>(keys.tasks), remove))
-        undo.toast = toast.success(`${countTasks(created.length)} added`, { action: undoAction(undo) })
+        // The list stays open if a write failed; keep its Retry/Add button clear on a phone.
+        undo.toast = toast.success(`${countTasks(created.length)} added`, { action: undoAction(undo), position: unsaved.length ? 'top-right' : undefined })
       }
       setSaving(false)
       return unsaved

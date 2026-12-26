@@ -14,6 +14,28 @@ describe('tasks already on the board', () => {
     expect(titleKey('Call Sam 1')).not.toBe(titleKey('Call Sam 2'))
     expect(titleKey('予約する')).toBe('予約する')
   })
+  it('keeps meaningful code punctuation and symbols distinct', () => {
+    const find = sameTitles([
+      task('a', 'Run C# tests', 'todo'),
+      task('b', 'Review 5%', 'todo'),
+      task('c', 'Update Node.js', 'todo'),
+      task('d', 'Check x!=y', 'todo'),
+    ])
+    expect(find('run c++ tests', 'todo')).toBeUndefined()
+    expect(find('run c tests', 'todo')).toBeUndefined()
+    expect(find('review 5', 'todo')).toBeUndefined()
+    expect(find('update node js', 'todo')).toBeUndefined()
+    expect(find('check x=y', 'todo')).toBeUndefined()
+    expect(find('RUN C# TESTS!', 'todo')?.id).toBe('a')
+    expect(find('Update Node.js.', 'todo')?.id).toBe('c')
+  })
+  it('preserves meaningful combining marks outside Latin text', () => {
+    const find = sameTitles([task('a', 'काम', 'todo'), task('b', 'ภาษาไทย', 'todo')])
+    expect(find('कम', 'todo')).toBeUndefined()
+    expect(find('काम!', 'todo')?.id).toBe('a')
+    expect(titleKey('ก่า')).not.toBe(titleKey('กา'))
+    expect(titleKey('Book the Cafe\u0301!')).toBe('book the cafe')
+  })
   it('never matches titles with no letters or numbers', () => {
     expect(sameTitles([task('a', '🎉', 'todo')])('🔥', 'todo')).toBeUndefined()
     expect(sameTitles([task('a', '???', 'todo')])('', 'todo')).toBeUndefined()

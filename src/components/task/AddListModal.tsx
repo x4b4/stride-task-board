@@ -87,6 +87,8 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
     if (unsaved.length === 0) return finish()
     // Only what's missing stays, so trying again can't add anything twice.
     setText([...(table ? [table.header] : []), ...unsaved.map((t) => t.source)].join('\n'))
+    // The remaining rows were already chosen. A newly saved task may now share their title.
+    setOnlyNew(false)
     setBefore(null)
     setFailed(true)
   }
