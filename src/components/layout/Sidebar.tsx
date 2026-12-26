@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, MonitorDown, Moon, PanelLeftClose, Pencil, Plus, Printer, RotateCcw, Rows3, Search, Sun, Upload, Workflow, X } from 'lucide-react'
+import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, MonitorDown, Moon, PanelLeftClose, Pencil, Plus, Printer, RotateCcw, Rows3, TableRowsSplit, Search, Sun, Upload, Workflow, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
@@ -41,13 +41,15 @@ interface SidebarProps {
   onExportTasks?: () => void
   onPrint?: () => void
   smallCards: boolean
+  /** Left out when the board already has rows. */
+  onAddRows?: () => void
   /** Left out when the board isn't on show. */
   onChangeCards?: () => void
   onClose?: () => void
   onHide?: () => void
 }
 
-export function Sidebar({ tasks, filters, onFiltersChange, carried, onOpenMenu, onAddList, onStatusUpdate, onOpenFinished, onOpenMap, onOpenShortcuts, onExportTasks, onPrint, smallCards, onChangeCards, onClose, onHide }: SidebarProps) {
+export function Sidebar({ tasks, filters, onFiltersChange, carried, onOpenMenu, onAddList, onStatusUpdate, onOpenFinished, onOpenMap, onOpenShortcuts, onExportTasks, onPrint, smallCards, onChangeCards, onAddRows, onClose, onHide }: SidebarProps) {
   const counts = useMemo(() => openCounts(tasks), [tasks])
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -83,7 +85,7 @@ export function Sidebar({ tasks, filters, onFiltersChange, carried, onOpenMenu, 
         <LabelSection carried={carried} counts={counts} filters={filters} onFiltersChange={onFiltersChange} />
       </div>
 
-      <GuestFooter onAddList={onAddList} onStatusUpdate={onStatusUpdate} onOpenMap={onOpenMap} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} onPrint={onPrint} smallCards={smallCards} onChangeCards={onChangeCards} />
+      <GuestFooter onAddList={onAddList} onStatusUpdate={onStatusUpdate} onOpenMap={onOpenMap} onOpenShortcuts={onOpenShortcuts} onExportTasks={onExportTasks} onPrint={onPrint} smallCards={smallCards} onChangeCards={onChangeCards} onAddRows={onAddRows} />
     </div>
   )
 }
@@ -551,7 +553,7 @@ async function downloadBackup() {
   toast.success('Backup saved', { description: 'It’s in your downloads.' })
 }
 
-function GuestFooter({ onAddList, onStatusUpdate, onOpenMap, onOpenShortcuts, onExportTasks, onPrint, smallCards, onChangeCards }: Pick<SidebarProps, 'onAddList' | 'onStatusUpdate' | 'onOpenMap' | 'onOpenShortcuts' | 'onExportTasks' | 'onPrint' | 'smallCards' | 'onChangeCards'>) {
+function GuestFooter({ onAddList, onStatusUpdate, onOpenMap, onOpenShortcuts, onExportTasks, onPrint, smallCards, onChangeCards, onAddRows }: Pick<SidebarProps, 'onAddList' | 'onStatusUpdate' | 'onOpenMap' | 'onOpenShortcuts' | 'onExportTasks' | 'onPrint' | 'smallCards' | 'onChangeCards' | 'onAddRows'>) {
   const { state, startNewGuest } = useGuestSession()
   const { theme, toggle } = useTheme()
   const install = useInstall()
@@ -608,6 +610,11 @@ function GuestFooter({ onAddList, onStatusUpdate, onOpenMap, onOpenShortcuts, on
               {onChangeCards && (
                 <MenuButton icon={<Rows3 className="size-4" />} onClick={() => (close(), onChangeCards())}>
                   {smallCards ? 'Full cards' : 'Small cards'}
+                </MenuButton>
+              )}
+              {onAddRows && (
+                <MenuButton icon={<TableRowsSplit className="size-4" />} onClick={() => (close(), onAddRows())}>
+                  Board in rows
                 </MenuButton>
               )}
               <MenuButton icon={<ListPlus className="size-4" />} onClick={() => (close(), onAddList())}>

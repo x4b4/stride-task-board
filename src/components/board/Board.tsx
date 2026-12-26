@@ -20,8 +20,8 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { getEventCoordinates } from '@dnd-kit/utilities'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useBulkUpdate, useDeleteTasks } from '../../hooks/queries'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useBulkUpdate } from '../../hooks/queries'
 import { STATUS_META } from '../../lib/constants'
 import { readColumnLimits, writeColumnLimits } from '../../lib/columnLimits'
 import { readFoldedColumns, writeFoldedColumns } from '../../lib/foldedColumns'
@@ -30,7 +30,7 @@ import { between } from '../../lib/position'
 import { STATUSES, type NewTask, type Status, type Task } from '../../lib/types'
 import type { OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { Column } from './Column'
-import { SelectionBar } from './SelectionBar'
+import { BoardSelection } from './BoardSelection'
 import { DragPreviewCard, type CardLookups } from './TaskCard'
 
 type ColumnMap = Record<Status, string[]>
@@ -57,7 +57,7 @@ function findColumn(cols: ColumnMap, id: UniqueIdentifier): Status | undefined {
   return STATUSES.find((s) => cols[s].includes(String(id)))
 }
 
-interface BoardProps extends CardLookups {
+export interface BoardProps extends CardLookups {
   workspaceId: string
   /** Tasks after search/filters — what's rendered. */
   tasks: Task[]
@@ -307,15 +307,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
 
   // Only cards on screen count, so a filter or a fold can never leave you changing tasks you can't see.
   const onScreen = STATUSES.filter((s) => !isFolded(s)).flatMap((s) => (s === 'done' ? columns[s].slice(0, visibleDone) : columns[s])).map((id) => taskById.get(id)).filter((t): t is Task => !!t)
-  const selected = onScreen.filter((t) => ticked?.has(t.id))
   const bulkUpdate = useBulkUpdate()
-  const deleteTasks = useDeleteTasks()
-  const selectAllRef = useRef<HTMLInputElement>(null)
-  const partly = selected.length > 0 && selected.length < onScreen.length
-  useEffect(() => {
-    // A half-ticked box can only be set from code.
-    if (selectAllRef.current) selectAllRef.current.indeterminate = partly
-  }, [partly, ticked])
 
   const activeTask = activeId ? taskById.get(activeId) : undefined
 
@@ -339,23 +331,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
       }}
     >
       <div className="flex h-full flex-col">
-        {ticked && (
-          <div className="shrink-0 px-4 sm:px-6">
-            <SelectionBar
-              selected={selected}
-              total={onScreen.length}
-              members={[...members.values()]}
-              labels={[...labels.values()]}
-              selectAllRef={selectAllRef}
-              onSelectAll={(on) => onTickedChange(new Set(on ? onScreen.map((t) => t.id) : []))}
-              onChange={(change, done) => bulkUpdate(selected, change, done)}
-              onFocus={onFocusTasks}
-              onExport={onExportTasks ? () => onExportTasks(selected) : undefined}
-              onDelete={() => (deleteTasks(selected), onTickedChange(null))}
-              onClose={() => onTickedChange(null)}
-            />
-          </div>
-        )}
+        {ticked && <BoardSelection tasks={onScreen} members={members} labels={labels} ticked={ticked} onTickedChange={onTickedChange} onFocusTasks={onFocusTasks} onExportTasks={onExportTasks} />}
         <div className="scrollbar-thin flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:gap-4 sm:px-6 sm:pb-6">
           {STATUSES.map((status) => (
             <Column

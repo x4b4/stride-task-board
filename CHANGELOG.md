@@ -20,6 +20,8 @@
 
 ### Added
 
+- **Board in rows** splits the board by person, priority or label. Drag a card to another row to change that too. Find it in Board options.
+
 - Install Stride from **Board options**. On Android, you can then share a page or note to it from other apps.
 
 - Rename a task right on the board or list: press `R`, or choose **Rename** in its menu.
