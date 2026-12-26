@@ -18,6 +18,8 @@ src/
   hooks/
     queries.ts         Every read and write the UI makes
     useBringIn         Text and files pasted or dropped on the board
+    useFloatingWindow  A small window on top of other apps, for the focus timer
+    useFocusClock      The focus timer's time left
     useGuestSession    Starts the guest session and exposes its state
     useOpenTask        Which task is open, kept in the address
     useTheme           Light and dark

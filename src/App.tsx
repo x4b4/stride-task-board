@@ -20,12 +20,14 @@ import { Sidebar } from './components/layout/Sidebar'
 import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
 import { AddListModal } from './components/task/AddListModal'
 import { CreateTaskModal } from './components/task/CreateTaskModal'
+import { FloatingTimer } from './components/task/FloatingTimer'
 import { FocusResume, FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
-import { canUndo, undoLast, useAddSpent, useBulkUpdate, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
+import { canUndo, undoLast, useAddSpent, useBulkUpdate, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useSetStatus, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useBringIn } from './hooks/useBringIn'
+import { useFloatingWindow } from './hooks/useFloatingWindow'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { SearchWords } from './hooks/useSearchWords'
@@ -39,7 +41,8 @@ import type { Point } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
 import { chimeAt } from './lib/chime'
-import { countTime, focusPlace, readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
+import { parseDescription } from './lib/checklist'
+import { countTime, focusLengths, focusPlace, newTimer, readFocusSession, saveFocusSession, type FocusSession, type FocusTimer } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
 import { linkHash, MAX_FILE, readListFile } from './lib/listFile'
 import { isShareHash, readShare } from './lib/shareLink'
@@ -238,6 +241,7 @@ function Workspace({ userId }: { userId: string }) {
   }, [])
   const [session, setSession] = useState<FocusSession | null>(() => readFocusSession(userId))
   const addSpent = useAddSpent()
+  const setStatus = useSetStatus()
   /** Adds the time focused so far to the task. */
   const count = useCallback((s: FocusSession): FocusSession => {
     const { minutes, timer } = countTime(s.timer, Date.now())
@@ -281,8 +285,18 @@ function Workspace({ userId }: { userId: string }) {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [incoming, dialogOpen])
-  const place = focused && focusPlace(focusQueue, focused.id, (id) => allTasks.some((t) => t.id === id && t.status !== 'done'))
+  const placeOf = (id: string) => focusPlace(focusQueue, id, (other) => allTasks.some((t) => t.id === other && t.status !== 'done'))
+  const place = focused && placeOf(focused.id)
   const sessionTask = session && allTasks.find((t) => t.id === session.taskId && t.status !== 'done')
+  const setTimer = (taskId: string, timer: FocusTimer) => {
+    if (session && session.taskId !== taskId) count(session)
+    setSession(timer.endsAt === null ? count({ taskId, timer }) : { taskId, timer })
+  }
+  const floating = useFloatingWindow()
+  const { win: floatingWindow, close: closeFloating } = floating
+  useEffect(() => {
+    if (floatingWindow && !session) closeFloating()
+  }, [floatingWindow, closeFloating, session])
   // Don't erase a session while the board is still loading or unavailable.
   // Once a successful query shows it is finished or missing, count its time and clear it.
   const ended = !!session && tasksQuery.isSuccess && !sessionTask
@@ -630,10 +644,16 @@ function Workspace({ userId }: { userId: string }) {
         onSoundChange={(on) => (setSound(on), prefs.set(SOUND_KEY, on ? null : 'off'))}
         // Moving on ends this task's timer.
         onNext={() => (endSession(), setFocusId(place?.next ?? null))}
-        onTimerChange={(timer) => {
-          if (session && session.taskId !== focused.id) count(session)
-          setSession(timer.endsAt === null ? count({ taskId: focused.id, timer }) : { taskId: focused.id, timer })
-        }} onClose={closeFocus} />}
+        onFloat={floating.open && (() => floating.open!('Stride', { width: 320, height: 120 }).then(closeFocus, () => {}))}
+        onTimerChange={(timer) => setTimer(focused.id, timer)} onClose={closeFocus} />}
+      {floating.win && session && sessionTask && <FloatingTimer win={floating.win} task={sessionTask} timer={session.timer}
+        onTimerChange={(timer) => setTimer(sessionTask.id, timer)}
+        onDone={() => {
+          const next = allTasks.find((t) => t.id === placeOf(sessionTask.id)?.next)
+          endSession()
+          if (next) setSession({ taskId: next.id, timer: newTimer(focusLengths(parseDescription(next.description).estimate).first) })
+          setStatus(sessionTask, 'done')
+        }} />}
     </div>
   )
 }
