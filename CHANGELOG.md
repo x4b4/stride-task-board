@@ -18,6 +18,8 @@
 
 ### Added
 
+- Install Stride from **Board options**. On Android, you can then share a page or note to it from other apps.
+
 - Rename a task right on the board or list: press `R`, or choose **Rename** in its menu.
 
 - Save a list as a template, and start from it next time.

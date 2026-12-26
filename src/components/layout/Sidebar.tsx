@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, Moon, PanelLeftClose, Pencil, Plus, Printer, RotateCcw, Rows3, Search, Sun, Upload, Workflow, X } from 'lucide-react'
+import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, MonitorDown, Moon, PanelLeftClose, Pencil, Plus, Printer, RotateCcw, Rows3, Search, Sun, Upload, Workflow, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
@@ -12,6 +12,7 @@ import { todayISO } from '../../lib/dates'
 import { matchesDue, toggleIn } from '../../lib/filters'
 import { isDemo } from '../../lib/mode'
 import { countText, openCounts, type OpenCount } from '../../lib/openCounts'
+import { useInstall } from '../../lib/install'
 import { MOD } from '../../lib/platform'
 import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
 import { writeColumnLimits } from '../../lib/columnLimits'
@@ -553,6 +554,7 @@ async function downloadBackup() {
 function GuestFooter({ onAddList, onStatusUpdate, onOpenMap, onOpenShortcuts, onExportTasks, onPrint, smallCards, onChangeCards }: Pick<SidebarProps, 'onAddList' | 'onStatusUpdate' | 'onOpenMap' | 'onOpenShortcuts' | 'onExportTasks' | 'onPrint' | 'smallCards' | 'onChangeCards'>) {
   const { state, startNewGuest } = useGuestSession()
   const { theme, toggle } = useTheme()
+  const install = useInstall()
   const qc = useQueryClient()
   const [resetting, setResetting] = useState(false)
   const [restoring, setRestoring] = useState<File | null>(null)
@@ -617,6 +619,11 @@ function GuestFooter({ onAddList, onStatusUpdate, onOpenMap, onOpenShortcuts, on
               {onOpenMap && (
                 <MenuButton icon={<Workflow className="size-4" />} onClick={() => (close(), onOpenMap())}>
                   Task map
+                </MenuButton>
+              )}
+              {isDemo && install && (
+                <MenuButton icon={<MonitorDown className="size-4" />} onClick={() => (close(), install())}>
+                  Install Stride
                 </MenuButton>
               )}
               {isDemo && (
