@@ -33,6 +33,15 @@ describe('reading a list of tasks', () => {
     ])
     expect(read(list, { 'Plan party friday': ['friday'] }).tasks.map((t) => t.title)).toEqual(['Fix login', 'Plan party friday'])
   })
+  it('reads exact dates in a list, and leaves invalid dates or kept wording alone', () => {
+    const list = '- File report 2026-01-05\n- [x] Send bill 2028-02-29\n- Check release 2027-02-29\n- Review 2027-01-05'
+    expect(listedTasks(read(list, { 'Review 2027-01-05': ['2027-01-05'] }).tasks, 'todo', [])).toMatchObject([
+      { title: 'File report', due_date: '2026-01-05' },
+      { title: 'Send bill', status: 'done', due_date: '2028-02-29' },
+      { title: 'Check release 2027-02-29', due_date: null },
+      { title: 'Review 2027-01-05', due_date: null },
+    ])
+  })
   it('repeats a line that says how often, but not one that is already done', () => {
     const list = '- Water plants every friday\n  - Fern\n- [x] Take bins out every monday\n- Pay rent every month ~15m'
     const [plants, bins, rent] = listedTasks(read(list).tasks, 'todo', [])

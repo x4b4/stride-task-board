@@ -16,7 +16,7 @@ Click the board's name to change it. The name is remembered in this browser only
 
   | Type | To set |
   | --- | --- |
-  | `today`, `tomorrow`, `friday`, `in 3 days`, `next week` or `Jan 5` at the end | Due date |
+  | `today`, `tomorrow`, `friday`, `in 3 days`, `next week`, `Jan 5` or `2027-01-05` at the end | Due date |
   | `every day`, `every friday`, `every 2 weeks` or `every month` at the end | Repeat |
   | `#bug` | A label you already have |
   | `@mia` | A person on your board, by first name |
