@@ -44,6 +44,8 @@ Click the board's name to change it. The name is remembered in this browser only
 
 New tasks appear at the top of their column.
 
+If an unfinished task has the same title, Stride says **Already on your board**. You can still add it. In a list, **Leave out** drops every one at once.
+
 - **From another app:** [install Stride](#installing-stride) on Android, then pick it in the share menu of a web page or note. A page becomes a new task with its link. Several lines open the list window. Nothing is added until you say so, and what you share isn't sent anywhere.
 
 ## Moving and finishing tasks

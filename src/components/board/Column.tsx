@@ -2,15 +2,18 @@ import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { ChevronsLeft, ChevronsRight, Plus } from 'lucide-react'
 import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useTasks } from '../../hooks/queries'
 import { STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { formatEstimate, formatHours } from '../../lib/duration'
 import { totalEstimate, withEstimate } from '../../lib/estimate'
 import { parseQuickAdd, quickAddEstimate, quickAddFields, quickAddRepeat } from '../../lib/quickAdd'
 import { withRepeat } from '../../lib/repeat'
+import { sameTitles } from '../../lib/sameTask'
 import type { Sort } from '../../lib/sort'
 import { isList } from '../../lib/taskList'
 import type { NewTask, Status, Task } from '../../lib/types'
+import { OnBoard } from '../task/OnBoard'
 import { QuickAddMatches } from '../task/QuickAddMatches'
 import type { OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { StatusIcon } from '../ui/Badges'
@@ -218,6 +221,9 @@ function QuickAdd({ status, members, labels, onSubmit, onPasteList, onDone }: Qu
     () => parseQuickAdd(value, { members: [...members.values()], labels: [...labels.values()], keep, done: status === 'done' }),
     [value, members, labels, keep, status],
   )
+  const { data: board = [] } = useTasks()
+  const find = useMemo(() => sameTitles(board), [board])
+  const same = find(title, status)
   const submit = () => {
     if (title) onSubmit({ title, status, description: withEstimate(withRepeat(null, quickAddRepeat(matches)), quickAddEstimate(matches)), ...quickAddFields(matches) })
     setValue('')
@@ -270,8 +276,9 @@ function QuickAdd({ status, members, labels, onSubmit, onPasteList, onDone }: Qu
           <QuickAddMatches matches={matches} label="Added to the task" onKeep={(raw) => setKeep([...keep, raw])} />
         </div>
       )}
+      <p role="status" className="px-1 text-[12px]">{same && <OnBoard task={same} />}</p>
       <p id="quick-add-hint" className="px-1 text-[12px] text-ink-3">
-        {matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try ending with “friday” or “every week”, or use #label, @name, !high or ~2h. You can also paste a list.'}
+        {same ? 'Enter adds another. Esc cancels.' : matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try ending with “friday” or “every week”, or use #label, @name, !high or ~2h. You can also paste a list.'}
       </p>
     </div>
   )

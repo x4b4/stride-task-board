@@ -1,20 +1,22 @@
 import { Bookmark, FileText, ListChecks, Plus, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { useCreateLabel, useCreateMember, useCreateTasks, useLabels, useMembers } from '../../hooks/queries'
+import { useCreateLabel, useCreateMember, useCreateTasks, useLabels, useMembers, useTasks } from '../../hooks/queries'
 import { countTasks } from '../../lib/bulk'
 import { STATUS_META, SWATCHES } from '../../lib/constants'
 import { readListFile, toList } from '../../lib/listFile'
 import { LIST_TEMPLATES } from '../../lib/listTemplates'
 import { MAX_TEMPLATE_NAME, MAX_TEMPLATE_TEXT, MAX_TEMPLATES, readTemplates, removeTemplate, sameName, sameTemplate, saveTemplate, type ListTemplate } from '../../lib/myTemplates'
 import { MOD } from '../../lib/platform'
+import { sameTitles } from '../../lib/sameTask'
 import { MAX_LIST, parseTaskList, statusOf } from '../../lib/taskList'
 import { parseTaskTable } from '../../lib/taskTable'
-import type { Status } from '../../lib/types'
+import type { Status, Task } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
 import { StatusPicker } from './fields'
+import { OnBoard } from './OnBoard'
 import { QuickAddMatches } from './QuickAddMatches'
 
 const EXAMPLE = `- Book the venue friday
@@ -28,6 +30,7 @@ let draft = ''
 export function AddListModal({ initialStatus, initialText, shared = false, isolated = false, onClose }: { initialStatus: Status; initialText?: string; /** Opened from a link of tasks, so there's nothing to type. */ shared?: boolean; isolated?: boolean; onClose: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
+  const { data: board = [] } = useTasks()
   const { create, saving } = useCreateTasks()
   const createLabel = useCreateLabel()
   const createMember = useCreateMember()
@@ -38,6 +41,10 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
   /** Recognized words to leave in a title, by line. */
   const [keep, setKeep] = useState<Record<string, string[]>>({})
   const [failed, setFailed] = useState(false)
+  /** Leaves out the tasks that are on the board already. */
+  const [onlyNew, setOnlyNew] = useState(false)
+  /** The board as it was before adding, so tasks being added don't count as being there already. */
+  const [before, setBefore] = useState<Task[] | null>(null)
   const [fileError, setFileError] = useState('')
   /** How many cards a Trello board had, when that's more than fit. */
   const [cards, setCards] = useState(start.cards)
@@ -46,10 +53,15 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
   const file = useRef<HTMLInputElement>(null)
 
   const table = useMemo(() => parseTaskTable(text, { members, labels }), [text, members, labels])
-  const { tasks, headings } = useMemo(
+  const { tasks: listed, headings } = useMemo(
     () => (table ? { tasks: table.tasks, headings: [] } : parseTaskList(text, { members, labels, keep, defaultStatus: status })),
     [table, text, members, labels, keep, status],
   )
+  const find = useMemo(() => sameTitles(before ?? board), [before, board])
+  const same = listed.map((t) => find(t.title, statusOf(t, status)))
+  const repeats = same.filter(Boolean).length
+  const rows = listed.map((task, i) => ({ task, on: same[i] })).filter((row) => !onlyNew || !row.on)
+  const tasks = rows.map((row) => row.task)
   const tooMany = tasks.length > MAX_LIST
   const canSubmit = tasks.length > 0 && !tooMany && !saving && !naming
   const missing = table?.missing ?? { labels: [], people: [] }
@@ -70,10 +82,12 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
   }
   const submit = async () => {
     if (!canSubmit) return
+    setBefore(board)
     const unsaved = await create(tasks, status)
     if (unsaved.length === 0) return finish()
     // Only what's missing stays, so trying again can't add anything twice.
     setText([...(table ? [table.header] : []), ...unsaved.map((t) => t.source)].join('\n'))
+    setBefore(null)
     setFailed(true)
   }
   const addNames = async () => {
@@ -196,7 +210,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
 
         {tasks.length > 0 && (
           <ul aria-label="Tasks to add" tabIndex={0} className="scrollbar-thin mx-5 mt-4 max-h-[34vh] divide-y divide-line overflow-y-auto rounded-xl border border-line">
-            {tasks.slice(0, MAX_LIST).map((t, i) => (
+            {rows.slice(0, MAX_LIST).map(({ task: t, on }, i) => (
               <li key={i} className="flex gap-2.5 px-3 py-2.5">
                 <span className="mt-[3px]" title={STATUS_META[statusOf(t, status)].label}>
                   <StatusIcon status={statusOf(t, status)} size={16} />
@@ -206,6 +220,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
                     {t.title}
                     {statusOf(t, status) !== status && <span className="sr-only">, {t.done ? 'already done' : STATUS_META[statusOf(t, status)].label}</span>}
                   </p>
+                  {on && <p className="mt-0.5 text-[12.5px]"><OnBoard task={on} /></p>}
                   {t.full && <p className="mt-0.5 text-[12.5px] text-ink-3">The whole line goes in the description.</p>}
                   {(t.matches.length > 0 || t.checklist.length > 0) && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -239,6 +254,11 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
               ? `Leaving out ${headings.length} ${headings.length === 1 ? 'heading' : 'headings'}.`
               : ''}
         </p>
+        {repeats > 0 && (
+          <Button size="sm" className="mx-5 mt-2" disabled={saving} onClick={() => setOnlyNew(!onlyNew)}>
+            {onlyNew ? 'Put back' : 'Leave out'} {repeats} already on your board
+          </Button>
+        )}
         {newNames.length > 0 && !tooMany && (
           <Button size="sm" className="mx-5 mt-2" disabled={saving || naming} onClick={() => void addNames()}>
             <Plus className="size-3.5" aria-hidden />
