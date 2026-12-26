@@ -4,7 +4,7 @@ import { cn } from '../../lib/cn'
 import { formatEstimate } from '../../lib/duration'
 import { estimateOf } from '../../lib/estimate'
 import type { Task } from '../../lib/types'
-import { FREE_TIME, minutesFor, mostPressing, whatFits } from '../../lib/whatNow'
+import { FREE_TIME, focusOrder, minutesFor, whatFits } from '../../lib/whatNow'
 import { DueBadge, PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
@@ -12,7 +12,7 @@ import { Modal } from '../ui/Overlay'
 interface Props {
   /** The tasks to pick from: the ones that match the search and filters. */
   tasks: Task[]
-  waiting: ReadonlyMap<string, unknown>
+  waiting: ReadonlyMap<string, readonly Task[]>
   onStart: (ids: string[]) => void
   onClose: () => void
 }
@@ -21,7 +21,8 @@ interface Props {
 export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
   const [minutes, setMinutes] = useState<number>(60)
   const [skipped, setSkipped] = useState<string[]>([])
-  const choices = useMemo(() => mostPressing(tasks, waiting).filter((t) => !skipped.includes(t.id)), [tasks, waiting, skipped])
+  const { tasks: ordered, promoted } = useMemo(() => focusOrder(tasks, waiting), [tasks, waiting])
+  const choices = ordered.filter((t) => !skipped.includes(t.id))
   const picked = whatFits(choices, minutes)
   const total = picked.reduce((sum, t) => sum + minutesFor(t), 0)
 
@@ -49,10 +50,11 @@ export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
               <StatusIcon status={t.status} />
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-[14px] leading-snug font-medium break-words">{t.title}</p>
-                <p className="mt-1 flex items-center gap-2 text-[12.5px] text-ink-2 tabular">
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2 tabular">
                   <PriorityIcon priority={t.priority} />
                   {estimateOf(t) ? formatEstimate(minutesFor(t)) : <span title="No time set, so this is a guess">~{formatEstimate(minutesFor(t))}</span>}
                   {t.due_date && <DueBadge due={t.due_date} status={t.status} />}
+                  {promoted.has(t.id) && <span className="font-medium text-accent-ink" title="Matching work depends on it and is more urgent">Helps unblock</span>}
                 </p>
               </div>
               <IconButton label={`Not “${t.title}”`} title="Not now" onClick={() => setSkipped([...skipped, t.id])} className="pointer-coarse:size-11">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { withEstimate } from '../src/lib/estimate'
 import type { Task } from '../src/lib/types'
-import { minutesFor, mostPressing, whatFits } from '../src/lib/whatNow'
+import { focusOrder, minutesFor, mostPressing, whatFits } from '../src/lib/whatNow'
 
 const now = new Date(2026, 11, 24, 9)
 const task = (id: string, extra: Partial<Task> = {}, minutes?: number) => ({ id, due_date: null, status: 'todo', priority: 'normal', position: 1, description: withEstimate(null, minutes), ...extra }) as Task
@@ -18,6 +18,52 @@ describe('what now', () => {
 
   it('leaves out finished tasks and ones waiting on others', () => {
     expect(ids(mostPressing([task('done', { status: 'done' }), task('held'), task('free')], new Map([['held', []]]), now))).toEqual(['free'])
+  })
+
+  it('puts ready prerequisites of more urgent matching tasks first, through hidden links', () => {
+    const early = task('urgent', { due_date: '2026-12-23', priority: 'high' })
+    const hidden = task('hidden')
+    const prerequisite = task('prerequisite', { priority: 'low' }, 25)
+    const another = task('another', { due_date: '2026-12-24' }, 25)
+    const waiting = new Map([[early.id, [hidden]], [hidden.id, [prerequisite]]])
+    const choices = focusOrder([another, prerequisite, early], waiting, now)
+    expect(ids(choices.tasks)).toEqual(['prerequisite', 'another'])
+    expect(choices.promoted).toEqual(new Set(['prerequisite']))
+    expect(ids(whatFits(choices.tasks, 30))).toEqual(['prerequisite'])
+    // Stand-up and other callers keep the same ready-task priority rules.
+    expect(ids(mostPressing([another, prerequisite, early], waiting, now))).toEqual(['another', 'prerequisite'])
+  })
+
+  it('does not use urgency of tasks outside the selection, or promote for equally urgent work', () => {
+    const prerequisite = task('prerequisite', { priority: 'low' })
+    const urgent = task('urgent', { due_date: '2026-12-22', priority: 'high' })
+    const equal = task('equal', { priority: 'low' })
+    const another = task('another')
+    const choices = focusOrder([prerequisite, equal, another], new Map([[urgent.id, [prerequisite]], [equal.id, [prerequisite]]]), now)
+    expect(ids(choices.tasks)).toEqual(['another', 'prerequisite'])
+    expect(choices.promoted).toEqual(new Set())
+  })
+
+  it('does not recommend circular waits or finished tasks, even if they are overdue', () => {
+    const loopA = task('a', { due_date: '2026-12-01' })
+    const loopB = task('b')
+    const done = task('done', { status: 'done', priority: 'high' })
+    const ready = task('ready')
+    const waiting = new Map([[loopA.id, [loopB]], [loopB.id, [loopA]], [done.id, [ready]]])
+    const choices = focusOrder([loopA, loopB, done, ready], waiting, now)
+    expect(ids(choices.tasks)).toEqual(['ready'])
+    expect(choices.promoted).toEqual(new Set())
+  })
+
+  it('uses the strongest urgency when several matching tasks depend on one ready task', () => {
+    const prerequisite = task('prerequisite', { priority: 'low' })
+    const other = task('other', { priority: 'high' })
+    const low = task('low', { priority: 'low' })
+    const high = task('high', { due_date: '2026-12-24', priority: 'high' })
+    const waiting = new Map([[low.id, [prerequisite]], [high.id, [prerequisite]]])
+    const choices = focusOrder([low, other, prerequisite, high], waiting, now)
+    expect(ids(choices.tasks)).toEqual(['prerequisite', 'other'])
+    expect(choices.promoted).toEqual(new Set(['prerequisite']))
   })
 
   it('fills the time, passing over what is too long', () => {
