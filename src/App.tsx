@@ -49,6 +49,7 @@ import { linkHash, MAX_FILE, readListFile } from './lib/listFile'
 import { isShareHash, readShare } from './lib/shareLink'
 import { isNewTaskHash, readNewTask, type SharedIn } from './lib/newTaskLink'
 import { planDates } from './lib/planDates'
+import { countTasks } from './lib/bulk'
 import { canStandup } from './lib/standup'
 import { waitingTasks } from './lib/waiting'
 import { ROWS, type Rows } from './lib/boardRows'
@@ -578,7 +579,13 @@ function Workspace({ userId }: { userId: string }) {
               onPlan={(tasks, perDay) => {
                 const dueDates = planDates(tasks, allTasks, waiting, perDay)
                 const days = [...dueDates.values()].sort()
-                updateTasks(tasks, { dueDates }, `planned, ${days[0] === days.at(-1) ? '' : `${formatDue(days[0])} to `}${formatDue(days.at(-1)!)}`)
+                const skipped = tasks.length - dueDates.size
+                if (days.length === 0) {
+                  toast(`No dates planned · ${countTasks(skipped)} blocked`, { description: 'Resolve circular waits or include undated prerequisites.' })
+                  return
+                }
+                const range = days[0] === days.at(-1) ? formatDue(days[0]) : `${formatDue(days[0])} to ${formatDue(days.at(-1)!)}`
+                updateTasks(tasks, { dueDates }, `planned, ${range}${skipped ? ` · ${countTasks(skipped)} blocked` : ''}`)
                 setCalendarDate(parseISO(days[0]))
               }}
               onExport={() => download(`stride-calendar-${todayISO()}.ics`, tasksIcs(visibleTasks, allTasks), 'text/calendar')}

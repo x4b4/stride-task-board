@@ -6,9 +6,9 @@ import { minutesFor } from './whatNow'
 export const DAY_LENGTHS = [120, 240, 360, 480] as const
 
 /**
- * A weekday for each of these tasks, in the order given, without filling anyone's day past `perDay` minutes.
+ * A weekday for each plannable task, in the order given, without filling anyone's day past `perDay` minutes.
  * Work that already has a date counts first, and nothing lands before a task it waits on.
- * After noon it starts with the next day.
+ * Incomplete dependency chains and loops stay undated. After noon it starts with the next day.
  */
 export function planDates(planning: readonly Task[], all: readonly Task[], waiting: ReadonlyMap<string, Task[]>, perDay: number, now = new Date()): Map<string, string> {
   const today = format(now, 'yyyy-MM-dd')
@@ -21,24 +21,35 @@ export function planDates(planning: readonly Task[], all: readonly Task[], waiti
   const first = now.getHours() < 12 ? now : addDays(now, 1)
   const ids = new Set(planning.map((t) => t.id))
   const planned = new Map<string, string>()
-  const seen = new Set<string>()
-  const place = (t: Task) => {
-    if (seen.has(t.id)) return
-    seen.add(t.id)
-    const before = waiting.get(t.id) ?? []
-    before.filter((b) => ids.has(b.id)).forEach(place)
-    const from = before.reduce((latest, b) => {
-      const date = planned.get(b.id) ?? b.due_date ?? ''
-      return date > latest ? date : latest
-    }, '')
+  const visiting = new Set<string>()
+  // Latest date required by this task and its prerequisites, or null if the chain can't be planned.
+  const dates = new Map<string, string | null>()
+  const place = (t: Task): string | null => {
+    const previous = dates.get(t.id)
+    if (previous !== undefined) return previous
+    if (visiting.has(t.id) || (!ids.has(t.id) && !t.due_date)) return null
+    visiting.add(t.id)
+    const before = (waiting.get(t.id) ?? []).map(place)
+    visiting.delete(t.id)
+    if (before.includes(null)) {
+      dates.set(t.id, null)
+      return null
+    }
+    const from = before.reduce<string>((latest, date) => date && date > latest ? date : latest, t.due_date ?? '')
+    // Dates already set by the user are never changed. Their own dependencies still matter.
+    if (!ids.has(t.id)) {
+      dates.set(t.id, from)
+      return from
+    }
     for (let date = first; ; date = addDays(date, 1)) {
       const day = format(date, 'yyyy-MM-dd')
       if (day < from || isWeekend(date)) continue
       // A task longer than a day's work gets a day with nothing else in it.
       if (!people(t).every((p) => { const has = busy.get(`${day} ${p}`) ?? 0; return has === 0 || has + minutesFor(t) <= perDay })) continue
       planned.set(t.id, day)
+      dates.set(t.id, day)
       book(t, day)
-      return
+      return day
     }
   }
   planning.forEach(place)

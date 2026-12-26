@@ -1,0 +1,13 @@
+import { test } from './helpers'
+import { circularPlan, partialPlan } from './plan-blocked-cases'
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`calendar plans only tasks with a complete dependency chain (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await partialPlan(board)
+  })
+  test(`calendar refuses circular waits through a dated task (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await circularPlan(board)
+  })
+}
