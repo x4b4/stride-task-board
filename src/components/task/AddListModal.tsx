@@ -1,16 +1,18 @@
-import { FileText, ListChecks, Plus } from 'lucide-react'
+import { Bookmark, FileText, ListChecks, Plus, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { useCreateLabel, useCreateMember, useCreateTasks, useLabels, useMembers } from '../../hooks/queries'
 import { countTasks } from '../../lib/bulk'
 import { STATUS_META, SWATCHES } from '../../lib/constants'
 import { readListFile, toList } from '../../lib/listFile'
 import { LIST_TEMPLATES } from '../../lib/listTemplates'
+import { MAX_TEMPLATE_NAME, MAX_TEMPLATE_TEXT, MAX_TEMPLATES, readTemplates, removeTemplate, sameName, saveTemplate, type ListTemplate } from '../../lib/myTemplates'
 import { MOD } from '../../lib/platform'
 import { MAX_LIST, parseTaskList, statusOf } from '../../lib/taskList'
 import { parseTaskTable } from '../../lib/taskTable'
 import type { Status } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
-import { Button, Kbd } from '../ui/Button'
+import { Button, IconButton, Kbd } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
 import { StatusPicker } from './fields'
 import { QuickAddMatches } from './QuickAddMatches'
@@ -39,6 +41,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
   const [fileError, setFileError] = useState('')
   /** How many cards a Trello board had, when that's more than fit. */
   const [cards, setCards] = useState(start.cards)
+  const [mine, setMine] = useState(readTemplates)
   const box = useRef<HTMLTextAreaElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
@@ -92,6 +95,11 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
     setText(list.text)
     setFailed(false)
   }
+  const forget = (template: ListTemplate) => {
+    setMine(removeTemplate(template.name))
+    box.current?.focus()
+    toast(`Removed “${template.name}”`, { action: { label: 'Undo', onClick: () => setMine(saveTemplate(template)) } })
+  }
   const openFile = async (picked: File) => {
     const read = await readListFile(picked)
     if ('error' in read) return setFileError(read.error)
@@ -132,7 +140,17 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
                   <span id="list-templates" className="mr-1 text-[13px] text-ink-2">
                     Or start with
                   </span>
-                  {LIST_TEMPLATES.map((t) => (
+                  {mine.map((t) => (
+                    <span key={t.name} className="flex max-w-full items-center rounded-lg bg-accent-soft text-accent-ink">
+                      <button type="button" className="min-h-8 min-w-0 truncate rounded-lg pl-2.5 text-[13px] font-medium" onClick={() => (setText(t.text), box.current?.focus())}>
+                        {t.name}
+                      </button>
+                      <IconButton label={`Remove template: ${t.name}`} onClick={() => forget(t)}>
+                        <X className="size-3.5" />
+                      </IconButton>
+                    </span>
+                  ))}
+                  {LIST_TEMPLATES.filter((t) => !mine.some((m) => sameName(m.name, t.name))).map((t) => (
                     <Button key={t.name} size="sm" onClick={() => (setText(t.text), box.current?.focus())}>
                       {t.name}
                     </Button>
@@ -156,6 +174,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
                   {fileError && <p role="alert" className="w-full text-[13px] font-medium text-danger">{fileError}</p>}
                 </div>
               )}
+              {tasks.length > 0 && !tooMany && text.length <= MAX_TEMPLATE_TEXT && <SaveTemplate text={text} mine={mine} onSaved={setMine} onClosed={() => box.current?.focus()} />}
             </>
           )}
           {failed && (
@@ -239,5 +258,61 @@ export function AddListModal({ initialStatus, initialText, shared = false, onClo
         </footer>
       </div>
     </Modal>
+  )
+}
+
+/** Keeps the list in the box to start from another time. */
+function SaveTemplate({ text, mine, onSaved, onClosed }: { text: string; mine: ListTemplate[]; onSaved: (all: ListTemplate[]) => void; /** The name box is gone, so the keyboard needs somewhere to go. */ onClosed: () => void }) {
+  const [name, setName] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const close = () => {
+    setName(null)
+    onClosed()
+  }
+  const saved = mine.find((t) => t.text === text)
+  if (saved) return <p role="status" className="mt-2 text-[12.5px] text-ink-3">Template: {saved.name}</p>
+  if (name === null)
+    return (
+      <Button size="sm" variant="ghost" className="mt-2 -ml-2.5" onClick={() => setName('')}>
+        <Bookmark className="size-3.5" aria-hidden />
+        Save as template
+      </Button>
+    )
+  const replacing = mine.some((t) => sameName(t.name, name))
+  const full = !replacing && mine.length >= MAX_TEMPLATES
+  return (
+    <form
+      className="mt-2 flex flex-wrap items-center gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!name.trim() || full) return
+        const all = saveTemplate({ name, text })
+        const done = all.some((t) => sameName(t.name, name) && t.text === text)
+        setFailed(!done)
+        if (!done) return
+        onSaved(all)
+        close()
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation() // closes this, not the window
+        close()
+      }}
+    >
+      <input
+        autoFocus
+        value={name}
+        maxLength={MAX_TEMPLATE_NAME}
+        onChange={(e) => (setName(e.target.value), setFailed(false))}
+        placeholder="Template name"
+        aria-label="Template name"
+        className="h-8 min-w-0 flex-1 rounded-lg bg-surface-2 px-2.5 text-[13px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent pointer-coarse:h-11 pointer-coarse:text-base"
+      />
+      <Button size="sm" type="submit" variant="primary" disabled={!name.trim() || full}>{replacing ? 'Replace' : 'Save'}</Button>
+      <IconButton label="Don’t save a template" onClick={close}>
+        <X className="size-3.5" />
+      </IconButton>
+      {(full || failed) && <p role="alert" className="w-full text-[12.5px] text-ink-2">{full ? `You have ${MAX_TEMPLATES}. Remove one, or use its name to replace it.` : 'This browser couldn’t save it.'}</p>}
+    </form>
   )
 }
