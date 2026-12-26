@@ -16,6 +16,8 @@
 
 ### Added
 
+- Rename a task right on the board or list: press `R`, or choose **Rename** in its menu.
+
 - Save a list as a template, and start from it next time.
 
 - Drag a task to another group in List view to change its status, date, person, priority or label.

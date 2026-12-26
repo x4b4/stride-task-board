@@ -3,6 +3,7 @@ import { getEventCoordinates } from '@dnd-kit/utilities'
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListChecks, MessageSquare, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useBulkUpdate, useDeleteTasks, useMoveToGroup } from '../../hooks/queries'
+import { useRenaming } from '../../hooks/useRenaming'
 import { rangeBetween } from '../../lib/bulk'
 import { parseDescription } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
@@ -12,6 +13,7 @@ import { groupPatch } from '../../lib/listDrop'
 import { SORTS, type Sort } from '../../lib/sort'
 import { GROUP_KEY, prefs, SORT_KEY } from '../../lib/storage'
 import { STATUSES, type Filters, type Label, type Status, type Task, type TeamMember } from '../../lib/types'
+import { RenameTask } from '../task/RenameTask'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
@@ -412,6 +414,7 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
     done ? 'text-ink-3 line-through decoration-ink-3/40' : 'text-ink',
   )
   const boxId = `select-${row}`
+  const renaming = useRenaming(task.id, row)
   // Only the listeners: dnd-kit's attributes would announce a keyboard drag that isn't here.
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: row, data: { task, from } satisfies Dragged, disabled: !draggable || ticked !== null })
   return (
@@ -420,6 +423,7 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
       {...listeners}
       // While selecting, the bar at the top makes the changes.
       data-task={ticked === null ? task.id : undefined}
+      data-row={row}
       className={cn(
         'relative flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3.5 py-2 first:border-t-0',
         ticked ? 'bg-accent-soft' : 'hover:bg-surface-2/60',
@@ -452,7 +456,9 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
         />
       )}
       <PriorityIcon priority={task.priority} />
-      {ticked === null ? (
+      {renaming ? (
+        <RenameTask task={task} onDone={renaming.onDone} />
+      ) : ticked === null ? (
         <button type="button" data-open onClick={() => onOpen(task.id)} className={titleClass}>
           <Marked text={task.title} />
         </button>
