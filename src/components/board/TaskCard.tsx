@@ -7,6 +7,7 @@ import { useUpdateTask } from '../../hooks/queries'
 import { useRenaming } from '../../hooks/useRenaming'
 import { parseDescription, toggleChecklistItem, type ChecklistItem } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
+import { dueBefore } from '../../lib/dateOrder'
 import { formatEstimate } from '../../lib/duration'
 import { isArrowKey } from '../../lib/nextTask'
 import { repeatLabel } from '../../lib/repeat'
@@ -97,7 +98,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
         {estimate && <EstimateMark minutes={estimate} spent={spent} />}
-        {waitsOn && <WaitingMark on={waitsOn} />}
+        {waitsOn && <WaitingMark task={task} on={waitsOn} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 &&
@@ -161,14 +162,15 @@ function CardChecklist({ id, task, items }: { id: string; task: Task; items: Che
   )
 }
 
-export function WaitingMark({ on }: { on: Task[] }) {
+export function WaitingMark({ task, on }: { task: Task; on: Task[] }) {
+  const late = dueBefore(task, on)
   return (
     <span
-      title={`Waiting on ${on.map((t) => t.title).join(', ')}`}
-      className="inline-flex h-[22px] items-center gap-1 rounded-md bg-surface-2 px-1.5 text-[12px] font-medium text-ink-2"
+      title={late ? `Due before ${late.title}, which it waits on` : `Waiting on ${on.map((t) => t.title).join(', ')}`}
+      className={cn('inline-flex h-[22px] items-center gap-1 rounded-md px-1.5 text-[12px] font-medium', late ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-ink-2')}
     >
       <Hourglass className="size-3" aria-hidden />
-      Waiting
+      {late ? 'Due too early' : 'Waiting'}
     </span>
   )
 }
