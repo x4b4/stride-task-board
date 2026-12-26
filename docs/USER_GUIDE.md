@@ -225,6 +225,8 @@ On a demo board, open **Board options** (the three dots at the bottom of the sid
 
 The board's name isn't part of the backup.
 
+If Stride says **This browser isn’t saving your changes**, the browser is out of space or blocks storage. Save a backup before you close the tab.
+
 ## Starting over
 
 **Start over** in Board options replaces your board with a fresh sample. This can't be undone.

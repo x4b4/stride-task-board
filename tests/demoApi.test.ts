@@ -1,16 +1,60 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_KEY, demoApi, exportDemo, importDemo } from '../src/lib/demoApi'
+import { isUnsaved } from '../src/lib/saving'
 
 const store = new Map<string, string>()
+let full = false
 vi.stubGlobal('localStorage', {
   getItem: (k: string) => store.get(k) ?? null,
-  setItem: (k: string, v: string) => void store.set(k, v),
+  setItem: (k: string, v: string) => {
+    if (full) throw new Error('QuotaExceededError')
+    store.set(k, v)
+  },
   removeItem: (k: string) => void store.delete(k),
 })
 
 beforeEach(async () => {
+  full = false
   store.clear()
   await demoApi.resetGuest()
+})
+
+const titles = async () => (await demoApi.fetchTasks()).map((t) => t.title)
+const add = (title: string) => demoApi.createTask({ title, status: 'todo', position: 1 })
+
+describe('when storage is full', () => {
+  it('keeps every change until there is room, and says it isn’t saved', async () => {
+    expect(isUnsaved()).toBe(false)
+    full = true
+    await add('One')
+    await add('Two')
+    expect(await titles()).toEqual(expect.arrayContaining(['One', 'Two']))
+    expect(isUnsaved()).toBe(true)
+    expect(exportDemo()).toContain('"Two"')
+    expect(store.get(DEMO_KEY)).not.toContain('One')
+
+    full = false
+    await add('Three')
+    expect(isUnsaved()).toBe(false)
+    for (const title of ['One', 'Two', 'Three']) expect(store.get(DEMO_KEY)).toContain(title)
+  })
+
+  it('never writes over what another tab saved in the meantime', async () => {
+    full = true
+    await add('Mine')
+    full = false
+    const theirs = JSON.stringify({ ...JSON.parse(store.get(DEMO_KEY)!), comments: [] }) + ' '
+    store.set(DEMO_KEY, theirs)
+    await add('Mine too')
+    expect(store.get(DEMO_KEY)).toBe(theirs)
+    expect(isUnsaved()).toBe(true)
+    expect(await titles()).toEqual(expect.arrayContaining(['Mine', 'Mine too']))
+
+    // Choosing to start over does replace it.
+    await demoApi.resetGuest()
+    expect(isUnsaved()).toBe(false)
+    expect(store.get(DEMO_KEY)).not.toBe(theirs)
+  })
 })
 
 const kinds = async (id: string) => (await demoApi.fetchActivity(id)).map((a) => a.kind)
