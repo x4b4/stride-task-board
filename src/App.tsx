@@ -26,7 +26,7 @@ import { FocusResume, FocusView } from './components/task/FocusView'
 import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
-import { canUndo, undoLast, useAddSpent, useBulkUpdate, useCreateTask, useDropOn, useLabels, useMembers, useMoveToGroup, useRealtimeTasks, useReschedule, useSetStatus, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
+import { canUndo, undoLast, useAddSpent, useBulkUpdate, useCreateTask, useDropOn, useExportSnapshot, useLabels, useMembers, useMoveToGroup, useRealtimeTasks, useReschedule, useSetStatus, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
 import { useBringIn } from './hooks/useBringIn'
 import { useFloatingWindow } from './hooks/useFloatingWindow'
 import { useOpenTask } from './hooks/useOpenTask'
@@ -158,6 +158,7 @@ function Workspace({ userId }: { userId: string }) {
   const reschedule = useReschedule()
   const moveToGroup = useMoveToGroup()
   const updateTasks = useBulkUpdate()
+  const exportSnapshot = useExportSnapshot()
   const dropOn = useDropOn()
   const [carried, setCarried] = useState<Carried | null>(null)
   const [creating, setCreating] = useState<{ status: Status; due?: string; person?: string; text?: SharedIn; opener?: HTMLElement } | null>(null)
@@ -466,8 +467,10 @@ function Workspace({ userId }: { userId: string }) {
   )
   const onQuickAdd = useCallback((task: NewTask) => createTask.mutate(task), [createTask])
 
-  const exportTasks = tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? (tasks: Task[]) =>
-    download(`stride-tasks-${todayISO()}.csv`, tasksCsv(tasks, members, labels, allTasks), 'text/csv') : undefined
+  const exportTasks = tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? (tasks: Task[]) => {
+    const snapshot = exportSnapshot(tasks.map((t) => t.id), filters)
+    download(`stride-tasks-${todayISO()}.csv`, tasksCsv(snapshot.tasks, snapshot.members, snapshot.labels, snapshot.all), 'text/csv')
+  } : undefined
 
   const sidebarProps = {
     tasks: allTasks,
@@ -604,7 +607,10 @@ function Workspace({ userId }: { userId: string }) {
                 updateTasks(tasks, { dueDates }, `planned, ${range}${skipped ? ` · ${countTasks(skipped)} blocked` : ''}`)
                 setCalendarDate(parseISO(days[0]))
               }}
-              onExport={() => download(`stride-calendar-${todayISO()}.ics`, tasksIcs(visibleTasks, allTasks), 'text/calendar')}
+              onExport={() => {
+                const snapshot = exportSnapshot(visibleTasks.map((t) => t.id), filters)
+                download(`stride-calendar-${todayISO()}.ics`, tasksIcs(snapshot.tasks, snapshot.all), 'text/calendar')
+              }}
               onMove={moveToGroup}
               onAdd={(due, person, opener) => setCreating({ status: 'todo', due, person, text: {}, opener })}
               onShowUndated={() => (setFilters({ ...filters, statuses: filters.statuses.length ? filters.statuses : STATUSES.filter((s) => s !== 'done'), due: ['none'] }), changeView('list'))}

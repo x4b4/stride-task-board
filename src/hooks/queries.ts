@@ -10,6 +10,7 @@ import { formatDue } from '../lib/dates'
 import { dropPatch, NOBODY, type DropSpot } from '../lib/dropOn'
 import { columnEdgePosition, topOf, type ColumnEdge } from '../lib/position'
 import { withMoreSpent } from '../lib/estimate'
+import { exportScope } from '../lib/exportScope'
 import { BOARD_SWAPPED_EVENT, clearFocusSession } from '../lib/focusTimer'
 import { nextDue, nextTask, withRepeat } from '../lib/repeat'
 import { copyTask, taskFromStep } from '../lib/taskCopy'
@@ -18,7 +19,7 @@ import { heldUpBy, readyAfter, waitingTasks } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
 import { finishedAt, maybeFinished } from '../lib/statusUpdate'
 import { undoStack, type UndoEntry, type UndoResult } from '../lib/undo'
-import type { Activity, Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
+import type { Activity, Filters, Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
 export const keys = {
   tasks: ['tasks'] as const,
@@ -91,6 +92,24 @@ export function useStuck(tasks: Task[]): Map<string, number> {
     })
     return stuck
   }, [maybe, histories])
+}
+
+/** Capture the same board cache an optimistic edit uses, before React has necessarily rendered it. */
+export function useExportSnapshot() {
+  const qc = useQueryClient()
+  return useCallback((ids: readonly string[], filters: Filters) => {
+    const all = qc.getQueryData<Task[]>(keys.tasks) ?? []
+    const members = qc.getQueryData<TeamMember[]>(keys.members) ?? []
+    const labels = qc.getQueryData<Label[]>(keys.labels) ?? []
+    const stuck = new Map<string, number>()
+    if (filters.availability.includes('stuck')) {
+      for (const task of maybeStuck(all)) {
+        const days = stuckFor(task, qc.getQueryData<Activity[]>(keys.activity(task.id)) ?? [])
+        if (days !== null) stuck.set(task.id, days)
+      }
+    }
+    return { tasks: exportScope(ids, all, filters, stuck), all, members, labels }
+  }, [qc])
 }
 
 /**

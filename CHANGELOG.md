@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- CSV and calendar exports reflect the latest change, even if opened immediately after Undo. The chosen tasks and filters still limit the file.
+
 - Restoring a backup or starting over no longer lets a delayed delete, old Undo or focus timer change the replacement board.
 
 - CSV and calendar exports count prerequisites outside the file instead of exposing their titles. Included task titles and notes stay readable.
