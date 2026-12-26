@@ -1,3 +1,4 @@
+import { useDraggable } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { AlignLeft, Check, ChevronDown, Clock, Hourglass, ListChecks, MessageSquare, Repeat as RepeatIcon, Timer } from 'lucide-react'
@@ -34,6 +35,8 @@ interface CardBodyProps extends CardLookups {
   onMenu?: OpenTaskMenu
   /** Shows a tick box in place of the circle. Left out when not selecting. */
   ticked?: boolean
+  /** Its place on screen, when a task shows in several rows of the board. */
+  row?: string
 }
 
 /** Keeps a press on a button inside the card from dragging or opening the card. */
@@ -46,7 +49,7 @@ const ownPress = {
 }
 
 /** The card itself — reused by the sortable item and the drag overlay, which has no buttons to press. */
-export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, small, onToggleDone, onMenu, ticked }: CardBodyProps) {
+export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, waiting, stuck, small, onToggleDone, onMenu, ticked, row }: CardBodyProps) {
   const taskLabels = task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
   const assignees = task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)
   const { prose, items, repeat, estimate, spent } = useMemo(() => parseDescription(task.description), [task.description])
@@ -54,7 +57,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
   const waitsOn = waiting.get(task.id)
   const [stepsOpen, setStepsOpen] = useState(false)
   const stepsId = useId()
-  const renaming = useRenaming(task.id)
+  const renaming = useRenaming(task.id, row)
 
   return (
     <>
@@ -246,6 +249,32 @@ export function SortableTaskCard({ task, onOpen, onMenu, onTick, ...lookups }: C
       )}
     >
       <TaskCardBody task={task} {...lookups} onMenu={onMenu} />
+    </div>
+  )
+}
+
+/** A card on a board with rows. The mouse or a finger can drag it to another box; the keyboard uses its menu. */
+export function RowTaskCard({ task, row, from, onOpen, onMenu, onTick, ...lookups }: CardBodyProps & { row: string; from: string; onOpen: (id: string) => void; onMenu: OpenTaskMenu; onTick: (id: string) => void }) {
+  const { listeners, setNodeRef, isDragging } = useDraggable({ id: row, data: { task, from } })
+  return (
+    <div
+      ref={setNodeRef}
+      data-task={task.id}
+      data-row={row}
+      role="group"
+      aria-roledescription="task card"
+      tabIndex={0}
+      {...listeners}
+      onClick={(e) => (e.ctrlKey || e.metaKey ? onTick(task.id) : onOpen(task.id))}
+      onKeyDown={(e) => e.key === 'Enter' && !e.defaultPrevented && onOpen(task.id)}
+      aria-label={`${task.title}. Press Enter to open, M to change, X to select.`}
+      className={cn(
+        cardChrome(lookups.small),
+        'cursor-grab touch-manipulation transition-shadow select-none hover:shadow-card-hover active:cursor-grabbing',
+        isDragging && 'opacity-40 shadow-none outline-1 outline-dashed outline-accent',
+      )}
+    >
+      <TaskCardBody task={task} row={row} {...lookups} onMenu={onMenu} />
     </div>
   )
 }

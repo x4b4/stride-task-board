@@ -1,10 +1,11 @@
 import { parseISO } from 'date-fns'
-import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, Timer, Undo2, Workflow } from 'lucide-react'
+import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, TableRowsSplit, Timer, Undo2, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Board, type Carried } from './components/board/Board'
 import { CalendarView } from './components/board/CalendarView'
 import { ListView } from './components/board/ListView'
+import { RowBoard } from './components/board/RowBoard'
 import { CommandMenu, type Command } from './components/layout/CommandMenu'
 import { ShortcutsDialog } from './components/layout/ShortcutsDialog'
 import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/States'
@@ -44,7 +45,8 @@ import { isShareHash, readShare } from './lib/shareLink'
 import { isNewTaskHash, readNewTask, type SharedIn } from './lib/newTaskLink'
 import { planDates } from './lib/planDates'
 import { waitingTasks } from './lib/waiting'
-import { CARDS_KEY, prefs, SIDEBAR_KEY, SOUND_KEY, VIEW_KEY } from './lib/storage'
+import { ROWS, type Rows } from './lib/boardRows'
+import { CARDS_KEY, prefs, ROWS_KEY, SIDEBAR_KEY, SOUND_KEY, VIEW_KEY } from './lib/storage'
 import { EMPTY_FILTERS, STATUSES, type Filters, type NewTask, type Status, type Task } from './lib/types'
 import { VIEW_META, VIEWS, type View } from './lib/views'
 
@@ -55,6 +57,7 @@ export default function App() {
   return <Workspace key={state.user.id} userId={state.user.id} />
 }
 
+const savedRows = () => (Object.keys(ROWS) as Rows[]).find((r) => r === prefs.get(ROWS_KEY))
 const savedView = (): View => VIEWS.find((v) => v === prefs.get(VIEW_KEY)) ?? 'board'
 
 /** The line under the title. Leads with whatever needs attention first. */
@@ -132,6 +135,7 @@ function Workspace({ userId }: { userId: string }) {
   const [calendarTarget, setCalendarTarget] = useState<string | null>(null)
   const [sidebarHidden, setSidebarHidden] = useState(() => prefs.get(SIDEBAR_KEY) === 'hidden')
   const [smallCards, setSmallCards] = useState(() => prefs.get(CARDS_KEY) === 'small')
+  const [rows, setRows] = useState(savedRows)
   const [commandOpen, setCommandOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
@@ -387,6 +391,11 @@ function Workspace({ userId }: { userId: string }) {
     prefs.set(CARDS_KEY, smallCards ? null : 'small')
   }
 
+  const changeRows = (by?: Rows) => {
+    setRows(by)
+    prefs.set(ROWS_KEY, by ?? null)
+  }
+
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
@@ -403,6 +412,7 @@ function Workspace({ userId }: { userId: string }) {
     }),
     ...(tasksQuery.isSuccess ? [{ id: 'print', label: 'Print tasks', icon: <Printer className="size-4" />, run: printTasks }] : []),
     ...(view === 'board' ? [{ id: 'cards', label: smallCards ? 'Full cards' : 'Small cards', icon: <Rows3 className="size-4" />, run: changeCards }] : []),
+    ...(view === 'board' ? [{ id: 'rows', label: rows ? 'Board without rows' : 'Board in rows', icon: <TableRowsSplit className="size-4" />, run: () => changeRows(rows ? undefined : 'person') }] : []),
     { id: 'sidebar', label: 'Show or hide the sidebar', icon: <PanelLeft className="size-4" />, hint: 'S', run: toggleSidebar },
     {
       id: 'theme',
@@ -437,7 +447,28 @@ function Workspace({ userId }: { userId: string }) {
     onExportTasks: exportTasks ? () => exportTasks(visibleTasks) : undefined,
     smallCards,
     onChangeCards: view === 'board' ? () => (setMenuOpen(false), changeCards()) : undefined,
+    onAddRows: view === 'board' && !rows ? () => (setMenuOpen(false), changeRows('person')) : undefined,
     onPrint: tasksQuery.isSuccess ? () => (setMenuOpen(false), printTasks()) : undefined,
+  }
+
+  const boardProps = {
+    workspaceId: userId,
+    tasks: visibleTasks,
+    allTasks,
+    filtered: isFiltered,
+    onOpen: setOpenTaskId,
+    onMenu: openTouchMenu,
+    onCarry: setCarried,
+    onDropOn: dropOn,
+    onOpenCreate: setCreateStatus,
+    onToggleDone: toggleDone,
+    ticked,
+    onTick: tick,
+    onTickedChange: setTicked,
+    onFocusTasks: focusOn,
+    onExportTasks: exportTasks,
+    ...lookups,
+    small: smallCards,
   }
 
   return (
@@ -531,29 +562,10 @@ function Workspace({ userId }: { userId: string }) {
               onAdd={(due) => setCreating({ status: 'todo', due })}
               onShowUndated={() => (setFilters({ ...filters, statuses: filters.statuses.length ? filters.statuses : STATUSES.filter((s) => s !== 'done'), due: ['none'] }), changeView('list'))}
             />
+          ) : rows ? (
+            <RowBoard {...boardProps} by={rows} onByChange={changeRows} />
           ) : (
-            <Board
-              workspaceId={userId}
-              tasks={visibleTasks}
-              allTasks={allTasks}
-              filtered={isFiltered}
-              onOpen={setOpenTaskId}
-              onMenu={openTouchMenu}
-              onMove={onMove}
-              onCarry={setCarried}
-              onDropOn={dropOn}
-              onQuickAdd={onQuickAdd}
-              onOpenCreate={setCreateStatus}
-              onPasteList={onPasteList}
-              onToggleDone={toggleDone}
-              ticked={ticked}
-              onTick={tick}
-              onTickedChange={setTicked}
-              onFocusTasks={focusOn}
-              onExportTasks={exportTasks}
-              {...lookups}
-              small={smallCards}
-            />
+            <Board {...boardProps} onMove={onMove} onQuickAdd={onQuickAdd} onPasteList={onPasteList} />
           )}
           </SearchWords>
           </RenamingTask>
@@ -584,7 +596,7 @@ function Workspace({ userId }: { userId: string }) {
           at={taskMenu.at}
           members={members}
           labels={labels}
-          orderTasks={view === 'board' && menuTask.status !== 'done' ? allTasks : undefined}
+          orderTasks={view === 'board' && !rows && menuTask.status !== 'done' ? allTasks : undefined}
           onClose={closeTaskMenu}
           onFocus={() => focusOn([menuTask.id])}
           onRename={view === 'calendar' ? undefined : () => {

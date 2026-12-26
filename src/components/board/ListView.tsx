@@ -17,6 +17,7 @@ import { RenameTask } from '../task/RenameTask'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { AvatarStack } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
+import { Choice } from '../ui/Choice'
 import { CompleteButton, DueBadge, LabelPill, PriorityIcon, StatusIcon } from '../ui/Badges'
 import { MatchedLine, Marked } from '../ui/Marked'
 import { OpenWorkload } from '../ui/OpenWorkload'
@@ -357,32 +358,6 @@ function GroupSelection({ name, count, total, onChange }: { name: string; count:
         onChange={(e) => onChange(e.target.checked)}
         className="size-4 accent-[var(--accent)]"
       />
-    </label>
-  )
-}
-
-interface ChoiceProps<T extends string> {
-  name: string
-  value: T
-  options: Record<T, string>
-  onChange: (value: T) => void
-}
-
-function Choice<T extends string>({ name, value, options, onChange }: ChoiceProps<T>) {
-  return (
-    <label className="flex items-center gap-2 text-[13px] whitespace-nowrap text-ink-3">
-      {name}
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
-        className="h-8 rounded-lg bg-surface px-2 text-[13px] font-medium text-ink shadow-card"
-      >
-        {(Object.entries(options) as [T, string][]).map(([key, label]) => (
-          <option key={key} value={key}>
-            {label}
-          </option>
-        ))}
-      </select>
     </label>
   )
 }

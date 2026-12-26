@@ -25,7 +25,7 @@
 - **Add things fast.** Quick-add several tasks in a row, or press `C` for the full form. Bring a board over from Trello or a spreadsheet.
 - **Break work down.** Every task can have a checklist, a due date, a priority, labels, people and comments, and can wait on another task.
 - **Find anything.** Press `⌘K` / `Ctrl+K` to jump to a task or run an action. Filter by status, due date, priority, label or person.
-- **See it your way.** Switch between board, list and calendar, light and dark.
+- **See it your way.** Switch between board, list and calendar, light and dark. Split the board into rows by person, priority or label.
 - **Undo mistakes.** `Ctrl Z` takes back any change to a task, one step at a time.
 - **Hand tasks over.** Copy a link, and whoever opens it can add them to their own board.
 - **See what happened.** Each task keeps a history of its changes.

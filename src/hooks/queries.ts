@@ -348,7 +348,7 @@ export function useMoveToGroup() {
   const reschedule = useReschedule()
   return useCallback(
     (task: Task, patch: TaskPatch, group: string) => {
-      if (patch.status) return setStatus(task, patch.status)
+      if (patch.status && Object.keys(patch).length === 1) return setStatus(task, patch.status)
       if (patch.due_date !== undefined) return reschedule(task, patch.due_date)
       const undo = update(task.id, patch)
       const id = toast.success(`Moved to ${group}`, { description: task.title, action: undoAction(undo) })
