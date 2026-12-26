@@ -245,6 +245,18 @@ export const demoApi: Backend = {
 /** The whole demo board as text, for saving to a file. */
 export const exportDemo = () => JSON.stringify({ app: 'stride', ...current() }, null, 2)
 
+/** Swaps the whole board and returns a way to put the old one back, which refuses once the new one has changed. */
+export async function swapDemo(swap: () => void | Promise<void>): Promise<() => boolean> {
+  const before = structuredClone(current())
+  await swap()
+  const after = JSON.stringify(current())
+  return () => {
+    if (JSON.stringify(current()) !== after) return false
+    write(before, true)
+    return true
+  }
+}
+
 /** Replace the demo board with a saved one. Throws, changing nothing, if the file isn't a valid backup. */
 export function importDemo(text: string): void {
   let data: Record<string, unknown>

@@ -13,6 +13,8 @@ interface GuestSession {
   retry: () => void
   /** Leave this workspace and start over with a fresh sample board. */
   startNewGuest: () => Promise<void>
+  /** Read the board again after it was swapped for another. */
+  reload: () => void
 }
 
 const GuestSessionContext = createContext<GuestSession | null>(null)
@@ -63,6 +65,12 @@ export function GuestSessionProvider({ children }: { children: ReactNode }) {
     setAttempt((n) => n + 1)
   }, [])
 
+  const reload = useCallback(() => {
+    queryClient.clear()
+    bootstrap = null
+    retry()
+  }, [queryClient, retry])
+
   const startNewGuest = useCallback(async () => {
     setState({ status: 'loading' })
     try {
@@ -71,13 +79,11 @@ export function GuestSessionProvider({ children }: { children: ReactNode }) {
       setState({ status: 'error', message: describe(error) })
       return
     }
-    queryClient.clear()
-    bootstrap = null
-    setAttempt((n) => n + 1)
-  }, [queryClient])
+    reload()
+  }, [reload])
 
   return (
-    <GuestSessionContext.Provider value={{ state, retry, startNewGuest }}>{children}</GuestSessionContext.Provider>
+    <GuestSessionContext.Provider value={{ state, retry, startNewGuest, reload }}>{children}</GuestSessionContext.Provider>
   )
 }
 

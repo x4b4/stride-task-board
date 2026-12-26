@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ChartColumn, ClipboardList, Download, Ellipsis, Keyboard, ListPlus, MonitorDown, Moon, PanelLeftClose, Pencil, Plus, Printer, RotateCcw, Rows3, TableRowsSplit, Search, Sun, Upload, Users, Workflow, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
+import { boardSwapped, useCreateLabel, useCreateMember, useDeleteLabel, useDeleteMember, useLabels, useMembers, useUpdateLabel, useUpdateMember } from '../../hooks/queries'
 import { useGuestSession } from '../../hooks/useGuestSession'
 import { useTheme } from '../../hooks/useTheme'
 import { DUE_META, STATUS_META, SWATCHES } from '../../lib/constants'
@@ -16,9 +16,9 @@ import { useInstall } from '../../lib/install'
 import { MOD } from '../../lib/platform'
 import { useUnsaved } from '../../lib/saving'
 import { BOARD_NAME_KEY, prefs } from '../../lib/storage'
-import { writeColumnLimits } from '../../lib/columnLimits'
-import { writeFoldedColumns } from '../../lib/foldedColumns'
-import { writeSavedFilters } from '../../lib/savedFilters'
+import { readColumnLimits, writeColumnLimits } from '../../lib/columnLimits'
+import { readFoldedColumns, writeFoldedColumns } from '../../lib/foldedColumns'
+import { readSavedFilters, writeSavedFilters } from '../../lib/savedFilters'
 import { UNASSIGNED, type DueFilter, type Filters, type Status, type Task } from '../../lib/types'
 import type { Carried } from '../board/Board'
 import { Avatar } from '../ui/Avatar'
@@ -545,7 +545,7 @@ function InlineForm({
 // ---------------------------------------------------------------- footer
 
 function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenShortcuts, onExportTasks, onPrint, smallCards, onChangeCards, onAddRows }: Pick<SidebarProps, 'onAddList' | 'onStatusUpdate' | 'onStandup' | 'onOpenMap' | 'onOpenShortcuts' | 'onExportTasks' | 'onPrint' | 'smallCards' | 'onChangeCards' | 'onAddRows'>) {
-  const { state, startNewGuest } = useGuestSession()
+  const { state, startNewGuest, reload } = useGuestSession()
   const { theme, toggle } = useTheme()
   const install = useInstall()
   const unsaved = useUnsaved()
@@ -556,13 +556,43 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
 
   const restore = async (file: File) => {
     try {
-      const { importDemo } = await import('../../lib/demoApi')
-      importDemo(await file.text())
+      const { importDemo, swapDemo } = await import('../../lib/demoApi')
+      const text = await file.text()
+      const putBack = await swapDemo(() => importDemo(text))
       await qc.invalidateQueries()
-      toast.success('Backup restored')
+      boardSwapped('Backup restored', () => {
+        const done = putBack()
+        if (done) void qc.invalidateQueries()
+        return done
+      })
     } catch (e) {
       toast.error('Couldn’t restore that file', { description: e instanceof Error ? e.message : undefined })
     }
+  }
+
+  const startOver = async () => {
+    const id = state.status === 'ready' ? state.user.id : null
+    const name = prefs.get(BOARD_NAME_KEY)
+    const kept = id ? { filters: readSavedFilters(id), limits: readColumnLimits(id), folded: readFoldedColumns(id) } : null
+    const setUp = (board: string | null, { filters, limits, folded }: NonNullable<typeof kept>) => {
+      prefs.set(BOARD_NAME_KEY, board)
+      if (!id) return
+      writeSavedFilters(id, filters)
+      writeColumnLimits(id, limits)
+      writeFoldedColumns(id, folded)
+    }
+    setUp(null, { filters: [], limits: {}, folded: [] })
+    if (!isDemo) return startNewGuest()
+    const { swapDemo } = await import('../../lib/demoApi')
+    const putBack = await swapDemo(startNewGuest)
+    boardSwapped('Fresh board ready', () => {
+      const done = putBack()
+      if (done) {
+        if (kept) setUp(name, kept)
+        reload()
+      }
+      return done
+    })
   }
 
   return (
@@ -679,17 +709,9 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
           title="Start over?"
           confirmLabel="Start over"
           onClose={() => setResetting(false)}
-          onConfirm={() => {
-            prefs.set(BOARD_NAME_KEY, null)
-            if (state.status === 'ready') {
-              writeSavedFilters(state.user.id, [])
-              writeColumnLimits(state.user.id, {})
-              writeFoldedColumns(state.user.id, [])
-            }
-            void startNewGuest()
-          }}
+          onConfirm={() => void startOver()}
         >
-          You’ll get a fresh sample board. Everything on this one will be gone for good.
+          You’ll get a fresh sample board. {isDemo ? 'You can undo this until you change something.' : 'Everything on this one will be gone for good.'}
         </ConfirmDialog>
       )}
     </div>

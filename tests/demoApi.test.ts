@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEMO_KEY, demoApi, exportDemo, importDemo } from '../src/lib/demoApi'
+import { DEMO_KEY, demoApi, exportDemo, importDemo, swapDemo } from '../src/lib/demoApi'
 import { isUnsaved } from '../src/lib/saving'
 
 const store = new Map<string, string>()
@@ -21,6 +21,31 @@ beforeEach(async () => {
 
 const titles = async () => (await demoApi.fetchTasks()).map((t) => t.title)
 const add = (title: string) => demoApi.createTask({ title, status: 'todo', position: 1 })
+
+describe('swapping the whole board', () => {
+  it('puts the old board back exactly, once a fresh one was started', async () => {
+    await add('Mine')
+    const mine = exportDemo()
+    const putBack = await swapDemo(() => demoApi.resetGuest())
+    expect(await titles()).not.toContain('Mine')
+    expect(putBack()).toBe(true)
+    expect(exportDemo()).toBe(mine)
+  })
+
+  it('leaves the new board alone once it has changed', async () => {
+    await add('Mine')
+    const putBack = await swapDemo(() => demoApi.resetGuest())
+    await add('New')
+    expect(putBack()).toBe(false)
+    expect(await titles()).toContain('New')
+  })
+
+  it('offers nothing when a backup is refused', async () => {
+    const before = exportDemo()
+    await expect(swapDemo(() => importDemo('{}'))).rejects.toThrow('isn’t a Stride backup')
+    expect(exportDemo()).toBe(before)
+  })
+})
 
 describe('when storage is full', () => {
   it('keeps every change until there is room, and says it isn’t saved', async () => {

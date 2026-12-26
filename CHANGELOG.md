@@ -38,6 +38,8 @@
 
 ### Added
 
+- **Start over** and **Restore a backup** can be undone.
+
 - **Due too early** marks a task due before one it waits on. Open it to move the dates into order.
 
 - Stride says when a task you're adding is on the board already. When adding a list, you can leave those out.

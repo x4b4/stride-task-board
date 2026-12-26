@@ -123,6 +123,12 @@ const undoAction = (entry: UndoEntry | undefined) => ({
   },
 })
 
+/** Says the whole board was swapped, and offers the old one back. */
+export function boardSwapped(message: string, putBack: () => boolean) {
+  const undo = changes.add('Your board is back', () => (putBack() ? 'undone' : 'changed'))
+  undo.toast = toast.success(message, { action: undoAction(undo), duration: 15_000 })
+}
+
 /** Take back the last change, including ones that showed no message, such as a drag. */
 export function undoLast() {
   const last = changes.undoLast()
