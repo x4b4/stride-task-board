@@ -190,7 +190,7 @@ Open **Board options** and choose **Write a status update**, or find it with `‚å
 
 ## Running a stand-up
 
-Open **Board options** and choose **Stand-up**. It fills the screen with one person at a time: what they finished since the last working day, what they're doing, what's waiting and up to three tasks that come next. Press **Next** or the arrow keys to move on, or pick a face at the top. Tasks without a person come last. Click a task to open it; closing it brings you back. Search or filter first to cover only some tasks.
+Open **Board options** and choose **Stand-up**. It fills the screen with one person at a time: what they finished since the last working day, what they're doing, what's waiting and up to three tasks that come next. Press **Next** or the arrow keys to move on, or pick a face at the top. Tasks without a person come last. Click a task to open it; closing it brings you back. Search or filter first to cover only matching tasks; outside blockers are counted without showing their titles. Recently finished tasks can have a stand-up even without open work.
 
 ## Finished by week
 

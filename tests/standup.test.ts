@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { standupTurns } from '../src/lib/standup'
+import { canStandup, standupTurns, standupWaitingNote } from '../src/lib/standup'
 import type { Status, Task, TeamMember } from '../src/lib/types'
 import { waitingTasks } from '../src/lib/waiting'
 
@@ -15,6 +15,28 @@ const turns = (tasks: Task[], finished: Task[] = []) =>
   }))
 
 describe('stand-up', () => {
+  it('offers a stand-up for possibly recent finished work without inventing a completion', () => {
+    const recent = task('recent', 'done', ['ava'], { updated_at: now.toISOString() })
+    const old = task('old', 'done', ['ava'])
+    expect(canStandup([recent], now)).toBe(true)
+    expect(canStandup([old], now)).toBe(false)
+    expect(canStandup([task('open', 'todo', ['ava'])], now)).toBe(true)
+    expect(canStandup([], now)).toBe(false)
+    expect(turns([recent])).toEqual([]) // the history still has to confirm it
+    expect(turns([recent], [recent])[0].finished).toEqual(['recent'])
+  })
+
+  it('names only selected blockers and counts every other blocker once', () => {
+    const a = task('a', 'todo', ['ava'], { title: 'Selected blocker' })
+    const b = task('b', 'todo', ['leo'], { title: 'Outside blocker' })
+    const c = task('c', 'todo', ['mia'], { title: 'Another outside blocker' })
+    expect(standupWaitingNote([a, b], new Set(['a']))).toBe('on Selected blocker, 1 task outside selection')
+    expect(standupWaitingNote([a, b, c, b], new Set(['a']))).toBe('on Selected blocker, 2 tasks outside selection')
+    expect(standupWaitingNote([b, c], new Set())).toBe('on 2 tasks outside selection')
+    expect(standupWaitingNote([a], new Set(['a']))).toBe('on Selected blocker')
+    expect(standupWaitingNote([], new Set())).toBe('')
+  })
+
   it('goes round the team in order, and skips anyone with nothing', () => {
     const done = task('done', 'done', ['leo'])
     expect(turns([task('b', 'in_review', ['leo']), task('a', 'todo', ['ava']), done], [done])).toEqual([

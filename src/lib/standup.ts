@@ -1,7 +1,22 @@
 import type { Task, TeamMember } from './types'
+import { maybeFinished, periodStart } from './statusUpdate'
 import { mostPressing } from './whatNow'
 
 export const NEXT_SHOWN = 3
+
+/** A selected set can have something to report even if all its work is done. */
+export function canStandup(tasks: readonly Task[], now = new Date()): boolean {
+  return tasks.some((t) => t.status !== 'done') || maybeFinished(tasks, periodStart('day', now)).length > 0
+}
+
+/** Keep the full blocker count without naming tasks outside the meeting's selection. */
+export function standupWaitingNote(blockers: readonly Pick<Task, 'id' | 'title'>[], visible: ReadonlySet<string>): string {
+  const unique = [...new Map(blockers.map((task) => [task.id, task])).values()]
+  const titles = unique.filter((task) => visible.has(task.id)).map((task) => task.title)
+  const outside = unique.length - titles.length
+  if (outside) titles.push(`${outside} ${outside === 1 ? 'task' : 'tasks'} outside selection`)
+  return titles.length ? `on ${titles.join(', ')}` : ''
+}
 
 export interface Turn {
   /** Null for the tasks nobody has. */
