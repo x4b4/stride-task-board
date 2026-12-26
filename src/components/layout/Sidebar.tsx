@@ -25,7 +25,7 @@ import { Avatar } from '../ui/Avatar'
 import { IconButton, Kbd } from '../ui/Button'
 import { Logo } from '../ui/Logo'
 import { ConfirmDialog } from '../ui/Overlay'
-import { MenuButton, Popover } from '../ui/Popover'
+import { MenuButton, MenuGroup, Popover } from '../ui/Popover'
 
 interface SidebarProps {
   tasks: Task[]
@@ -578,6 +578,7 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
         <Popover
           side="top"
           align="end"
+          className="scrollbar-thin max-h-[calc(100dvh-4.5rem)] overflow-y-auto"
           trigger={({ open, toggle: toggleMenu }) => (
             <IconButton label="Board options" aria-expanded={open} onClick={toggleMenu}>
               <Ellipsis className="size-4" />
@@ -586,63 +587,73 @@ function GuestFooter({ onAddList, onStatusUpdate, onStandup, onOpenMap, onOpenSh
         >
           {(close) => (
             <>
-              <MenuButton icon={<Keyboard className="size-4" />} onClick={() => (close(), onOpenShortcuts())}>
-                Keyboard shortcuts
-              </MenuButton>
-              {onExportTasks && (
-                <MenuButton icon={<Download className="size-4" />} onClick={() => (close(), onExportTasks())}>
-                  Export tasks (CSV)
+              <MenuGroup>
+                {onStandup && (
+                  <MenuButton icon={<Users className="size-4" />} onClick={() => (close(), onStandup())}>
+                    Stand-up
+                  </MenuButton>
+                )}
+                {onOpenMap && (
+                  <MenuButton icon={<Workflow className="size-4" />} onClick={() => (close(), onOpenMap())}>
+                    Task map
+                  </MenuButton>
+                )}
+                <MenuButton icon={<ClipboardList className="size-4" />} onClick={() => (close(), onStatusUpdate())}>
+                  Write a status update
                 </MenuButton>
-              )}
-              {onPrint && (
-                <MenuButton icon={<Printer className="size-4" />} onClick={() => (close(), onPrint())}>
-                  Print tasks
+              </MenuGroup>
+              <MenuGroup>
+                {onAddRows && (
+                  <MenuButton icon={<TableRowsSplit className="size-4" />} onClick={() => (close(), onAddRows())}>
+                    Board in rows
+                  </MenuButton>
+                )}
+                {onChangeCards && (
+                  <MenuButton icon={<Rows3 className="size-4" />} onClick={() => (close(), onChangeCards())}>
+                    {smallCards ? 'Full cards' : 'Small cards'}
+                  </MenuButton>
+                )}
+              </MenuGroup>
+              <MenuGroup>
+                <MenuButton icon={<ListPlus className="size-4" />} onClick={() => (close(), onAddList())}>
+                  Add a list of tasks
                 </MenuButton>
-              )}
-              {onChangeCards && (
-                <MenuButton icon={<Rows3 className="size-4" />} onClick={() => (close(), onChangeCards())}>
-                  {smallCards ? 'Full cards' : 'Small cards'}
-                </MenuButton>
-              )}
-              {onAddRows && (
-                <MenuButton icon={<TableRowsSplit className="size-4" />} onClick={() => (close(), onAddRows())}>
-                  Board in rows
-                </MenuButton>
-              )}
-              <MenuButton icon={<ListPlus className="size-4" />} onClick={() => (close(), onAddList())}>
-                Add a list of tasks
-              </MenuButton>
-              <MenuButton icon={<ClipboardList className="size-4" />} onClick={() => (close(), onStatusUpdate())}>
-                Write a status update
-              </MenuButton>
-              {onStandup && (
-                <MenuButton icon={<Users className="size-4" />} onClick={() => (close(), onStandup())}>
-                  Stand-up
-                </MenuButton>
-              )}
-              {onOpenMap && (
-                <MenuButton icon={<Workflow className="size-4" />} onClick={() => (close(), onOpenMap())}>
-                  Task map
-                </MenuButton>
-              )}
-              {isDemo && install && (
-                <MenuButton icon={<MonitorDown className="size-4" />} onClick={() => (close(), install())}>
-                  Install Stride
-                </MenuButton>
-              )}
-              {isDemo && (
-                <>
+                {onPrint && (
+                  <MenuButton icon={<Printer className="size-4" />} onClick={() => (close(), onPrint())}>
+                    Print tasks
+                  </MenuButton>
+                )}
+                {onExportTasks && (
+                  <MenuButton icon={<Download className="size-4" />} onClick={() => (close(), onExportTasks())}>
+                    Export tasks (CSV)
+                  </MenuButton>
+                )}
+              </MenuGroup>
+              <MenuGroup>
+                {isDemo && (
                   <MenuButton icon={<Download className="size-4" />} onClick={() => (close(), void downloadBackup())}>
                     Save a backup
                   </MenuButton>
+                )}
+                {isDemo && (
                   <MenuButton icon={<Upload className="size-4" />} onClick={() => (close(), fileRef.current?.click())}>
                     Restore a backup
                   </MenuButton>
-                </>
-              )}
-              <MenuButton icon={<RotateCcw className="size-4" />} onClick={() => (close(), setResetting(true))}>
-                Start over
-              </MenuButton>
+                )}
+                <MenuButton icon={<RotateCcw className="size-4" />} onClick={() => (close(), setResetting(true))}>
+                  Start over
+                </MenuButton>
+              </MenuGroup>
+              <MenuGroup>
+                {isDemo && install && (
+                  <MenuButton icon={<MonitorDown className="size-4" />} onClick={() => (close(), install())}>
+                    Install Stride
+                  </MenuButton>
+                )}
+                <MenuButton icon={<Keyboard className="size-4" />} onClick={() => (close(), onOpenShortcuts())}>
+                  Keyboard shortcuts
+                </MenuButton>
+              </MenuGroup>
             </>
           )}
         </Popover>

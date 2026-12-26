@@ -52,8 +52,8 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
     onFiltersChange({ ...filters, [key]: toggleIn(filters[key] as string[], id) })
 
   return (
-    <div className="shrink-0 px-4 pt-3 pb-3 sm:px-6 sm:pt-5 sm:pb-4">
-      <div className="flex items-center gap-2">
+    <div className="@container relative z-30 shrink-0 px-4 pt-3 pb-3 sm:px-6 sm:pt-5 sm:pb-4">
+      <div className="flex items-center gap-2 @max-4xl:flex-wrap">
         <IconButton label="Open menu" className="lg:hidden" onClick={onOpenMenu}>
           <Menu className="size-4" />
         </IconButton>
@@ -62,9 +62,10 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
             <PanelLeftOpen className="size-4" />
           </IconButton>
         )}
-        <div className="min-w-0">
+        {/* Without room for one row, the summary, then search and views, get their own. */}
+        <div className="min-w-0 @max-4xl:contents">
           <BoardName />
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-[13px] sm:flex-nowrap">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-[13px] @max-4xl:order-last @max-4xl:basis-full @4xl:flex-nowrap">
             <p className="truncate text-ink-3" aria-live="polite">{summary}</p>
             {onCatchUp && (
               <button type="button" onClick={onCatchUp} title="Go through overdue tasks one at a time" className="relative shrink-0 rounded-md px-1 font-medium text-accent-ink after:absolute after:-inset-y-1 after:inset-x-0 hover:underline sm:after:-inset-y-2">
@@ -72,7 +73,7 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
               </button>
             )}
             {onWhatNow && (
-              <button type="button" onClick={onWhatNow} title="Pick tasks that fit the time you have" className="relative shrink-0 rounded-md px-1 font-medium text-accent-ink after:absolute after:-inset-y-1 after:inset-x-0 hover:underline max-sm:-ml-1 sm:after:-inset-y-2">
+              <button type="button" onClick={onWhatNow} title="Pick tasks that fit the time you have" className="relative shrink-0 rounded-md px-1 font-medium text-accent-ink after:absolute after:-inset-y-1 after:inset-x-0 hover:underline sm:after:-inset-y-2">
                 What now?
               </button>
             )}
@@ -81,7 +82,7 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
         <div className="ml-auto flex items-center gap-2">
           <SearchField ref={desktopSearch} filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
 
-          <div className="hidden sm:block">
+          <div className="hidden @4xl:block">
             <ViewSwitch view={view} onChange={onViewChange} />
           </div>
 
@@ -185,8 +186,7 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
         </div>
       </div>
 
-      {/* Search and view switch get their own row on phones */}
-      <div className="mt-3 flex gap-2 sm:hidden">
+      <div className="mt-3 flex gap-2 @4xl:hidden">
         <SearchField ref={phoneSearch} phone filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
         <ViewSwitch view={view} onChange={onViewChange} />
       </div>
@@ -231,7 +231,7 @@ const SearchField = forwardRef<HTMLInputElement, FilterProps & { phone?: boolean
       onFiltersChange({ ...filters, search })
     }
     return (
-      <div className={cn('relative', phone ? 'min-w-0 flex-1' : 'hidden sm:block')}>
+      <div className={cn('relative', phone ? 'min-w-0 flex-1' : 'hidden @4xl:block')}>
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-3" />
         <input
           ref={input}
@@ -353,12 +353,12 @@ function BoardName() {
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'Escape') setEditing(false)
         }}
-        className={cn(nameStyle, '-mx-1.5 w-full max-w-72 rounded-lg bg-surface px-1.5 outline-2 outline-accent')}
+        className={cn(nameStyle, '-mx-1.5 w-full max-w-72 @max-4xl:min-w-0 @max-4xl:flex-1 rounded-lg bg-surface px-1.5 outline-2 outline-accent')}
       />
     )
   }
   return (
-    <h1 className={nameStyle}>
+    <h1 className={cn(nameStyle, '@max-4xl:min-w-0 @max-4xl:flex-1')}>
       <button type="button" title="Rename board" onClick={() => setEditing(true)} className="-mx-1.5 block max-w-[calc(100%+0.75rem)] truncate rounded-lg px-1.5 text-left hover:bg-column">
         {name}
       </button>
@@ -402,7 +402,7 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => voi
           aria-pressed={view === o.id}
           onClick={() => onChange(o.id)}
           className={cn(
-            'inline-flex h-9 w-10 items-center justify-center rounded-lg transition-colors sm:h-8 sm:w-9',
+            'inline-flex h-9 w-10 items-center justify-center rounded-lg transition-colors @4xl:h-8 @4xl:w-9',
             view === o.id ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink',
           )}
         >

@@ -83,3 +83,8 @@ export function MenuButton({ icon, onClick, children }: { icon: ReactNode; onCli
     </button>
   )
 }
+
+/** Menu items that belong together, set apart from the group before by a line. */
+export function MenuGroup({ children }: { children: ReactNode }) {
+  return <div className="border-line empty:hidden not-first:mt-1 not-first:border-t not-first:pt-1">{children}</div>
+}
