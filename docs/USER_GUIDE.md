@@ -188,6 +188,10 @@ Press `?` in Stride to see these.
 
 Open **Board options** and choose **Write a status update**, or find it with `⌘K` / `Ctrl+K`. It lists what was finished since the last working day, or in the last 7 days, and what's in progress, in review, waiting or overdue. Edit the text if you like, then **Copy**. Filter first to write about one person or label.
 
+## Running a stand-up
+
+Open **Board options** and choose **Stand-up**. It fills the screen with one person at a time: what they finished since the last working day, what they're doing, what's waiting and up to three tasks that come next. Press **Next** or the arrow keys to move on, or pick a face at the top. Tasks without a person come last. Click a task to open it; closing it brings you back. Search or filter first to cover only some tasks.
+
 ## Finished by week
 
 Click **done** at the top of the sidebar for a chart of the last eight weeks. Click a bar to list its tasks, and a task to open it. Under the chart, Stride estimates how long your open tasks would take at the pace of the last four full weeks, if nothing new came in. It needs two weeks and three finished tasks to go on. Search or filter first to see one person or label. Deleted tasks aren't counted.

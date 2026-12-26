@@ -1,5 +1,5 @@
 import { parseISO } from 'date-fns'
-import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, TableRowsSplit, Timer, Undo2, Workflow } from 'lucide-react'
+import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, TableRowsSplit, Timer, Undo2, Users, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Board, type Carried } from './components/board/Board'
@@ -14,6 +14,7 @@ import { FinishedDialog } from './components/layout/FinishedDialog'
 import { PaperBoard } from './components/layout/PaperBoard'
 import { TaskMapDialog } from './components/layout/TaskMapDialog'
 import { WhatNowDialog } from './components/layout/WhatNowDialog'
+import { StandupView } from './components/layout/StandupView'
 import { StatusUpdateDialog } from './components/layout/StatusUpdateDialog'
 import { Sidebar } from './components/layout/Sidebar'
 import { Toolbar, type SearchHandle } from './components/layout/Toolbar'
@@ -139,6 +140,8 @@ function Workspace({ userId }: { userId: string }) {
   const [commandOpen, setCommandOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
+  // Whose turn it is in a stand-up, or null when there's none. An open task hides it until it closes.
+  const [standup, setStandup] = useState<string | null>(null)
   const [finishedOpen, setFinishedOpen] = useState(false)
   // The task map: every chain, or just the one with a task.
   const [map, setMap] = useState<{ taskId?: string } | null>(null)
@@ -264,7 +267,7 @@ function Workspace({ userId }: { userId: string }) {
   const anyOpen = visibleTasks.some((t) => t.status !== 'done')
   const openTask = openTaskId ? allTasks.find((t) => t.id === openTaskId) : undefined
   const focused = focusId ? allTasks.find((t) => t.id === focusId) : undefined
-  const dialogOpen = !!(commandOpen || shortcutsOpen || updateOpen || finishedOpen || map || catchingUp ||
+  const dialogOpen = !!(commandOpen || shortcutsOpen || updateOpen || standup !== null || finishedOpen || map || catchingUp ||
     choosing || creating || listing || openTask || focused)
   // A share may arrive in an already-open window. Let the current dialog finish
   // rather than replacing its fields (or stacking a second dialog on top of it).
@@ -400,6 +403,7 @@ function Workspace({ userId }: { userId: string }) {
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
     { id: 'update', label: 'Write a status update', icon: <ClipboardList className="size-4" />, run: () => setUpdateOpen(true) },
+    ...(anyOpen ? [{ id: 'standup', label: 'Stand-up, one person at a time', icon: <Users className="size-4" />, run: () => setStandup('') }] : []),
     ...(anyOverdue ? [{ id: 'catch-up', label: 'Catch up on overdue tasks', icon: <CalendarClock className="size-4" />, run: () => setCatchingUp(true) }] : []),
     ...(anyOpen ? [{ id: 'what-now', label: 'What now? Pick tasks that fit your time', icon: <Timer className="size-4" />, run: () => setChoosing(true) }] : []),
     { id: 'finished', label: 'Finished by week', icon: <ChartColumn className="size-4" />, run: () => setFinishedOpen(true) },
@@ -441,6 +445,7 @@ function Workspace({ userId }: { userId: string }) {
     onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onStatusUpdate: () => (setMenuOpen(false), setUpdateOpen(true)),
+    onStandup: anyOpen ? () => (setMenuOpen(false), setStandup('')) : undefined,
     onOpenFinished: () => (setMenuOpen(false), setFinishedOpen(true)),
     onOpenMap: waiting.size > 0 ? () => (setMenuOpen(false), setMap({})) : undefined,
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
@@ -578,6 +583,7 @@ function Workspace({ userId }: { userId: string }) {
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}
+      {standup !== null && !openTaskId && !focused && !map && <StandupView tasks={visibleTasks} members={filters.memberIds.length ? members.filter((m) => filters.memberIds.includes(m.id)) : members} waiting={waiting} stuck={stuck} person={standup} onPersonChange={setStandup} onOpenTask={setOpenTaskId} onClose={() => setStandup(null)} />}
       {finishedOpen && <FinishedDialog tasks={visibleTasks} filtered={isFiltered} onOpenTask={(id) => (setFinishedOpen(false), setOpenTaskId(id))} onClose={() => setFinishedOpen(false)} />}
       {map && <TaskMapDialog tasks={allTasks} waiting={waiting} taskId={map.taskId} onOpenTask={(id) => (setMap(null), setOpenTaskId(id))} onClose={() => setMap(null)} />}
       {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
