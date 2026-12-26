@@ -16,6 +16,8 @@
 
 ### Added
 
+- Save a list as a template, and start from it next time.
+
 - Drag a task to another group in List view to change its status, date, person, priority or label.
 
 - Filter from the search box: type a name, label or word such as “overdue” and choose the filter, or type `@mia`, `#bug` or `!high`.
