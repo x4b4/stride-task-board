@@ -22,6 +22,22 @@ describe('putting dates in order', () => {
     const tasks = [task('a', '10'), task('b', '08', ['a']), task('c', '09', ['b']), task('d', '20', ['b']), task('e', '01')]
     expect(order('b', tasks)).toEqual({ b: '10', c: '11' })
   })
+  it('respects other dated prerequisites when pushing a task later', () => {
+    const tasks = [
+      task('a', '18'), task('b', '15', ['a']), task('other', '24'),
+      task('c', '17', ['b', 'other', 'finished', 'undated']), task('d', '23', ['c']),
+      task('finished', '30', [], 'done'), task('undated', null),
+      task('unrelated', '02', ['other']), task('already-later', '22', ['b', 'other']),
+    ]
+    expect(order('b', tasks)).toEqual({ b: '18', c: '24', d: '26' })
+  })
+  it('rechecks all prerequisites when another path moves one later', () => {
+    const tasks = [
+      task('a', '10'), task('b', '05', ['a']), task('c', '07', ['a']),
+      task('d', '08', ['b', 'c']), task('e', '09', ['d']),
+    ]
+    expect(order('a', tasks, '2026-06-01')).toEqual({ b: '14', c: '16', d: '17', e: '18' })
+  })
   it('keeps the gap when a task has just been moved', () => {
     const tasks = [task('a', '10'), task('b', '08', ['a']), task('c', '09', ['b']), task('d', null, ['a'])]
     expect(order('a', tasks, '2026-06-05')).toEqual({ b: '13', c: '14' })
