@@ -292,7 +292,7 @@ function Workspace({ userId }: { userId: string }) {
     if (session && session.taskId !== taskId) count(session)
     setSession(timer.endsAt === null ? count({ taskId, timer }) : { taskId, timer })
   }
-  const floating = useFloatingWindow();
+  const floating = useFloatingWindow()
   const { win: floatingWindow, close: closeFloating } = floating
   useEffect(() => {
     if (floatingWindow && !session) closeFloating()
