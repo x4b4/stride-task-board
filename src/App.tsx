@@ -1,5 +1,5 @@
 import { parseISO } from 'date-fns'
-import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, Timer, Undo2 } from 'lucide-react'
+import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, Timer, Undo2, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Board, type Carried } from './components/board/Board'
@@ -11,6 +11,7 @@ import { BoardSkeleton, ErrorState, SplashScreen } from './components/layout/Sta
 import { CatchUpDialog } from './components/layout/CatchUpDialog'
 import { FinishedDialog } from './components/layout/FinishedDialog'
 import { PaperBoard } from './components/layout/PaperBoard'
+import { TaskMapDialog } from './components/layout/TaskMapDialog'
 import { WhatNowDialog } from './components/layout/WhatNowDialog'
 import { StatusUpdateDialog } from './components/layout/StatusUpdateDialog'
 import { Sidebar } from './components/layout/Sidebar'
@@ -133,6 +134,8 @@ function Workspace({ userId }: { userId: string }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
   const [finishedOpen, setFinishedOpen] = useState(false)
+  // The task map: every chain, or just the one with a task.
+  const [map, setMap] = useState<{ taskId?: string } | null>(null)
   const [catchingUp, setCatchingUp] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const { theme, toggle: toggleTheme } = useTheme()
@@ -357,6 +360,7 @@ function Workspace({ userId }: { userId: string }) {
     ...(anyOverdue ? [{ id: 'catch-up', label: 'Catch up on overdue tasks', icon: <CalendarClock className="size-4" />, run: () => setCatchingUp(true) }] : []),
     ...(anyOpen ? [{ id: 'what-now', label: 'What now? Pick tasks that fit your time', icon: <Timer className="size-4" />, run: () => setChoosing(true) }] : []),
     { id: 'finished', label: 'Finished by week', icon: <ChartColumn className="size-4" />, run: () => setFinishedOpen(true) },
+    ...(waiting.size > 0 ? [{ id: 'map', label: 'Task map', icon: <Workflow className="size-4" />, run: () => setMap({}) }] : []),
     ...(canUndo() ? [{ id: 'undo', label: 'Undo the last change', icon: <Undo2 className="size-4" />, hint: `${MOD} Z`, run: undoLast }] : []),
     // In the order V goes through them, so the first is the one it would pick.
     ...VIEWS.map((_, i) => VIEWS[(VIEWS.indexOf(view) + i) % VIEWS.length]).slice(1).map((v, i) => {
@@ -394,6 +398,7 @@ function Workspace({ userId }: { userId: string }) {
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onStatusUpdate: () => (setMenuOpen(false), setUpdateOpen(true)),
     onOpenFinished: () => (setMenuOpen(false), setFinishedOpen(true)),
+    onOpenMap: waiting.size > 0 ? () => (setMenuOpen(false), setMap({})) : undefined,
     onOpenShortcuts: () => (setMenuOpen(false), setShortcutsOpen(true)),
     onExportTasks: exportTasks ? () => exportTasks(visibleTasks) : undefined,
     smallCards,
@@ -526,6 +531,7 @@ function Workspace({ userId }: { userId: string }) {
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}
       {finishedOpen && <FinishedDialog tasks={visibleTasks} filtered={isFiltered} onOpenTask={(id) => (setFinishedOpen(false), setOpenTaskId(id))} onClose={() => setFinishedOpen(false)} />}
+      {map && <TaskMapDialog tasks={allTasks} waiting={waiting} taskId={map.taskId} onOpenTask={(id) => (setMap(null), setOpenTaskId(id))} onClose={() => setMap(null)} />}
       {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
       {choosing && <WhatNowDialog tasks={visibleTasks} waiting={waiting} onStart={(ids) => (setChoosing(false), focusOn(ids))} onClose={() => setChoosing(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
@@ -556,7 +562,7 @@ function Workspace({ userId }: { userId: string }) {
           onContextMenu={(at) => openMenuOn(taskAt(document.elementsFromPoint(at.x, at.y).find(taskAt)), at)}
         />
       )}
-      {openTask && !focused && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} onFocus={() => focusOn([openTask.id])} />}
+      {openTask && !focused && !map && <TaskDetailDrawer key={openTask.id} task={openTask} onClose={closeTask} onOpen={setOpenTaskId} onFocus={() => focusOn([openTask.id])} onOpenMap={() => setMap({ taskId: openTask.id })} />}
       {focused && <FocusView key={focused.id} task={focused}
         timer={session?.taskId === focused.id ? session.timer : undefined}
         place={place ? `${place.at} of ${place.of}` : undefined}
