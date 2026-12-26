@@ -60,6 +60,7 @@ export interface FocusSession {
 }
 
 const SESSION_KEY = 'stride-focus-session'
+export const BOARD_SWAPPED_EVENT = 'stride-board-swapped'
 const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 const nonnegativeInteger = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
@@ -87,10 +88,18 @@ export function readFocusSession(workspaceId: string): FocusSession | null {
   }
 }
 
+export function clearFocusSession() {
+  try {
+    sessionStorage.removeItem(SESSION_KEY)
+  } catch {
+    /* Session storage may be blocked. The in-memory timer is cleared too. */
+  }
+}
+
 export function saveFocusSession(workspaceId: string, session: FocusSession | null) {
   try {
     if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify({ workspaceId, ...session }))
-    else sessionStorage.removeItem(SESSION_KEY)
+    else clearFocusSession()
   } catch {
     // The timer still works when browser storage is unavailable.
   }

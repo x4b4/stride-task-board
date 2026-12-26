@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEMO_KEY, demoApi, exportDemo, importDemo, swapDemo } from '../src/lib/demoApi'
+import { DEMO_KEY, demoApi, exportDemo, importDemo, prepareDemoImport, swapDemo } from '../src/lib/demoApi'
 import { isUnsaved } from '../src/lib/saving'
 
 const store = new Map<string, string>()
@@ -81,6 +81,17 @@ describe('swapping the whole board', () => {
     })
     expect(putBack()).toBe(false)
     expect(store.get(DEMO_KEY)).toBe(theirs)
+  })
+
+  it('validates a backup without touching the existing board until applied', async () => {
+    const backup = exportDemo()
+    await add('Mine')
+    const before = exportDemo()
+    expect(() => prepareDemoImport('{}')).toThrow('isn’t a Stride backup')
+    const apply = prepareDemoImport(backup)
+    expect(exportDemo()).toBe(before)
+    apply()
+    expect(exportDemo()).toBe(backup)
   })
 
   it('offers nothing when a backup is refused', async () => {

@@ -42,6 +42,12 @@ export function undoStack(limit = 50) {
         if (result !== 'gone') return { entry, result }
       }
     },
+    /** A replacement board must not inherit actions targeting the previous one. */
+    clear(): UndoEntry[] {
+      const old = entries
+      entries = []
+      return old
+    },
     get size() {
       return entries.length
     },

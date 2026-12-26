@@ -224,7 +224,7 @@ In Safari on an iPhone, use **Share**, then **Add to Home Screen**. That copy ke
 On a demo board, open **Board options** (the three dots at the bottom of the sidebar):
 
 - **Save a backup** downloads the whole board as a file.
-- **Restore a backup** replaces the current board with a saved one, in this browser or another. It asks first, and **Undo** brings the old board back until you change something. A damaged file is refused and nothing changes.
+- **Restore a backup** replaces the current board with a saved one, in this browser or another. It asks first, and **Undo** brings the old board back until you change something. A damaged file is refused and nothing changes. A successful restore finishes pending deletes on the old board and clears its task Undo history and focus timer.
 
 The board's name isn't part of the backup.
 
@@ -232,4 +232,4 @@ If Stride says **This browser isn’t saving your changes**, the browser is out 
 
 ## Starting over
 
-**Start over** in Board options replaces your board with a fresh sample. On a demo board, **Undo** or `⌘Z` / `Ctrl+Z` brings yours back until you change something or reload.
+**Start over** in Board options replaces your board with a fresh sample. Old task Undo history and the focus timer are cleared. On a demo board, **Undo** or `⌘Z` / `Ctrl+Z` brings yours back until you change something or reload.
