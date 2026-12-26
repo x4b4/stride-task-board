@@ -43,6 +43,14 @@ describe('the task map', () => {
     expect(chain.tasks).toHaveLength(3)
     expect(chain.lines).toHaveLength(2)
   })
+  it('marks only circular waits and counts each other task held up through the loop', () => {
+    const tasks = [task('a', ['c', 'root']), task('b', ['a']), task('c', ['b']), task('after', ['b']), task('root'), task('separate'), task('sequel', ['separate'])]
+    for (const input of [tasks, [...tasks].reverse()]) {
+      const maps = map(input).flatMap((chain) => chain.tasks)
+      const found = Object.fromEntries(maps.map((item) => [item.task.id, [item.inLoop, item.holdsUp]]))
+      expect(found).toEqual({ a: [true, 3], b: [true, 3], c: [true, 3], after: [false, 0], root: [false, 4], separate: [false, 1], sequel: [false, 0] })
+    }
+  })
   it('handles a long chain and a wide one', () => {
     const long = Array.from({ length: 300 }, (_, i) => task(`t${i}`, i ? [`t${i - 1}`] : []))
     expect(map(long.toReversed())[0].columns).toBe(300)

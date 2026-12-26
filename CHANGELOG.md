@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Task maps mark circular waits and count every other task held up by them.
+
 - Copy a task link or summary by hand if the browser blocks automatic copying.
 
 - Pasted tasks added to Done keep their full repeat words without picking up an unintended date. Keeping an alternating-weekday repeat in a title also keeps the weekday.

@@ -1,12 +1,14 @@
 import type { Task } from './types'
 
-/** A task on the map. Column 0 can start now; the others wait on tasks to their left. */
+/** A task on the map. Column 0 can start now unless it is in a circular wait. */
 export interface MapTask {
   task: Task
   column: number
   row: number
   /** How many tasks can't start until this one is done, straight away or further along. */
   holdsUp: number
+  /** Part of a circular wait, even when a back edge is omitted from the drawing. */
+  inLoop: boolean
 }
 
 export interface Chain {
@@ -33,14 +35,20 @@ export function taskMap(tasks: readonly Task[], waiting: ReadonlyMap<string, Tas
     for (const t of on) if (!waiting.has(t.id)) before.set(t.id, [])
   }
 
-  // Everything a task waits on, however far back. Two tabs can still make a circle, so a line that closes one is dropped.
+  // Lay out as a DAG, but keep the real edges for counting and identifying circular waits.
+  const realBefore = new Map(before)
+  let hasLoop = false
   const behind = new Map<string, Set<string>>()
   const visiting = new Set<string>()
   const visit = (id: string): Set<string> => {
     const known = behind.get(id)
     if (known) return known
     visiting.add(id)
-    const direct = [...new Set(before.get(id))].filter((b) => !visiting.has(b))
+    const direct = [...new Set(before.get(id))].filter((b) => {
+      if (!visiting.has(b)) return true
+      hasLoop = true
+      return false
+    })
     const reach = direct.map(visit)
     visiting.delete(id)
     // A waits on B, B on C, A on C too: the last line adds nothing.
@@ -52,7 +60,22 @@ export function taskMap(tasks: readonly Task[], waiting: ReadonlyMap<string, Tas
   const order = tasks.map((t) => t.id).filter((id) => before.has(id))
   order.forEach(visit)
 
-  const holdsUp = (id: string) => order.filter((o) => behind.get(o)!.has(id)).length
+  // A back edge is removed only for layout. Use all the actual waits for the counts if a loop exists.
+  // Iteration terminates when a task has been seen; a task reaches itself exactly when it is in a loop.
+  const actualBehind = hasLoop ? new Map(order.map((id) => {
+    const seen = new Set<string>()
+    const pending = [...(realBefore.get(id) ?? [])]
+    for (const next of pending) {
+      if (seen.has(next)) continue
+      seen.add(next)
+      pending.push(...(realBefore.get(next) ?? []))
+    }
+    return [id, seen] as const
+  })) : behind
+  const stats = new Map(order.map((id) => [id, {
+    holdsUp: order.filter((o) => o !== id && actualBehind.get(o)!.has(id)).length,
+    inLoop: actualBehind.get(id)!.has(id),
+  }]))
 
   const column = new Map<string, number>()
   const columnOf = (id: string): number => {
@@ -75,12 +98,12 @@ export function taskMap(tasks: readonly Task[], waiting: ReadonlyMap<string, Tas
       ids.push(n)
     }
     const inChain = new Set(ids)
-    chains.push(layOut(order.filter((id) => inChain.has(id)), before, column, byId, holdsUp))
+    chains.push(layOut(order.filter((id) => inChain.has(id)), before, column, byId, stats))
   }
   return chains.sort((a, b) => b.tasks.length - a.tasks.length)
 }
 
-function layOut(ids: string[], before: Map<string, string[]>, column: Map<string, number>, byId: Map<string, Task>, holdsUp: (id: string) => number): Chain {
+function layOut(ids: string[], before: Map<string, string[]>, column: Map<string, number>, byId: Map<string, Task>, stats: ReadonlyMap<string, Pick<MapTask, 'holdsUp' | 'inLoop'>>): Chain {
   const spots = new Map<string, Spot>(ids.map((id) => [id, { key: id, column: column.get(id)!, row: 0, before: [] }]))
   const all = [...spots.values()]
   const routes: { from: string; to: string; through: Spot[] }[] = []
@@ -122,7 +145,7 @@ function layOut(ids: string[], before: Map<string, string[]>, column: Map<string
   }
 
   return {
-    tasks: ids.map((id) => ({ task: byId.get(id)!, column: column.get(id)!, row: spots.get(id)!.row, holdsUp: holdsUp(id) })).sort((a, b) => a.column - b.column || a.row - b.row),
+    tasks: ids.map((id) => ({ task: byId.get(id)!, column: column.get(id)!, row: spots.get(id)!.row, ...stats.get(id)! })).sort((a, b) => a.column - b.column || a.row - b.row),
     lines: routes.map(({ from, to, through }) => ({ from, to, points: through.map((s) => ({ column: s.column, row: s.row })) })),
     columns,
     rows: Math.max(...all.map((s) => s.row)) + 1,

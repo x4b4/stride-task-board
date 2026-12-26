@@ -31,6 +31,7 @@ export function TaskMapDialog({ tasks, waiting, taskId, onOpenTask, onClose }: P
     return taskId ? all.filter((c) => c.tasks.some((t) => t.task.id === taskId)) : all
   }, [tasks, waiting, taskId])
   const widest = Math.max(0, ...chains.map((c) => left(c.columns) - GAP.x))
+  const hasLoop = chains.some((c) => c.tasks.some((t) => t.inLoop))
 
   return (
     <Modal onClose={onClose} label="Task map" className="w-fit! max-w-full sm:max-w-[min(1100px,100%)]">
@@ -40,6 +41,7 @@ export function TaskMapDialog({ tasks, waiting, taskId, onOpenTask, onClose }: P
           <X className="size-4" />
         </IconButton>
       </div>
+      {hasLoop && <p className="px-5 pb-3 text-[13px] text-danger">Tasks marked Loop are waiting on each other.</p>}
       {chains.length > 0 ? (
         <div className="scrollbar-thin max-h-[70vh] overflow-auto px-5 pb-5">
           <div className="space-y-6" style={{ width: widest }}>
@@ -69,7 +71,7 @@ function ChainMap({ chain, waiting, taskId, onOpenTask }: { chain: Chain } & Pic
         ))}
       </svg>
       <ul>
-        {chain.tasks.map(({ task, column, row, holdsUp }) => {
+        {chain.tasks.map(({ task, column, row, holdsUp, inLoop }) => {
           const on = waiting.get(task.id)
           return (
             <li key={task.id} className="absolute" style={{ left: left(column), top: top(row), ...CARD }}>
@@ -90,7 +92,14 @@ function ChainMap({ chain, waiting, taskId, onOpenTask }: { chain: Chain } & Pic
                   <span className="line-clamp-2 min-w-0 text-[13px] leading-snug font-medium break-words" title={task.title}>{task.title}</span>
                 </span>
                 <span className="flex h-5 items-center justify-between gap-1.5 text-[12px] whitespace-nowrap text-ink-2 tabular">
-                  {holdsUp > 0 ? <span className="truncate">Holds up {holdsUp}</span> : <span />}
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                    {inLoop && (
+                      <span className="shrink-0 font-semibold text-danger" title="Circular wait">
+                        <span>Loop</span><span className="sr-only"> (circular wait)</span>
+                      </span>
+                    )}
+                    {holdsUp > 0 && <span className="truncate">Holds up {holdsUp}</span>}
+                  </span>
                   {on && <span className="sr-only">, waiting on {on.map((t) => t.title).join(', ')}</span>}
                   {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
                 </span>
