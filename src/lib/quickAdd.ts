@@ -1,4 +1,4 @@
-import { addDays, format, isValid, isWeekend } from 'date-fns'
+import { addDays, format, isValid, isWeekend, parseISO } from 'date-fns'
 import { parseEstimate } from './duration'
 import { PRIORITIES, type Label, type Priority, type Repeat, type TeamMember } from './types'
 
@@ -22,7 +22,8 @@ const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'frida
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
 const DAY = '\\d{1,2}(?:st|nd|rd|th)?'
-const ON_DATE = `(?:this\\s+)?(?:${WEEKDAYS.join('|')})|${MONTH}\\s+${DAY}|${DAY}\\s+${MONTH}`
+const ISO_DATE = '\\d{4}-\\d{2}-\\d{2}'
+const ON_DATE = `(?:this\\s+)?(?:${WEEKDAYS.join('|')})|${MONTH}\\s+${DAY}|${DAY}\\s+${MONTH}|${ISO_DATE}`
 const FROM_NOW = 'today|tomorrow|next\\s+week|in\\s+(?:\\d{1,2}|an?)\\s+(?:days?|weeks?)'
 // Only at the end, so “Prepare Monday report” keeps its Monday. “On” goes with a date but not with
 // “today”, so “Carry on tomorrow” keeps it.
@@ -33,6 +34,11 @@ const NEEDS_NEXT_WORD = /(?:^|\s)(?:for|from|until|till|before|after|since|of|th
 
 function readDate(phrase: string, now: Date): Date | null {
   const text = phrase.toLowerCase().replace(/\s+/g, ' ')
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const date = parseISO(text)
+    // An explicit date stays in that year, even when overdue. Reject rollover and year zero.
+    return isValid(date) && format(date, 'yyyy-MM-dd') === text ? date : null
+  }
   if (text === 'today') return now
   if (text === 'tomorrow') return addDays(now, 1)
   if (text === 'next week') return addDays(now, 7)
@@ -132,7 +138,10 @@ export function parseQuickAdd(
   const due = EVERY.test(title) ? null : DUE.exec(title)
   if (due && !keep.includes(due[1])) {
     const rest = title.slice(0, due.index).trim()
-    const date = rest && !NEEDS_NEXT_WORD.test(rest) ? readDate(due[2], now) : null
+    // Two bare dates or a date range are ambiguous. A due/by/on prefix makes the intent explicit.
+    const bareIso = /^\d{4}-\d{2}-\d{2}$/.test(due[1])
+    const range = bareIso && /(?:\d{4}-\d{2}-\d{2}|[-–—])$/.test(rest)
+    const date = rest && !range && !NEEDS_NEXT_WORD.test(rest) ? readDate(due[2], now) : null
     if (date) {
       title = rest
       matches.unshift({ kind: 'due', raw: due[1], date: format(date, 'yyyy-MM-dd') })

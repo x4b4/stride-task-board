@@ -427,16 +427,21 @@ describe('quick add', () => {
     ['in 3 days', '2026-12-26'], ['in a week', '2026-12-30'], ['in 2 weeks', '2027-01-06'],
     ['thursday', '2026-12-24'], ['on Tuesday', '2026-12-29'], ['this sunday', '2026-12-27'], ['wednesday', '2026-12-30'],
     ['Dec 23', '2026-12-23'], ['by Jan 5th', '2027-01-05'], ['14 march', '2027-03-14'], ['December 22', '2027-12-22'], ['feb 29', '2028-02-29'],
+    ['2027-01-05', '2027-01-05'], ['due 2026-01-09', '2026-01-09'], ['on 2028-02-29', '2028-02-29'], ['by 2000-02-29', '2000-02-29'],
   ])('“Call Sam %s” is due %s', (when, due) => expect(read(`Call Sam ${when}`)).toMatchObject({ title: 'Call Sam', due_date: due }))
   it.each([
     'Prepare Monday report', 'Plan for tomorrow', 'Every friday', 'Make the most of every day', 'Check every box', 'Every other day', 'Move it from today', 'Tomorrow', 'Book May 45', 'Fix Feb 30',
+    '2027-01-05', 'Fix 2027-02-29', 'Fix 2100-02-29', 'Fix 0000-01-01', 'Fix 2026-13-01', 'Fix 2026-04-31', 'Fix 2026-12-00',
+    'Fix 2026-1-5', 'Fix 2026-01-05 notes', 'Fix build-2026-01-05', 'Open https://example.com/2026-01-05',
+    'Review from 2026-01-05', 'Review 2026-01-05 to 2026-02-01', 'Review 2026-01-05 – 2026-02-01', 'Review 2026-01-05 2026-02-01',
     'Fix #42', 'Email ava@example.com', 'Ship it!', 'Ask @nobody', '#bug',
   ])('leaves “%s” alone', (title) => expect(read(title)).toEqual({ title, due_date: null, priority: 'normal', label_ids: [], assignee_ids: [] }))
   it.each([
     ['every friday', 'week', '2026-12-25'], ['every Wednesday', 'week', '2026-12-30'], ['every other friday', '2 weeks', '2026-12-25'],
     ['every day', 'day', '2026-12-23'], ['every weekday', 'weekday', '2026-12-23'],
     ['every week', 'week', null], ['every 2 weeks', '2 weeks', null], ['every other week', '2 weeks', null], ['Every month', 'month', null],
-    ['every month on Jan 1', 'month', '2027-01-01'], ['Jan 1 every month', 'month', '2027-01-01'], ['tomorrow every week', 'week', '2026-12-24'],
+    ['every month on Jan 1', 'month', '2027-01-01'], ['Jan 1 every month', 'month', '2027-01-01'], ['tomorrow every week', 'week', '2026-12-24'], ['every month on 2027-01-05', 'month', '2027-01-05'],
+    ['2027-01-05 every month', 'month', '2027-01-05'],
   ])('“Pay rent %s” repeats every %s, from %s', (when, repeat, due) => {
     expect(read(`Pay rent ${when}`)).toMatchObject({ title: 'Pay rent', due_date: due })
     expect(quickAddRepeat(parseQuickAdd(`Pay rent ${when}`, { labels, members, now }).matches)).toBe(repeat)
@@ -456,6 +461,8 @@ describe('quick add', () => {
     expect(read('A #de @le').title).toBe('A #de @le') // Design or Dev docs? Leo or Leon?
   })
   it('puts back what the user wants in the title', () => {
+    expect(read('Release 2027-01-05', ['2027-01-05'])).toMatchObject({ title: 'Release 2027-01-05', due_date: null })
+    expect(read('Release 2026-01-05 due 2027-01-05')).toMatchObject({ title: 'Release 2026-01-05', due_date: '2027-01-05' })
     expect(read('Fix #bug friday', ['friday'])).toMatchObject({ title: 'Fix friday', due_date: null, label_ids: ['bug'] })
     expect(read('Fix #bug friday', ['#bug'])).toMatchObject({ title: 'Fix #bug', due_date: '2026-12-25', label_ids: [] })
   })
