@@ -22,6 +22,7 @@ import { TaskDetailDrawer } from './components/task/TaskDetailDrawer'
 import { TaskMenu } from './components/task/TaskMenu'
 import { Button } from './components/ui/Button'
 import { canUndo, undoLast, useAddSpent, useBulkUpdate, useCreateTask, useDropOn, useLabels, useMembers, useRealtimeTasks, useReschedule, useTasks, useStuck, useToggleDone, useUpdateTask } from './hooks/queries'
+import { useBringIn } from './hooks/useBringIn'
 import { useOpenTask } from './hooks/useOpenTask'
 import { useGuestSession } from './hooks/useGuestSession'
 import { SearchWords } from './hooks/useSearchWords'
@@ -36,6 +37,7 @@ import { MOD } from './lib/platform'
 import { chimeAt } from './lib/chime'
 import { countTime, focusPlace, readFocusSession, saveFocusSession, type FocusSession } from './lib/focusTimer'
 import { searchWords } from './lib/searchMatch'
+import { linkHash, MAX_FILE, readListFile } from './lib/listFile'
 import { isShareHash, readShare } from './lib/shareLink'
 import { planDates } from './lib/planDates'
 import { waitingTasks } from './lib/waiting'
@@ -143,20 +145,32 @@ function Workspace({ userId }: { userId: string }) {
   const setCreateStatus = useCallback((status: Status) => setCreating({ status }), [])
   const [listing, setListing] = useState<{ status: Status; text?: string; shared?: boolean } | null>(null)
   const onPasteList = useCallback((status: Status, text: string) => setListing({ status, text }), [])
+  const openTasks = useCallback(async (hash: string) => {
+    const text = await readShare(hash)
+    if (text) setListing({ status: 'todo', text, shared: true })
+    else toast.error('That link is damaged', { description: 'Ask for it again.' })
+  }, [])
+  const bringingIn = useBringIn(
+    (text) => {
+      const hash = linkHash(text)
+      if (isShareHash(hash)) void openTasks(hash)
+      else if (text.length > MAX_FILE) toast.error('That’s too much text to add')
+      else setListing({ status: 'todo', text })
+    },
+    (file) => void readListFile(file).then((read) => ('error' in read ? toast.error(read.error) : setListing({ status: 'todo', text: read.text }))),
+  )
   useEffect(() => {
-    const openShare = async () => {
+    const openShare = () => {
       const { hash } = location
       if (!isShareHash(hash)) return
       // Off the address first, so a reload doesn't offer the same tasks again.
       history.replaceState(null, '', location.pathname + location.search)
-      const text = await readShare(hash)
-      if (text) setListing({ status: 'todo', text, shared: true })
-      else toast.error('That link is damaged', { description: 'Ask for it again.' })
+      void openTasks(hash)
     }
-    void openShare()
+    openShare()
     window.addEventListener('hashchange', openShare)
     return () => window.removeEventListener('hashchange', openShare)
-  }, [])
+  }, [openTasks])
   const [openTaskId, setOpenTaskId, closeTask] = useOpenTask()
   const [taskMenu, setTaskMenu] = useState<{ id: string; at: Point; fromButton?: boolean } | null>(null)
   // Ids of tasks ticked on the board, or null when not selecting. The list keeps its own.
@@ -515,6 +529,11 @@ function Workspace({ userId }: { userId: string }) {
       {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
       {choosing && <WhatNowDialog tasks={visibleTasks} waiting={waiting} onStart={(ids) => (setChoosing(false), focusOn(ids))} onClose={() => setChoosing(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
+      {bringingIn && (
+        <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-canvas/80">
+          <p className="font-display text-[20px] font-bold">Drop to add tasks</p>
+        </div>
+      )}
       {listing && <AddListModal key={listing.text} initialStatus={listing.status} initialText={listing.text} shared={listing.shared} onClose={() => setListing(null)} />}
       {menuTask && taskMenu && (
         <TaskMenu
