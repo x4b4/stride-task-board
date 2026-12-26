@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { ArrowRight, ChevronDown, Copy, ExternalLink, Pencil, Timer, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Copy, ExternalLink, Pencil, Timer, Trash2, Workflow, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useActivity, useAddComment, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useStepToTask, useTasks, useUpdateTask } from '../../hooks/queries'
@@ -22,7 +22,7 @@ import { Drawer } from '../ui/Overlay'
 import { Checklist } from './Checklist'
 import { DateField, EstimatePicker, FieldRow, LabelPicker, MemberPicker, PriorityPicker, RepeatPicker, StatusPicker, TaskChip, WaitPicker } from './fields'
 
-export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Task; onClose: () => void; onOpen: (id: string) => void; onFocus: () => void }) {
+export function TaskDetailDrawer({ task, onClose, onOpen, onFocus, onOpenMap }: { task: Task; onClose: () => void; onOpen: (id: string) => void; onFocus: () => void; onOpenMap: () => void }) {
   const { data: members = [] } = useMembers()
   const { data: labels = [] } = useLabels()
   const update = useUpdateTask()
@@ -167,7 +167,15 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus }: { task: Tas
           )}
           {task.status !== 'done' && (
             <FieldRow label="Waiting on">
-              <WaitPicker value={waitsOn} choices={waitChoices(task, tasks, waiting)} onOpen={onOpen} onChange={setWaiting} />
+              <div className="flex items-start justify-between gap-1">
+                <WaitPicker value={waitsOn} choices={waitChoices(task, tasks, waiting)} onOpen={onOpen} onChange={setWaiting} />
+                {(waitsOn.length > 0 || heldUp.length > 0) && (
+                  <Button variant="ghost" size="sm" className="px-2" onClick={onOpenMap}>
+                    <Workflow className="size-3.5" />
+                    Map
+                  </Button>
+                )}
+              </div>
             </FieldRow>
           )}
           {heldUp.length > 0 && (

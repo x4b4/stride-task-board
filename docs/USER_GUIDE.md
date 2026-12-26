@@ -73,7 +73,7 @@ Click a card to open it. Changes save as you go; there's no save button. The bro
 - **Due date:** pick a date, or use Today, Tomorrow or In a week.
 - **Time needed:** pick a length, or type one such as `1h 30m`. It shows on the card, and the top of each board column adds up the tasks you see there. Time you [focus](#focusing-on-one-task) on the task shows beside it, red when it's over. Click that to correct or clear it.
 - **Repeat:** choose every day, weekday, week, 2 weeks or month. When you finish the task, a new one appears in To Do with the next date and an unticked checklist. Dates you missed are skipped. **Undo**, or reopening the task before you reload, takes the new one back unless you've changed it.
-- **Waiting on:** pick the tasks that must be finished first. The card says Waiting until they're done. **Holding up** lists the tasks waiting on this one.
+- **Waiting on:** pick the tasks that must be finished first. The card says Waiting until they're done. **Holding up** lists the tasks waiting on this one. **Map** draws the whole chain.
 - **Activity:** all comments and the latest three routine updates, oldest first. Choose **Show earlier updates** to reveal the full history. Links work in comments and checklists too.
 - **Duplicate** opens a fresh To do copy with unchecked steps, no due date or repeat schedule. **Delete** gives you about six seconds to undo.
 
@@ -183,6 +183,10 @@ Open **Board options** and choose **Write a status update**, or find it with `‚å
 ## Finished by week
 
 Click **done** at the top of the sidebar for a chart of the last eight weeks. Click a bar to list its tasks, and a task to open it. Under the chart, Stride estimates how long your open tasks would take at the pace of the last four full weeks, if nothing new came in. It needs two weeks and three finished tasks to go on. Search or filter first to see one person or label. Deleted tasks aren't counted.
+
+## Task map
+
+When a task waits on another, **Board options** has a **Task map**. Tasks on the left can start now; each line leads to one that waits. **Holds up 3** means three tasks can't start until it's done, now or further along. Click a task to open it.
 
 ## Exporting tasks
 

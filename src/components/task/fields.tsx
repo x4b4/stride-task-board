@@ -167,7 +167,7 @@ export function WaitPicker({ value, choices, onOpen, onChange }: { value: Task[]
   const found = rankTaskMatches(choices, query)
   const ids = value.map((t) => t.id)
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {value.map((t) => (
         <TaskChip key={t.id} task={t} onOpen={onOpen} onRemove={() => onChange(ids.filter((id) => id !== t.id))} />
       ))}
