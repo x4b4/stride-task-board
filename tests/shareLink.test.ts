@@ -68,3 +68,11 @@ it('preserves quoted names in shared links without revealing unrelated names', a
   expect(text).not.toMatch(/Not involved|Not shared/)
   expect(listedTasks(parseTaskTable(text, { members: people, labels: tags })!.tasks, 'todo', [])[0]).toMatchObject({ assignee_ids: ['m1'], label_ids: ['l1'] })
 })
+
+it('copies a literal code sample without dependency metadata or recorded time', async () => {
+  const sample = '```text\nWaiting on #literal-example\nSpent 2h\nRepeats every week\n- [ ] literal step\n```'
+  const description = `Example\n\n${sample}\n\nTakes 30m\n\nSpent 5m\n\nWaiting on #secret-id`
+  const text = (await readShare(new URL(await shareLink(from, [{ ...task, description }], members, labels)).hash))!
+  expect(text).not.toMatch(/secret-id|Spent 5m/)
+  expect(listedTasks(parseTaskTable(text, { members, labels })!.tasks, 'todo', [])[0].description).toBe(`Example\n\n${sample}\n\nTakes 30m`)
+})
