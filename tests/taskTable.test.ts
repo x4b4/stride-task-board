@@ -91,3 +91,26 @@ describe('names a board doesn’t have', () => {
     expect(table.missing).toEqual({ labels: ['Sales'], people: ['Jo Reed'] })
   })
 })
+
+describe('names with punctuation', () => {
+  it('round trips the exact people and labels without guessing or splitting existing matches', () => {
+    const people = [named('p1', 'Smith, Jane'), named('p2', 'Smith'), named('p3', 'Jane'), named('p4', 'Say "hi"')]
+    const tags = [named('t1', 'Sales; EU'), named('t2', 'QA | R&D'), named('t3', 'Sales'), named('t4', 'EU')]
+    const task: Task = {
+      id: 'a', user_id: 'u', title: 'Exact names', description: null, status: 'todo', priority: 'normal',
+      due_date: null, position: 0, created_at: '', updated_at: '', assignee_ids: ['p1', 'p4'], label_ids: ['t1', 't2'], comment_count: 0,
+    }
+    const csv = tasksCsv([task], people, tags)
+    const same = parseTaskTable(csv, { members: people, labels: tags })!
+    expect(same.leftOut).toEqual([])
+    expect(listedTasks(same.tasks, 'todo', [])[0]).toMatchObject({ assignee_ids: ['p1', 'p4'], label_ids: ['t1', 't2'] })
+    const empty = parseTaskTable(csv, { members: [], labels: [] })!
+    expect(empty.missing).toEqual({ people: ['Smith, Jane', 'Say "hi"'], labels: ['Sales; EU', 'QA | R&D'] })
+    const similar = parseTaskTable(csv, {
+      members: [named('also', 'Smith, Janet')],
+      labels: [named('also', 'Sales; Europe'), named('also2', 'QA|R&D')],
+    })!
+    expect(similar.missing).toEqual(empty.missing)
+    expect(listedTasks(similar.tasks, 'todo', [])[0]).toMatchObject({ assignee_ids: [], label_ids: [] })
+  })
+})

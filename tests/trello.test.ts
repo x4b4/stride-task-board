@@ -61,8 +61,8 @@ describe('reading a Trello board', () => {
   })
   it('names the labels and people the board doesn’t have yet', () => {
     const { missing, leftOut } = table(board([card('A', { idLabels: ['l2'], idMembers: ['m2', 'm1'] }), card('B', { idMembers: ['m2'] })]))
-    expect(missing).toEqual({ labels: ['Sales EU'], people: ['Sam Reed'] })
-    expect(leftOut).toEqual(['Sales EU', 'Sam Reed'])
+    expect(missing).toEqual({ labels: ['Sales, EU'], people: ['Sam Reed'] })
+    expect(leftOut).toEqual(['Sales, EU', 'Sam Reed'])
   })
   it('drops finished cards first when there are too many', () => {
     const many = [card('Finished', { idList: 'done' }), ...Array.from({ length: MAX_LIST + 5 }, (_, i) => card(`Card ${i}`, { pos: i }))]

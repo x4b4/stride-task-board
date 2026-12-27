@@ -1,5 +1,6 @@
 import { exportDescription } from './checklist'
 import { PRIORITY_META, STATUS_META } from './constants'
+import { joinNames } from './nameList'
 import type { Label, Task, TeamMember } from './types'
 
 /** Quote each cell, including multiline content, and prevent spreadsheet formula execution. */
@@ -17,7 +18,7 @@ export function tasksCsv(tasks: Task[], members: TeamMember[], labels: Label[], 
   const known = new Set(all.map((t) => t.id))
   const memberNames = new Map(members.map((m) => [m.id, m.name]))
   const labelNames = new Map(labels.map((l) => [l.id, l.name]))
-  const names = (ids: string[], map: Map<string, string>) => ids.map((id) => map.get(id) ?? '').filter(Boolean).join('; ')
+  const names = (ids: string[], map: Map<string, string>) => joinNames(ids.map((id) => map.get(id) ?? '').filter(Boolean))
   const rows = [
     ['Title', 'Status', 'Priority', 'Due date', 'Assignees', 'Labels', 'Description', 'Comment count'],
     ...[...new Map(tasks.map((t) => [t.id, t])).values()].map((t) => [

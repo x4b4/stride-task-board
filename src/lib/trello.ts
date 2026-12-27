@@ -2,6 +2,7 @@ import { format, isValid } from 'date-fns'
 import { serializeDescription } from './checklist'
 import { STATUS_META } from './constants'
 import { csvRows } from './taskCsv'
+import { joinNames } from './nameList'
 import { MAX_DESCRIPTION, MAX_LIST } from './taskList'
 
 type Item = Record<string, unknown>
@@ -9,8 +10,6 @@ type Item = Record<string, unknown>
 const list = (value: unknown): Item[] => (Array.isArray(value) ? value.filter((v): v is Item => typeof v === 'object' && v !== null) : [])
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const byPlace = (a: Item, b: Item) => (Number(a.pos) || 0) - (Number(b.pos) || 0)
-/** Commas and the like separate names in a cell, so one inside a name becomes a space. */
-const names = (items: string[]) => items.map((n) => n.replace(/[;,|\s]+/g, ' ').trim()).filter(Boolean).join('; ')
 
 export interface TrelloBoard {
   /** The cards as a spreadsheet, for `parseTaskTable`. */
@@ -51,7 +50,7 @@ export function readTrello(json: string): TrelloBoard | null {
       .filter((i) => i.text)
     // A long description gives way before the steps do.
     const room = MAX_DESCRIPTION - (serializeDescription('', steps)?.length ?? 0) - 2
-    const ids = (value: unknown, from: Map<unknown, string>) => names((Array.isArray(value) ? value : []).map((id) => from.get(id) ?? ''))
+    const ids = (value: unknown, from: Map<unknown, string>) => joinNames((Array.isArray(value) ? value : []).map((id) => from.get(id) ?? '').filter(Boolean))
     return [
       text(card.name),
       card.dueComplete === true ? done : column,
