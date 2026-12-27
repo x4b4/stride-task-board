@@ -30,6 +30,7 @@ import { between } from '../../lib/position'
 import { STATUSES, type NewTask, type Status, type Task } from '../../lib/types'
 import type { OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { Column } from './Column'
+import { ColumnTabs } from './ColumnTabs'
 import { BoardSelection } from './BoardSelection'
 import { DragPreviewCard, type CardLookups } from './TaskCard'
 
@@ -133,6 +134,9 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     writeFoldedColumns(workspaceId, next)
     setFoldedColumns(next)
   }
+
+  const row = useRef<HTMLDivElement>(null)
+  const counts = useMemo(() => Object.fromEntries(STATUSES.map((s) => [s, columns[s].length])) as Record<Status, number>, [columns])
 
   const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks])
   const totals = useMemo(() => {
@@ -332,7 +336,8 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     >
       <div className="flex h-full flex-col">
         {ticked && <BoardSelection tasks={onScreen} members={members} labels={labels} ticked={ticked} onTickedChange={onTickedChange} onFocusTasks={onFocusTasks} onExportTasks={onExportTasks} />}
-        <div className="scrollbar-thin flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:gap-4 sm:px-6 sm:pb-6">
+        <ColumnTabs row={row} counts={counts} isFolded={isFolded} onUnfold={toggleColumn} />
+        <div ref={row} className="scrollbar-thin flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:gap-4 sm:px-6 sm:pb-6">
           {STATUSES.map((status) => (
             <Column
               key={status}
