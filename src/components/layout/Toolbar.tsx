@@ -1,6 +1,6 @@
 import { Check, Clock, Hourglass, ListChecks, ListFilter, ListTodo, ListX, Menu, PanelLeftOpen, Plus, Search, Timer, X } from 'lucide-react'
 import { forwardRef, useId, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
-import { AVAILABILITY_LABELS, DUE_META, PRIORITY_META, STATUS_META } from '../../lib/constants'
+import { AVAILABILITY_LABELS, CHECKLIST_LABELS, DUE_META, PRIORITY_META, STATUS_META, TIME_LABELS } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
 import { finishedFilter, suggestFilters, withFilter, type FilterOption } from '../../lib/searchFilters'
@@ -301,10 +301,11 @@ const SearchField = forwardRef<HTMLInputElement, FilterProps & { phone?: boolean
                 role="option"
                 aria-selected={i === active}
                 onClick={() => add(o, rest)}
-                className={cn('flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-surface-2 pointer-coarse:h-11', i === active && 'bg-surface-2')}
+                className={cn('flex cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-surface-2', o.facet === 'time'
+                  ? 'min-h-8 py-1 pointer-coarse:min-h-11' : 'h-8 pointer-coarse:h-11', i === active && 'bg-surface-2')}
               >
                 <FilterIcon option={o} members={members} labels={labels} />
-                <span className="truncate">{o.name}</span>
+                <span className={o.facet === 'time' ? 'min-w-0 leading-tight' : 'truncate'}>{o.name}</span>
                 <span className="ml-auto shrink-0 text-[12px] text-ink-3">{o.group}</span>
               </li>
             ))}
@@ -318,6 +319,8 @@ const SearchField = forwardRef<HTMLInputElement, FilterProps & { phone?: boolean
 function FilterIcon({ option: { facet, id }, members, labels }: { option: FilterOption } & Pick<FilterProps, 'members' | 'labels'>) {
   if (facet === 'priorities') return <PriorityIcon priority={id as Priority} />
   if (facet === 'availability') return <AvailabilityIcon value={id as AvailabilityFilter} />
+  if (facet === 'checklist') return <ChecklistFilterIcon value={id as ChecklistFilter} />
+  if (facet === 'time') return <TimeFilterIcon value={id as TimeFilter} />
   if (facet === 'due') return <Dot color={DUE_META[id as DueFilter].color} />
   if (facet === 'statuses') return <Dot color={STATUS_META[id as Status].color} />
   if (facet === 'memberIds') {
@@ -372,9 +375,7 @@ function AvailabilityIcon({ value }: { value: AvailabilityFilter }) {
   return <Icon className="mx-px size-3.5 shrink-0 text-ink-3" aria-hidden />
 }
 
-const CHECKLIST_LABELS: Record<ChecklistFilter, string> = { open: 'Open steps', complete: 'All checked', none: 'No checklist' }
 const CHECKLIST_ICONS = { open: ListTodo, complete: ListChecks, none: ListX }
-const TIME_LABELS: Record<TimeFilter, string> = { short: '30 minutes or less', medium: '30 minutes to 2 hours', long: 'Over 2 hours', none: 'No time set' }
 
 function TimeFilterIcon({ value }: { value: TimeFilter }) {
   return <Timer className={cn('mx-px size-3.5 shrink-0 text-ink-3', value === 'none' && 'opacity-40')} aria-hidden />

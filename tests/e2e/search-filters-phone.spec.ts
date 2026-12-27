@@ -1,5 +1,6 @@
 import { expect, test } from './helpers'
 import { quotedSearch } from './quoted-search-cases'
+import { searchFilterParity } from './search-filter-parity-cases'
 
 test('filters offered in search fit a phone and can be tapped', async ({ board }) => {
   await board.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('@')
@@ -20,5 +21,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`quoted search filters identify exact names (${colorScheme})`, async ({ board }) => {
     await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await quotedSearch(board, true)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`checklist and time filters can be chosen from search (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await searchFilterParity(board, true)
   })
 }
