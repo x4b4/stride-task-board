@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Closing a task and immediately reloading no longer reopens it. Back, Forward and open-task links still work.
+
 - Searching and sharing tasks no longer drops dependency-like lines inside fenced code examples. Actual dependency IDs still stay private.
 
 - Task menus open where they fit and scroll on short screens instead of hiding options below the drawer.
