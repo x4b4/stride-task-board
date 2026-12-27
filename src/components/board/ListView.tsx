@@ -456,7 +456,7 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
             <MessageSquare className="size-3.5" aria-label="Comments" /> {task.comment_count}
           </span>
         )}
-        {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
+        {task.due_date && <DueBadge due={task.due_date} status={task.status} onPick={ticked === null ? (at) => onMenu(task.id, at, 'due') : undefined} />}
         <AvatarStack members={task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)} />
       </span>
       {ticked === null && <TouchTaskMenuButton task={task} onMenu={onMenu} />}
