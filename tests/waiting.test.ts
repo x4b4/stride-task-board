@@ -78,3 +78,19 @@ it('ids stay out of search and the spreadsheet', () => {
   expect(full).toContain('Waiting on Task abc')
   expect(full).not.toContain('#')
 })
+
+it('keeps authored code literal while hiding real dependency metadata from search', () => {
+  const code = '```text\nWaiting on #literal-example\n```'
+  const note = `Before\n\n${code}\n\nWaiting on #real-id\n\nAfter`
+  const t = { ...task('x'), description: note }
+  const lookups: string[] = []
+  expect(withoutIds(note)).toBe(`Before\n\n${code}\n\n\nAfter`)
+  expect(withoutIds(note, id => { lookups.push(id); return 'Real task title' })).toContain('Waiting on Real task title')
+  expect(lookups).toEqual(['real-id'])
+  expect(withoutIds(code)).toBe(code)
+  expect(withoutIds('```\nWaiting on #real-id')).toBe('```')
+  expect(searchCommandTasks([t], 'literal-example')).toEqual([t])
+  expect(searchCommandTasks([t], 'real-id')).toEqual([])
+  expect(matchesFilters(t, { ...EMPTY_FILTERS, search: 'literal-example' }, new Map())).toBe(true)
+  expect(matchesFilters(t, { ...EMPTY_FILTERS, search: 'real-id' }, new Map())).toBe(false)
+})

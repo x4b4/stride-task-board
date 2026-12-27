@@ -145,9 +145,11 @@ export function swapChecklistItems(items: ChecklistItem[], from: number, to: num
 /** The description with task ids replaced by titles, or left out, for places people read or search. */
 export function withoutIds(description: string | null, titleOf?: (id: string) => string | undefined): string {
   const lines = (description ?? '').split('\n')
-  if (!lines.some(waitsOf)) return description ?? ''
-  const readable = lines.flatMap((line) => {
-    const waits = waitsOf(line)
+  const literal = literalCodeLines(lines)
+  const waitsAt = (line: string, i: number) => literal.has(i) ? undefined : waitsOf(line)
+  if (!lines.some(waitsAt)) return description ?? ''
+  const readable = lines.flatMap((line, i) => {
+    const waits = waitsAt(line, i)
     if (!waits) return [line]
     const titles = waits.map((id) => titleOf?.(id)).filter(Boolean)
     return titles.length > 0 ? [`Waiting on ${titles.join('; ')}`] : []

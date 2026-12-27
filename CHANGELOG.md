@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Searching and sharing tasks no longer drops dependency-like lines inside fenced code examples. Actual dependency IDs still stay private.
+
 - Task menus open where they fit and scroll on short screens instead of hiding options below the drawer.
 
 - Spreadsheet exports, shared task links and Trello imports preserve people and label names that contain commas, semicolons, pipes or quotes.
