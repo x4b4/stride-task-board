@@ -56,6 +56,8 @@ If an unfinished task has the same title, Stride says **Already on your board**.
 - **Keyboard:** see [below](#keyboard-shortcuts).
 - **One click:** the circle on a card marks it done. Click again to send it back to To Do. A message at the bottom lets you undo either.
 
+**On a phone:** tap a column's name above the board to go there. While you search or filter, the numbers count the matches.
+
 **Fold a column:** click its name to shrink it to a strip, and click the strip to open it. You can still drop cards on it. Search and filters open every column while you use them. This browser remembers it.
 
 **Sort a column:** click the number beside its name, then **Sort by due date**, **priority** or **time needed**. It happens once, so you can still drag cards anywhere after. Undo puts them back.

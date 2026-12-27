@@ -50,6 +50,8 @@
 
 ### Added
 
+- On a phone, a row above the board shows how many tasks each column has. Tap one to go there.
+
 - Quick add and pasted lists accept an exact date such as `2027-01-05`, without moving overdue dates to another year.
 
 - Add tasks directly to a person's day from Calendar on a phone. Empty people can start an undated task. Calendar additions keep an unrelated draft separate.
