@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { card, expect, test } from './helpers'
+import { quotedSearch } from './quoted-search-cases'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(colorScheme, () => {
@@ -48,3 +49,10 @@ test('@, # and ! filter while the rest is still searched', async ({ board }) => 
   await expect(search).toHaveValue('')
   await expect(board.getByRole('listbox', { name: 'Filters' })).toHaveCount(0)
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`quoted search filters identify exact names (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await quotedSearch(board, false)
+  })
+}

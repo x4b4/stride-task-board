@@ -54,6 +54,8 @@
 
 ### Added
 
+- Search filters accept quoted people and label names, just like Quick add.
+
 - Quick add and pasted lists accept quoted people and labels, such as `@"Smith, Jane"` or `#"QA; Review"`, without guessing a different name.
 
 - On a phone, a row above the board shows how many tasks each column has. Tap one to go there.
