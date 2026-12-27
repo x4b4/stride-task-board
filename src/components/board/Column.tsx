@@ -278,7 +278,7 @@ function QuickAdd({ status, members, labels, onSubmit, onPasteList, onDone }: Qu
       )}
       <p role="status" className="px-1 text-[12px]">{same && <OnBoard task={same} />}</p>
       <p id="quick-add-hint" className="px-1 text-[12px] text-ink-3">
-        {same ? 'Enter adds another. Esc cancels.' : matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try ending with “friday” or “every week”, or use #label, @name, !high or ~2h. You can also paste a list.'}
+        {same ? 'Enter adds another. Esc cancels.' : matches.length > 0 ? 'Enter adds it and starts another. Esc cancels.' : 'Enter adds it. Try friday, every week, #label, @"Ava Chen", !high or ~2h. Paste a list too.'}
       </p>
     </div>
   )

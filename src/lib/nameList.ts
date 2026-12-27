@@ -16,3 +16,11 @@ export function splitNames(text: string): { name: string; exact: boolean }[] {
   }
   return names
 }
+
+/** Quoted names are literal identifiers, not shorthand prefixes. */
+export const exactName = (name: string) => name.normalize('NFC').trim().toLowerCase()
+
+export function findExactName<T extends { name: string }>(items: T[], name: string): T | undefined {
+  const matches = items.filter(item => exactName(item.name) === exactName(name))
+  return matches.length === 1 ? matches[0] : undefined
+}

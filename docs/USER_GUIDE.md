@@ -23,6 +23,8 @@ Click the board's name to change it. The name is remembered in this browser only
   | `!high`, `!normal` or `!low` | Priority |
   | `~2h`, `~45m` or `~1h30m` | Time needed |
 
+  Quote a full name with spaces or punctuation: `@"Smith, Jane"` or `#"QA; Review"`. Quoted names match exactly; use `""` inside a quoted name for a literal quote.
+
   What Stride picked up shows under the box before you add the task. Click one to keep it in the title instead. A day in the middle of a title, as in "Prepare Monday report", is left alone. Day and month names are in English.
 
 - **A whole list:** paste it anywhere on the board, or drag the text there. **Add a list of tasks** in **Board options** (the three dots at the bottom of the sidebar) opens the same window. Notes from a meeting or a Markdown list work well:

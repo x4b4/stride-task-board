@@ -54,6 +54,8 @@
 
 ### Added
 
+- Quick add and pasted lists accept quoted people and labels, such as `@"Smith, Jane"` or `#"QA; Review"`, without guessing a different name.
+
 - On a phone, a row above the board shows how many tasks each column has. Tap one to go there.
 
 - Quick add and pasted lists accept an exact date such as `2027-01-05`, without moving overdue dates to another year.
