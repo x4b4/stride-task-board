@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Task menus open where they fit and scroll on short screens instead of hiding options below the drawer.
+
 - Spreadsheet exports, shared task links and Trello imports preserve people and label names that contain commas, semicolons, pipes or quotes.
 
 - Undoing a checklist step moved into its own task keeps the task if the original checklist can no longer be restored. A failed save never removes the only copy.

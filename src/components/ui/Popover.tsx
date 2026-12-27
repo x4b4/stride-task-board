@@ -41,14 +41,70 @@ export function Popover({
     }
   }, [open])
 
-  // Near the edge of a narrow screen, slide the panel back into view.
+  // A menu inside a scrolling drawer must fit its visible area, not just the window.
   useLayoutEffect(() => {
+    const anchor = ref.current
     const panel = panelRef.current
-    if (!open || !panel) return
-    const { left } = ref.current!.getBoundingClientRect()
-    const over = left + panel.offsetLeft + panel.offsetWidth - (document.documentElement.clientWidth - 12)
-    if (align === 'start' && over > 0) panel.style.left = `${-Math.min(over, left - 12)}px`
-  }, [open, align])
+    if (!open || !anchor || !panel) return
+    const clippers: HTMLElement[] = []
+    for (let parent = anchor.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (/^(auto|scroll|hidden|clip)$/.test(getComputedStyle(parent).overflowY)) clippers.push(parent)
+    }
+    const viewport = window.visualViewport
+    let classMax = parseFloat(getComputedStyle(panel).maxHeight)
+    const fit = () => {
+      const rect = anchor.getBoundingClientRect()
+      const over = rect.left + (align === 'start' ? panel.offsetWidth : 0) - (document.documentElement.clientWidth - 12)
+      if (align === 'start') panel.style.left = over > 0 ? `${-Math.min(over, rect.left - 12)}px` : ''
+      let top = viewport?.offsetTop ?? 0
+      let bottom = top + (viewport?.height ?? document.documentElement.clientHeight)
+      for (const clip of clippers) {
+        const edge = clip.getBoundingClientRect().top + clip.clientTop
+        top = Math.max(top, edge)
+        bottom = Math.min(bottom, edge + clip.clientHeight)
+      }
+      const above = Math.max(0, Math.floor(rect.top - top - 10))
+      const below = Math.max(0, Math.floor(bottom - rect.bottom - 10))
+      const natural = Math.min(panel.scrollHeight + panel.offsetHeight - panel.clientHeight, Number.isFinite(classMax) ? classMax : Infinity)
+      const placement = side === 'bottom'
+        ? below >= natural || below >= above ? 'bottom' : 'top'
+        : above >= natural || above >= below ? 'top' : 'bottom'
+      let available = placement === 'bottom' ? below : above
+      // A very short drawer may not have room for even one full option on either side.
+      // Use its visible area in that case, even if the menu overlaps its trigger.
+      const overlap = available < Math.min(64, natural) && bottom - top - 8 > available
+      if (overlap) available = Math.floor(bottom - top - 8)
+      panel.style.top = overlap ? `${top + 4 - rect.top}px` : placement === 'bottom' ? '100%' : 'auto'
+      panel.style.bottom = !overlap && placement === 'top' ? '100%' : 'auto'
+      panel.style.marginTop = !overlap && placement === 'bottom' ? '6px' : '0'
+      panel.style.marginBottom = !overlap && placement === 'top' ? '6px' : '0'
+      panel.style.maxHeight = `${Math.min(available, Number.isFinite(classMax) ? classMax : Infinity)}px`
+      panel.style.overflowY = natural > available ? 'auto' : ''
+    }
+    const onResize = () => {
+      const scroll = panel.scrollTop
+      panel.style.maxHeight = ''
+      classMax = parseFloat(getComputedStyle(panel).maxHeight)
+      fit()
+      panel.scrollTop = scroll
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(anchor)
+    observer.observe(panel)
+    for (const clip of clippers) observer.observe(clip)
+    window.addEventListener('scroll', fit, true)
+    window.addEventListener('resize', onResize)
+    viewport?.addEventListener('resize', onResize)
+    viewport?.addEventListener('scroll', fit)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', fit, true)
+      window.removeEventListener('resize', onResize)
+      viewport?.removeEventListener('resize', onResize)
+      viewport?.removeEventListener('scroll', fit)
+    }
+  }, [open, align, side])
 
   const close = () => setOpen(false)
   return (
