@@ -42,6 +42,35 @@ describe('reading a spreadsheet of tasks', () => {
     expect(due(['3.4.2026', '4.25.2026'], 'en-GB')).toEqual(['2026-03-04', '2026-04-25'])
     expect(due(['2026-12-25T10:00:00Z', 'Dec 5, 2026', '5 December 2026', 'December 5th, 2026'])).toEqual(['2026-12-25', '2026-12-05', '2026-12-05', '2026-12-05'])
   })
+  it('reads unambiguous dates row by row and flags only genuinely ambiguous mixed dates', () => {
+    const csv = 'Title;Due\nUS;12/31/2027\nOther;25/04/2027\nAmbiguous;03/04/2027\nSame;5/5/2027\nISO;2027-08-09T10:00:00Z\nLeap;29/02/2028\nInvalid;31/99/2027'
+    for (const locale of ['en-US', 'en-GB']) {
+      const table = read(csv, locale)!
+      expect(table.dateOrder).toBe('mixed')
+      expect(table.ambiguousDates).toBe(1)
+      expect(table.leftOut).toEqual(['03/04/2027', '31/99/2027'])
+      expect(listedTasks(table.tasks, 'todo', []).map(t => t.due_date)).toEqual(['2027-12-31', '2027-04-25', null, '2027-05-05', '2027-08-09', '2028-02-29', null])
+    }
+  })
+  it('does not let invalid or untitled rows decide the date order', () => {
+    const csv = 'Title;Due\nA;3/4/2027\nImpossible;31/02/2027\n;25/04/2027'
+    expect(made(csv, 'en-US').map(t => t.due_date)).toEqual(['2027-03-04', null])
+    expect(made(csv, 'en-GB').map(t => t.due_date)).toEqual(['2027-04-03', null])
+  })
+  it('keeps an inferred or mixed date order when only failed rows are retried', () => {
+    for (const [dateRows, expected] of [
+      ['Day;25/04/2027', '2027-04-03'],
+      ['US;12/31/2027\nDay;25/04/2027', null],
+    ] as const) {
+      const original = read(`Title;Due\n${dateRows}\nAmbiguous;03/04/2027`, 'en-US')!
+      const retry = parseTaskTable([original.header, original.tasks.at(-1)!.source].join('\n'), { labels, members, locale: 'en-US', retryDateOrder: original.dateOrder })!
+      expect(listedTasks(retry.tasks, 'todo', [])[0].due_date).toBe(expected)
+      expect(retry.ambiguousDates).toBe(expected === null ? 1 : 0)
+    }
+  })
+  it('validates years without silently turning year zero or early years into the 1900s', () => {
+    expect(made('Title;Due\nA;0000-01-01\nB;0099-01-01').map(t => t.due_date)).toEqual([null, '0099-01-01'])
+  })
   it('says what it left out instead of guessing', () => {
     const table = read('Title,Status,Assignee,Labels,Due\nA,Icebox,Sam,"Bug,Sales",someday\nB,Done,Sam,,2/30/2026')!
     expect(table.leftOut).toEqual(['someday', 'Sales', 'Sam', 'Icebox', '2/30/2026'])

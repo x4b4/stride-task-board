@@ -10,7 +10,7 @@ import { MAX_TEMPLATE_NAME, MAX_TEMPLATE_TEXT, MAX_TEMPLATES, readTemplates, rem
 import { MOD } from '../../lib/platform'
 import { sameTitles } from '../../lib/sameTask'
 import { MAX_LIST, parseTaskList, statusOf } from '../../lib/taskList'
-import { parseTaskTable } from '../../lib/taskTable'
+import { parseTaskTable, type DateOrder } from '../../lib/taskTable'
 import type { Status, Task } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
@@ -24,7 +24,7 @@ const EXAMPLE = `- Book the venue friday
   - Write the text
   - Check the guest list`
 
-let draft = ''
+let draft: { text: string; dateOrder?: DateOrder } = { text: '' }
 
 /** Turns a pasted or typed list into tasks, showing what each line becomes before anything is added. */
 export function AddListModal({ initialStatus, initialText, shared = false, isolated = false, onClose }: { initialStatus: Status; initialText?: string; /** Opened from a link of tasks, so there's nothing to type. */ shared?: boolean; isolated?: boolean; onClose: () => void }) {
@@ -35,7 +35,8 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
   const createLabel = useCreateLabel()
   const createMember = useCreateMember()
   const [naming, setNaming] = useState(false)
-  const [start] = useState(() => toList(initialText ?? draft))
+  const [start] = useState(() => toList(initialText ?? draft.text))
+  const [retryDateOrder, setRetryDateOrder] = useState<DateOrder | undefined>(() => initialText === undefined && !shared && !isolated ? draft.dateOrder : undefined)
   const [text, setText] = useState(start.text)
   const [status, setStatus] = useState(initialStatus)
   /** Recognized words to leave in a title, by line. */
@@ -52,7 +53,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
   const box = useRef<HTMLTextAreaElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
-  const table = useMemo(() => parseTaskTable(text, { members, labels }), [text, members, labels])
+  const table = useMemo(() => parseTaskTable(text, { members, labels, retryDateOrder }), [text, members, labels, retryDateOrder])
   const { tasks: listed, headings } = useMemo(
     () => (table ? { tasks: table.tasks, headings: [] } : parseTaskList(text, { members, labels, keep, defaultStatus: status })),
     [table, text, members, labels, keep, status],
@@ -72,12 +73,12 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
 
   // Closing by accident keeps the list for next time; adding it or cancelling clears it.
   const finish = () => {
-    if (!shared && !isolated) draft = ''
+    if (!shared && !isolated) draft = { text: '' }
     onClose()
   }
   const dismiss = () => {
     if (saving) return // or a line that couldn't be saved would go unnoticed
-    if (!shared && !isolated) draft = text.trim() ? text : ''
+    if (!shared && !isolated) draft = { text: text.trim() ? text : '', dateOrder: retryDateOrder }
     onClose()
   }
   const submit = async () => {
@@ -86,6 +87,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
     const unsaved = await create(tasks, status)
     if (unsaved.length === 0) return finish()
     // Only what's missing stays, so trying again can't add anything twice.
+    setRetryDateOrder(table?.dateOrder)
     setText([...(table ? [table.header] : []), ...unsaved.map((t) => t.source)].join('\n'))
     // The remaining rows were already chosen. A newly saved task may now share their title.
     setOnlyNew(false)
@@ -108,6 +110,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
   const take = (content: string) => {
     const list = toList(content)
     setCards(list.cards)
+    setRetryDateOrder(undefined)
     setText(list.text)
     setFailed(false)
   }
@@ -251,7 +254,7 @@ export function AddListModal({ initialStatus, initialText, shared = false, isola
           {tooMany
             ? `That’s ${tasks.length} tasks. You can add up to ${MAX_LIST} at a time.`
             : table && table.leftOut.length > 0
-            ? `Left out, with no match here: ${table.leftOut.slice(0, 5).join(', ')}${table.leftOut.length > 5 ? ` and ${table.leftOut.length - 5} more` : ''}.`
+            ? `Left out, with no match here: ${table.leftOut.slice(0, 5).join(', ')}${table.leftOut.length > 5 ? ` and ${table.leftOut.length - 5} more` : ''}.${table.ambiguousDates ? ' Mixed dates: use YYYY-MM-DD.' : ''}`
             : headings.length > 0
               ? `Leaving out ${headings.length} ${headings.length === 1 ? 'heading' : 'headings'}.`
               : ''}

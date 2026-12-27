@@ -37,7 +37,7 @@ Click the board's name to change it. The name is remembered in this browser only
 
   You see what each line becomes before anything is added. Every line can use the shorthand above. Indented lines become the checklist of the task above them, ticked items go to Done, and Markdown headings are left out. You can add up to 100 tasks at a time, and one **Undo** takes them all back. Nothing to paste? Start from a ready-made list, such as **Job search** or **Trip**, and change what you like. **Save as template** keeps a list of your own there, up to eight, in this browser only.
 
-- **A spreadsheet:** paste its cells the same way, or drop a CSV file on the board. The first row needs column names: **Title** (or Task or Name) and at least one of Status, Priority, Due date, Assignees, Labels or Description. Stride names anything it leaves out, and can add new labels and people for you.
+- **A spreadsheet:** paste its cells the same way, or drop a CSV file on the board. The first row needs column names: **Title** (or Task or Name) and at least one of Status, Priority, Due date, Assignees, Labels or Description. Stride names anything it leaves out, and can add new labels and people for you. With mixed month/day and day/month dates, use YYYY-MM-DD for dates that could mean either.
 
 - **A Trello board:** in Trello's board menu, choose **Print, export, and share**, then **Export as JSON**. Drop that file on the board. Lists, dates, labels, people, descriptions and checklists come along. Comments, attachments and archived cards don't.
 - **New task**, or the **+** on a column: opens the full form with description, due date, priority, people and labels. If you close it by accident, what you typed is there when you open it again. **Cancel** clears it.
