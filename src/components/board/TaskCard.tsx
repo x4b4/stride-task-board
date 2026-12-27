@@ -96,7 +96,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {small && taskLabels.map((l) => <LabelDot key={l.id} label={l} />)}
         {/* Normal is the default, so only the exceptions are worth showing. */}
         {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
-        {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
+        {task.due_date && <DueBadge due={task.due_date} status={task.status} onPick={onMenu && ((at) => onMenu(task.id, at, 'due'))} />}
         {estimate && <EstimateMark minutes={estimate} spent={spent} />}
         {waitsOn && <WaitingMark task={task} on={waitsOn} />}
         <StuckMark days={stuck.get(task.id)} />

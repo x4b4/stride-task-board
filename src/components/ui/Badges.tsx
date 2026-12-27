@@ -2,6 +2,7 @@ import { CalendarDays, Check } from 'lucide-react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { formatDue, getDueState, type DueState } from '../../lib/dates'
+import type { Point } from '../../lib/menuPlace'
 import type { Label, Priority, Status } from '../../lib/types'
 
 export function StatusIcon({ status, size = 14 }: { status: Status; size?: number }) {
@@ -53,17 +54,42 @@ const dueStyles: Record<DueState, string> = {
   done: 'text-ink-3',
 }
 
-export function DueBadge({ due, status }: { due: string; status: Status }) {
+export function DueBadge({ due, status, onPick }: { due: string; status: Status; /** Makes it a button that changes the date. */ onPick?: (at: Point) => void }) {
   const state = getDueState(due, status)
-  const text = formatDue(due)
+  const date = formatDue(due)
+  const text = state === 'overdue' ? `Overdue · ${date}` : date
+  const title = state === 'overdue' ? `Overdue — was due ${date}` : `Due ${date}`
+  const look = cn('inline-flex h-5 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium tabular', dueStyles[state])
+  const inside = (
+    <>
+      {status === 'done' ? <Check className="size-3" aria-hidden /> : <CalendarDays className="size-3" aria-hidden />}
+      {text}
+    </>
+  )
+  // A finished task's date is history, so it stays plain.
+  if (!onPick || status === 'done') {
+    return <span className={look} title={title}>{inside}</span>
+  }
   return (
-    <span
-      className={cn('inline-flex h-5 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium tabular', dueStyles[state])}
-      title={state === 'overdue' ? `Overdue — was due ${text}` : `Due ${text}`}
+    <button
+      type="button"
+      data-due
+      aria-label={`${text}. Change due date`}
+      aria-haspopup="dialog"
+      title={title}
+      // A press still reaches the card, so it can be dragged from here too.
+      onClick={(e) => {
+        e.stopPropagation()
+        const box = e.currentTarget.getBoundingClientRect()
+        onPick({ x: box.left, y: box.bottom })
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+      }}
+      className={cn(look, 'relative z-10 hover:ring-1 hover:ring-current/50 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3')}
     >
-      {status === 'done' ? <Check className="size-3" /> : <CalendarDays className="size-3" />}
-      {state === 'overdue' ? `Overdue · ${text}` : text}
-    </span>
+      {inside}
+    </button>
   )
 }
 
