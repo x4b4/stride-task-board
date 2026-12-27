@@ -63,10 +63,18 @@ async function createTask(input: NewTask & { position: number }): Promise<Task> 
   return { ...row, assignee_ids, label_ids, comment_count: 0 }
 }
 
-async function updateTask(id: string, patch: TaskPatch, previous: Task): Promise<void> {
+async function updateTask(id: string, patch: TaskPatch, previous: Task, compareDescription = false): Promise<void> {
   const { assignee_ids, label_ids, ...columns } = patch
   if (Object.keys(columns).length > 0) {
-    check(await supabase.from('tasks').update(columns).eq('id', id))
+    const query = supabase.from('tasks').update(columns).eq('id', id)
+    if (compareDescription) {
+      // A checklist move/Undo must acknowledge an existing, unchanged parent
+      // before the hook may discard the other copy.
+      const unchanged = previous.description === null ? query.is('description', null) : query.eq('description', previous.description)
+      const result = await unchanged.select('id').single()
+      if (result.error?.code === 'PGRST116') throw new ApiError('The checklist has changed.')
+      check(result)
+    } else check(await query)
   }
   await syncLinks(id, { assignee_ids, label_ids }, previous)
 }

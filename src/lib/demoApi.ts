@@ -147,9 +147,10 @@ export const demoApi: Backend = {
       return { ...task, comment_count: 0 }
     })
   },
-  async updateTask(id, patch) {
+  async updateTask(id, patch, previous, compareDescription) {
     mutate((s) => {
       const task = find(s, id)
+      if (compareDescription && task.description !== previous.description) throw new Error('The checklist has changed.')
       const old = { ...task }
       Object.assign(task, patch, { updated_at: now() })
       if (task.status !== old.status) log(s, id, 'status_changed', { from: old.status, to: task.status })

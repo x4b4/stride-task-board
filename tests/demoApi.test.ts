@@ -221,3 +221,24 @@ describe('demo backend', () => {
     expect(store.get(DEMO_KEY)).toBe(before)
   })
 })
+
+describe('guarded checklist writes', () => {
+  it('rejects a changed or missing parent and preserves the newer step', async () => {
+    const parent = await demoApi.createTask({ title: 'Parent', status: 'todo', position: 1, description: '- [ ] First' })
+    const copy = await add('First')
+    await demoApi.updateTask(parent.id, { description: '- [ ] Edited' }, parent)
+    await expect(demoApi.updateTask(parent.id, { description: null }, parent, true)).rejects.toThrow('The checklist has changed.')
+    expect((await demoApi.fetchTasks()).find(t => t.id === parent.id)?.description).toBe('- [ ] Edited')
+    await demoApi.deleteTask(parent.id)
+    await expect(demoApi.updateTask(parent.id, { description: null }, parent, true)).rejects.toThrow('That task no longer exists')
+    expect((await demoApi.fetchTasks()).find(t => t.id === copy.id)?.title).toBe('First')
+  })
+
+  it('accepts an exactly matching description including null', async () => {
+    const parent = await demoApi.createTask({ title: 'Parent', status: 'todo', position: 1, description: '- [ ] First' })
+    await demoApi.updateTask(parent.id, { description: null }, parent, true)
+    expect((await demoApi.fetchTasks()).find(t => t.id === parent.id)?.description).toBeNull()
+    await demoApi.updateTask(parent.id, { description: parent.description }, { ...parent, description: null }, true)
+    expect((await demoApi.fetchTasks()).find(t => t.id === parent.id)?.description).toBe(parent.description)
+  })
+})
