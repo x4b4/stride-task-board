@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Spreadsheet exports, shared task links and Trello imports preserve people and label names that contain commas, semicolons, pipes or quotes.
+
 - Undoing a checklist step moved into its own task keeps the task if the original checklist can no longer be restored. A failed save never removes the only copy.
 
 - Mixed spreadsheet date formats keep each unambiguous date and flag dates that could mean two different days. Retrying only failed rows keeps the original date interpretation.

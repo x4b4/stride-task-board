@@ -1,5 +1,6 @@
 import { format, isValid } from 'date-fns'
 import { STATUS_META } from './constants'
+import { splitNames } from './nameList'
 import { findByName, slug, type QuickAddMatch } from './quickAdd'
 import { MAX_DESCRIPTION, shorten, type ListedTask } from './taskList'
 import { STATUSES, type Label, type Priority, type Status, type TeamMember } from './types'
@@ -155,11 +156,19 @@ export function parseTaskTable(
 
   const leftOut = new Set<string>()
   const missing = { labels: new Map<string, string>(), people: new Map<string, string>() }
-  const leaveOut = (name: string, kind: 'labels' | 'people', max: number, taken: { name: string }[]) => {
+  const exactName = (name: string) => name.normalize('NFC').trim().toLowerCase()
+  const match = <T extends { name: string }>(items: T[], name: string, exact: boolean) => {
+    if (!exact) return findByName(items, name)
+    // An explicitly quoted name is not a shorthand for somebody else.
+    const matches = items.filter((item) => exactName(item.name) === exactName(name))
+    return matches.length === 1 ? matches[0] : undefined
+  }
+  const leaveOut = (name: string, kind: 'labels' | 'people', max: number, taken: { name: string }[], exact: boolean) => {
     leftOut.add(name)
-    const key = slug(name)
+    const keyOf = exact ? exactName : slug
+    const key = keyOf(name)
     // Two people with one name can't be told apart, and a third wouldn't help.
-    if (key && name.length <= max && !missing[kind].has(key) && !taken.some((t) => slug(t.name) === key)) missing[kind].set(key, name)
+    if (key && name.length <= max && ![...missing[kind].values()].some((n) => keyOf(n) === key) && !taken.some((t) => keyOf(t.name) === key)) missing[kind].set(exactName(name), name)
   }
   // Stride's export puts ' before a cell a spreadsheet would run as a formula.
   const cell = (row: Row, field: Field) => (row.cells[at[field]] ?? '').trim().replace(/^'(?=\s*[=+\-@＝＋－＠])/u, '')
@@ -177,14 +186,14 @@ export function parseTaskTable(
     else if (due) leftOut.add(due)
     const priority = wordFor(PRIORITY_WORDS, cell(row, 'priority'))
     if (priority && priority !== 'normal') matches.push({ kind: 'priority', raw: priority, priority })
-    for (const name of cell(row, 'labels').split(/[;,|]/).map((n) => n.trim()).filter(Boolean)) {
-      const label = findByName(labels, name)
-      if (!label) leaveOut(name, 'labels', MAX_LABEL, labels)
+    for (const { name, exact } of splitNames(cell(row, 'labels'))) {
+      const label = match(labels, name, exact)
+      if (!label) leaveOut(name, 'labels', MAX_LABEL, labels, exact)
       else if (!matches.some((m) => m.kind === 'label' && m.label.id === label.id)) matches.push({ kind: 'label', raw: name, label })
     }
-    for (const name of cell(row, 'people').split(/[;,|]/).map((n) => n.trim()).filter(Boolean)) {
-      const member = findByName(members, name)
-      if (!member) leaveOut(name, 'people', MAX_PERSON, members)
+    for (const { name, exact } of splitNames(cell(row, 'people'))) {
+      const member = match(members, name, exact)
+      if (!member) leaveOut(name, 'people', MAX_PERSON, members, exact)
       else if (!matches.some((m) => m.kind === 'member' && m.member.id === member.id)) matches.push({ kind: 'member', raw: name, member })
     }
     const statusText = cell(row, 'status')

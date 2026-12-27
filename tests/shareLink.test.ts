@@ -58,3 +58,13 @@ describe('share link', () => {
     expect(await readShare('#add=' + code.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''))).toBeNull()
   })
 })
+
+it('preserves quoted names in shared links without revealing unrelated names', async () => {
+  const people = [named('m1', 'Smith, Jane'), named('m2', 'Not involved')]
+  const tags = [named('l1', 'QA; "Review" | Design'), named('l2', 'Not shared')]
+  const text = (await readShare(new URL(await shareLink(from, [task], people, tags)).hash))!
+  const empty = parseTaskTable(text, { members: [], labels: [] })!
+  expect(empty.missing).toEqual({ people: ['Smith, Jane'], labels: ['QA; "Review" | Design'] })
+  expect(text).not.toMatch(/Not involved|Not shared/)
+  expect(listedTasks(parseTaskTable(text, { members: people, labels: tags })!.tasks, 'todo', [])[0]).toMatchObject({ assignee_ids: ['m1'], label_ids: ['l1'] })
+})
