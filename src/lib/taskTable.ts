@@ -1,6 +1,6 @@
 import { format, isValid } from 'date-fns'
 import { STATUS_META } from './constants'
-import { splitNames } from './nameList'
+import { exactName, findExactName, splitNames } from './nameList'
 import { findByName, slug, type QuickAddMatch } from './quickAdd'
 import { MAX_DESCRIPTION, shorten, type ListedTask } from './taskList'
 import { STATUSES, type Label, type Priority, type Status, type TeamMember } from './types'
@@ -156,13 +156,8 @@ export function parseTaskTable(
 
   const leftOut = new Set<string>()
   const missing = { labels: new Map<string, string>(), people: new Map<string, string>() }
-  const exactName = (name: string) => name.normalize('NFC').trim().toLowerCase()
-  const match = <T extends { name: string }>(items: T[], name: string, exact: boolean) => {
-    if (!exact) return findByName(items, name)
-    // An explicitly quoted name is not a shorthand for somebody else.
-    const matches = items.filter((item) => exactName(item.name) === exactName(name))
-    return matches.length === 1 ? matches[0] : undefined
-  }
+  const match = <T extends { name: string }>(items: T[], name: string, exact: boolean) =>
+    exact ? findExactName(items, name) : findByName(items, name)
   const leaveOut = (name: string, kind: 'labels' | 'people', max: number, taken: { name: string }[], exact: boolean) => {
     leftOut.add(name)
     const keyOf = exact ? exactName : slug

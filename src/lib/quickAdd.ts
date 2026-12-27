@@ -1,5 +1,6 @@
 import { addDays, format, isValid, isWeekend, parseISO } from 'date-fns'
 import { parseEstimate } from './duration'
+import { findExactName } from './nameList'
 import { PRIORITIES, type Label, type Priority, type Repeat, type TeamMember } from './types'
 
 /** Something recognized in quick add text. `raw` is what was typed, so it can be put back in the title. */
@@ -84,6 +85,55 @@ export function findByName<T extends { name: string }>(items: T[], typed: string
   )
 }
 
+interface Word {
+  raw: string
+  quotedName?: string
+  literal?: boolean
+}
+
+/** Only @ and # introduce quoted names. Ordinary prose keeps its existing token behavior. */
+function quickWords(text: string): { words: Word[]; unfinished: boolean } {
+  const words: Word[] = []
+  const value = text.trim()
+  let i = 0
+  while (i < value.length) {
+    if (/\s/.test(value[i])) { i++; continue }
+    const start = i
+    const opening = value[i + 1]
+    if ((value[i] === '@' || value[i] === '#') && (opening === '"' || opening === '“')) {
+      const closing = opening === '"' ? '"' : '”'
+      let name = ''
+      let closed = false
+      i += 2
+      while (i < value.length) {
+        const c = value[i++]
+        if (c === '\\' && (value[i] === closing || value[i] === '\\')) {
+          name += value[i++]
+        } else if (c === closing) {
+          if (value[i] === closing) name += value[i++]
+          else { closed = true; break }
+        } else name += c
+      }
+      if (!closed) {
+        // The rest is still being typed, not a set of hidden dates or tags.
+        words.push({ raw: value.slice(start), literal: true })
+        return { words, unfinished: true }
+      }
+      if (i === value.length || /\s/.test(value[i])) {
+        words.push({ raw: value.slice(start, i), quotedName: name })
+        continue
+      }
+      // A suffix attached to the closing quote is not a recognized directive.
+      while (i < value.length && !/\s/.test(value[i])) i++
+      words.push({ raw: value.slice(start, i), literal: true })
+      continue
+    }
+    while (i < value.length && !/\s/.test(value[i])) i++
+    words.push({ raw: value.slice(start, i) })
+  }
+  return { words, unfinished: false }
+}
+
 /**
  * Reads “Fix login #bug @mia !high friday” into a title and the task's fields.
  * Anything it doesn't recognize, or that's listed in `keep`, stays in the title. So does a repeat on a task that's
@@ -94,9 +144,10 @@ export function parseQuickAdd(
   { members, labels, keep = [], done = false, now = new Date() }: { members: TeamMember[]; labels: Label[]; keep?: string[]; done?: boolean; now?: Date },
 ): QuickAddResult {
   const matches: QuickAddMatch[] = []
-  const words = text.trim().split(/\s+/).filter((word) => {
-    if (keep.includes(word)) return true
-    const name = word.slice(1)
+  const tokens = quickWords(text)
+  const words = tokens.words.filter(({ raw: word, quotedName, literal }) => {
+    if (literal || keep.includes(word)) return true
+    const name = quotedName ?? word.slice(1)
     if (word[0] === '!') {
       const priority = PRIORITIES.find((p) => p === name.toLowerCase())
       // One priority per task: the first counts and a second stays visible.
@@ -111,13 +162,13 @@ export function parseQuickAdd(
       return false
     }
     if (word[0] === '#') {
-      const label = findByName(labels, name)
+      const label = quotedName === undefined ? findByName(labels, name) : findExactName(labels, name)
       if (!label) return true
       if (!matches.some((m) => m.kind === 'label' && m.label.id === label.id)) matches.push({ kind: 'label', raw: word, label })
       return false
     }
     if (word[0] === '@') {
-      const member = findByName(members, name)
+      const member = quotedName === undefined ? findByName(members, name) : findExactName(members, name)
       if (!member) return true
       if (!matches.some((m) => m.kind === 'member' && m.member.id === member.id)) matches.push({ kind: 'member', raw: word, member })
       return false
@@ -125,9 +176,9 @@ export function parseQuickAdd(
     return true
   })
 
-  let title = words.join(' ')
+  let title = words.map(word => word.raw).join(' ')
   const takeRepeat = () => {
-    const every = done ? null : EVERY.exec(title)
+    const every = done || tokens.unfinished ? null : EVERY.exec(title)
     const rest = every && !keep.includes(every[1]) ? title.slice(0, every.index).trim() : ''
     if (!every || !rest || NEEDS_NEXT_WORD.test(rest)) return
     title = rest
@@ -135,7 +186,7 @@ export function parseQuickAdd(
   }
   takeRepeat()
   // A repeat phrase left in the title cannot be mistaken for an ordinary due date.
-  const due = EVERY.test(title) ? null : DUE.exec(title)
+  const due = tokens.unfinished || EVERY.test(title) ? null : DUE.exec(title)
   if (due && !keep.includes(due[1])) {
     const rest = title.slice(0, due.index).trim()
     // Two bare dates or a date range are ambiguous. A due/by/on prefix makes the intent explicit.
