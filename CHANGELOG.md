@@ -56,6 +56,8 @@
 
 ### Added
 
+- Choose Checklist and Time needed filters from the search box, just like other filters.
+
 - Click a due date on the board or list to change it.
 
 - Search filters accept quoted people and label names, just like Quick add.

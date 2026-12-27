@@ -1,11 +1,11 @@
-import { AVAILABILITY_LABELS, DUE_META, PRIORITY_META, STATUS_META } from './constants'
+import { AVAILABILITY_LABELS, CHECKLIST_LABELS, DUE_META, PRIORITY_META, STATUS_META, TIME_LABELS } from './constants'
 import { findExactName } from './nameList'
 import { findByName, markedWords, slug } from './quickAdd'
 import { normalizeSearch } from './taskSearch'
-import { AVAILABILITY_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, UNLABELLED, type Filters, type Label, type TeamMember } from './types'
+import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type Filters, type Label, type TeamMember } from './types'
 
 export interface FilterOption {
-  facet: 'memberIds' | 'labelIds' | 'priorities' | 'due' | 'statuses' | 'availability'
+  facet: 'memberIds' | 'labelIds' | 'priorities' | 'due' | 'statuses' | 'availability' | 'checklist' | 'time'
   id: string
   name: string
   /** The heading it's under in the Filter menu. */
@@ -27,6 +27,8 @@ const allOptions = ({ members, labels }: People): FilterOption[] => [
   ...STATUSES.map((s) => ({ facet: 'statuses' as const, id: s, name: STATUS_META[s].label, group: 'Status' })),
   ...PRIORITIES.map((p) => ({ facet: 'priorities' as const, id: p, name: PRIORITY_META[p].label, group: 'Priority' })),
   ...AVAILABILITY_FILTERS.map((a) => ({ facet: 'availability' as const, id: a, name: AVAILABILITY_LABELS[a], group: 'Availability' })),
+  ...CHECKLIST_FILTERS.map((value) => ({ facet: 'checklist' as const, id: value, name: CHECKLIST_LABELS[value], group: 'Checklist' })),
+  ...TIME_FILTERS.map((value) => ({ facet: 'time' as const, id: value, name: TIME_LABELS[value], group: 'Time needed' })),
 ]
 
 /** Whether a name, or a later word in it, starts with what was typed. */
@@ -51,8 +53,8 @@ export function suggestFilters(text: string, people: People): Suggestions {
     return options.length ? { options, rest: text.slice(0, text.length - mark[2].length - 1), marked: true } : none
   }
   if (/\s$/.test(text)) return none
-  // “to do” before “do”, so the whole name is taken.
-  for (const words of [3, 2, 1]) {
+  // Take the whole label, including “30 minutes to 2 hours”, before a shorter suffix.
+  for (const words of [5, 4, 3, 2, 1]) {
     const end = new RegExp(`(?:^|\\s)(\\S+(?:\\s+\\S+){${words - 1}})$`).exec(text)
     const typed = end && normalizeSearch(end[1])
     if (!typed || typed.length < 3) continue

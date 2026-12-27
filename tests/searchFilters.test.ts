@@ -41,6 +41,37 @@ describe('filters offered while searching', () => {
     expect(finishedFilter('@mia ', two)).toBeUndefined()
   })
 
+  it('offers the existing checklist and time filters with their whole labels', () => {
+    const examples = [
+      ['open steps', 'checklist', 'open', 'Checklist'],
+      ['all checked', 'checklist', 'complete', 'Checklist'],
+      ['no checklist', 'checklist', 'none', 'Checklist'],
+      ['30 minutes or less', 'time', 'short', 'Time needed'],
+      ['30 minutes to 2 hours', 'time', 'medium', 'Time needed'],
+      ['over 2 hours', 'time', 'long', 'Time needed'],
+      ['no time set', 'time', 'none', 'Time needed'],
+    ]
+    for (const [label, facet, id, group] of examples) {
+      const text = 'fix ' + label
+      expect(suggestFilters(text, people), text).toMatchObject({
+        options: [{ facet, id, group }], rest: 'fix ', marked: false,
+      })
+      expect(finishedFilter(text + ' ', people)).toBeUndefined()
+    }
+    expect(suggestFilters('fix 30 minutes to 2 hou', people)).toMatchObject({
+      options: [{ facet: 'time', id: 'medium' }], rest: 'fix ', marked: false,
+    })
+    expect(names('#"no checklist"')).toEqual([])
+    expect(names('login @"no checklist"')).toEqual([])
+  })
+
+  it('keeps checklist and time filters independent of one another', () => {
+    const first = withFilter({ ...EMPTY_FILTERS, search: 'fix', priorities: ['high'] }, { facet: 'checklist', id: 'none' }, 'fix ')
+    const both = withFilter(first, { facet: 'time', id: 'none' }, 'fix ')
+    expect(both).toMatchObject({ search: 'fix', priorities: ['high'], checklist: ['none'], time: ['none'] })
+    expect(withFilter(both, { facet: 'time', id: 'none' }, 'fix ').time).toEqual(['none'])
+  })
+
   it('adds a filter once and keeps the others', () => {
     const filters = { ...EMPTY_FILTERS, search: 'fix mia', memberIds: ['m2'] }
     const next = withFilter(filters, { facet: 'memberIds', id: 'm1' }, 'fix ')

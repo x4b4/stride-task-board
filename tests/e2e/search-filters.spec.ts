@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { card, expect, test } from './helpers'
 import { quotedSearch } from './quoted-search-cases'
+import { searchFilterParity } from './search-filter-parity-cases'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(colorScheme, () => {
@@ -54,5 +55,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`quoted search filters identify exact names (${colorScheme})`, async ({ board }) => {
     await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await quotedSearch(board, false)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`checklist and time filters can be chosen from search (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await searchFilterParity(board, false)
   })
 }
