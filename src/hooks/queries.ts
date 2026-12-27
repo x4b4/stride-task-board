@@ -137,6 +137,7 @@ export function useRealtimeTasks(userId: string) {
 // ---------------------------------------------------------------- undo
 
 const changes = undoStack()
+let boardRevision = 0
 export const canUndo = () => changes.size > 0
 
 const CHANGED = 'It has changed since.'
@@ -150,6 +151,7 @@ const undoAction = (entry: UndoEntry | undefined) => ({
 
 /** Old actions and timers belong only to the old board, even if task ids are shared with a backup. */
 function clearBoardActions() {
+  boardRevision++
   for (const entry of changes.clear()) if (entry.toast !== undefined) toast.dismiss(entry.toast)
   finished.clear()
   clearFocusSession()
@@ -234,6 +236,10 @@ interface UpdateOptions {
   errorId?: string
   /** This is part of a bigger change with its own undo, or is itself an undo. */
   noUndo?: boolean
+  /** Called only after this particular write succeeds, even if its drawer has closed. */
+  onSaved?: () => void
+  /** Require this description to still match the backend before changing it. */
+  compareDescription?: boolean
 }
 
 /**
@@ -249,9 +255,10 @@ export function useUpdateTask() {
   // rollback for a quick second drag or a save made while closing the drawer.
   const { mutate } = useMutation({
     mutationFn: (v: { id: string; patch: TaskPatch; previous: Task; repeats?: Finished; undo?: UndoEntry } & UpdateOptions) =>
-      api.updateTask(v.id, v.patch, v.previous),
-    onSuccess: (_d, { previous, repeats, quietNext }) => {
+      api.updateTask(v.id, v.patch, v.previous, v.compareDescription),
+    onSuccess: (_d, { previous, repeats, quietNext, onSaved }) => {
       if (repeats) addNext(previous, repeats, quietNext)
+      onSaved?.()
     },
     onError: (e, { id, patch, previous, repeats, undo, errorTitle, errorId }) => {
       if (repeats) finished.delete(id)
@@ -560,11 +567,7 @@ export function useStepToTask() {
   return useCallback(
     async (parent: Task, index: number, step: ChecklistItem) => {
       const tasks = () => qc.getQueryData<Task[]>(keys.tasks) ?? []
-      const describe = (change: (description: string | null) => string | null | undefined) => {
-        const now = tasks().find((t) => t.id === parent.id)
-        const description = now && change(now.description)
-        if (description !== undefined) update(parent.id, { description }, { noUndo: true })
-      }
+      const revision = boardRevision
       let task: Task
       try {
         task = await api.createTask({ ...taskFromStep(parent, step.text), position: topOf(tasks(), 'todo') })
@@ -572,22 +575,55 @@ export function useStepToTask() {
         toast.error('Couldn’t create the task', { description: errorText(e) })
         return
       }
-      // The step only goes once its task is saved, so it can't be lost.
+      if (revision !== boardRevision) return
+      // Keep the saved task if the parent or step has since changed.
       qc.setQueryData<Task[]>(keys.tasks, (cur = []) => (cur.some((t) => t.id === task.id) ? cur : [...cur, task]))
-      let at = index
-      describe((description) => {
-        const taken = takeStep(description, index, step.text)
-        at = taken?.index ?? index
-        return taken?.description
+      const current = tasks().find((t) => t.id === parent.id)
+      const countStep = (description: string | null) => parseDescription(description).items.filter((item) => item.text === step.text).length
+      const taken = current && takeStep(current.description, index, step.text)
+      if (!current || !taken || countStep(current.description) !== countStep(parent.description) || parseDescription(current.description).items[taken.index]?.done !== step.done) {
+        toast('Task created; checklist unchanged', { description: task.title })
+        return
+      }
+
+      // Offer the combined Undo only when both halves were saved. If removal fails,
+      // retain the new task and original step instead of claiming the step moved.
+      const remaining = countStep(taken.description)
+      update(parent.id, { description: taken.description }, {
+        noUndo: true,
+        errorTitle: 'Task created; checklist unchanged',
+        compareDescription: true,
+        onSaved: () => {
+          if (revision !== boardRevision) return
+          const undo = changes.add(step.text, () => {
+            const now = tasks().find((t) => t.id === parent.id)
+            const copy = tasks().find((t) => t.id === task.id)
+            if (!copy) return 'gone'
+            if (!now || !untouched(task, copy) || countStep(now.description) !== remaining) return 'changed'
+            const restored = putStepBack(now.description, taken.index, step)
+            if ((restored?.length ?? 0) > 5000) return 'changed'
+            // Restore before removing the only other copy. If the save fails or the
+            // new task changes while it is in flight, keep the task.
+            update(parent.id, { description: restored }, {
+              noUndo: true,
+              errorTitle: 'Couldn’t restore the step; task kept',
+              compareDescription: true,
+              onSaved: () => {
+                if (revision !== boardRevision) return
+                const savedParent = tasks().find((t) => t.id === parent.id)
+                const savedCopy = tasks().find((t) => t.id === task.id)
+                if (!savedParent || countStep(savedParent.description) !== remaining + 1 || !untouched(task, savedCopy)) {
+                  toast('Task kept', { description: 'The checklist or task has changed.' })
+                  return
+                }
+                remove([task], true)
+              },
+            })
+            return 'told'
+          })
+          undo.toast = toast.success('Now its own task', { description: task.title, action: undoAction(undo) })
+        },
       })
-      const undo = changes.add(step.text, () => {
-        const now = tasks().find((t) => t.id === parent.id)
-        if (now && (putStepBack(now.description, at, step)?.length ?? 0) > 5000) return 'changed' // no room for it any more
-        const result = undoCreate([task], tasks(), remove)
-        if (result === 'told') describe((description) => putStepBack(description, at, step))
-        return result
-      })
-      undo.toast = toast.success('Now its own task', { description: task.title, action: undoAction(undo) })
     },
     [qc, update, remove],
   )

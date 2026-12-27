@@ -21,7 +21,7 @@ export interface Backend {
 
   fetchTasks(): Promise<Task[]>
   createTask(input: NewTask & { position: number }): Promise<Task>
-  updateTask(id: string, patch: TaskPatch, previous: Task): Promise<void>
+  updateTask(id: string, patch: TaskPatch, previous: Task, compareDescription?: boolean): Promise<void>
   deleteTask(id: string): Promise<void>
 
   fetchMembers(): Promise<TeamMember[]>
