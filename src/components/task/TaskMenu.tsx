@@ -17,6 +17,7 @@ import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
 import { MenuButton } from '../ui/Popover'
+import { MenuItem } from './fields'
 
 const DUE = [
   { label: 'Today', days: 0 },
@@ -27,6 +28,8 @@ const DUE = [
 interface TaskMenuProps {
   task: Task
   at: Point
+  /** Only the due date choices. */
+  part?: 'due'
   members: TeamMember[]
   labels: Label[]
   orderTasks?: Task[]
@@ -42,8 +45,9 @@ interface TaskMenuProps {
 }
 
 /** Change a task from the board without opening it (right-click, or M on a focused task). */
-export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFocus, onCalendar, onRename, onSelect, onContextMenu }: TaskMenuProps) {
+export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose, onFocus, onCalendar, onRename, onSelect, onContextMenu }: TaskMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
+  const [dueOnly, setDueOnly] = useState(part === 'due')
   const update = useUpdateTask()
   const setStatus = useSetStatus()
   const reschedule = useReschedule()
@@ -79,7 +83,7 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
     const { left, top } = placeMenu(at, { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight })
     el.style.left = `${left}px`
     el.style.top = `${top}px`
-  }, [at])
+  }, [at, dueOnly])
 
   useEffect(() => {
     if (manualCopy) return
@@ -87,20 +91,22 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
     const close = () => onClose()
     window.addEventListener('resize', close)
     return () => window.removeEventListener('resize', close)
-  }, [manualCopy, onClose])
+  }, [manualCopy, dueOnly, onClose])
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') return onClose()
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Tab: e.shiftKey ? -1 : 1 }[e.key]
-    if (!step) return
+    // The date box uses these keys itself.
+    if (!step || e.target instanceof HTMLInputElement) return
     e.preventDefault()
-    const buttons = [...ref.current!.querySelectorAll('button')]
-    const from = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const buttons = [...ref.current!.querySelectorAll<HTMLElement>('button, input')]
+    const from = buttons.indexOf(document.activeElement as HTMLElement)
     buttons[from < 0 && step < 0 ? buttons.length - 1 : (from + step + buttons.length) % buttons.length].focus()
   }
 
   /** One choice closes the menu; labels and people stay open to pick several. */
   const then = (run: () => void) => () => (onClose(), run())
+  const setDue = (due: string | null) => then(() => due !== task.due_date && reschedule(task, due))()
 
   if (manualCopy) return <ManualTaskCopy {...manualCopy} onClose={() => onClose()} />
 
@@ -119,8 +125,9 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
         aria-label={`Change “${task.title}”`}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="scrollbar-thin animate-pop-in absolute max-h-[calc(100vh-16px)] w-[300px] overflow-y-auto rounded-xl bg-surface p-1.5 shadow-overlay outline-none"
+        className={cn('scrollbar-thin animate-pop-in absolute max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl bg-surface p-1.5 shadow-overlay outline-none', dueOnly ? 'w-60' : 'w-[300px]')}
       >
+        {dueOnly ? <DueChoices value={task.due_date} onPick={setDue} /> : <>
         <Group name="Status">
           {STATUSES.map((s) => (
             <Choice key={s} label={STATUS_META[s].label} on={task.status === s} onClick={then(() => setStatus(task, s))}>
@@ -139,14 +146,19 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
           {DUE.map(({ label, days }) => {
             const on = task.due_date === inDays(days)
             return (
-              <Choice key={label} label={label} on={on} onClick={then(() => !on && reschedule(task, inDays(days)))}>
+              <Choice key={label} label={label} on={on} onClick={() => setDue(inDays(days))}>
                 <span className="text-[12.5px] whitespace-nowrap">{label}</span>
               </Choice>
             )
           })}
-          {task.due_date && (
-            <IconButton label="Remove due date" onClick={then(() => reschedule(task, null))}>
+          {/* A task with a date has it on the card, ready to click. */}
+          {task.due_date ? (
+            <IconButton label="Remove due date" onClick={() => setDue(null)}>
               <X className="size-3.5" />
+            </IconButton>
+          ) : (
+            <IconButton label="Pick a date" onClick={() => setDueOnly(true)}>
+              <CalendarDays className="size-3.5" />
             </IconButton>
           )}
         </Group>
@@ -217,9 +229,32 @@ export function TaskMenu({ task, at, members, labels, orderTasks, onClose, onFoc
             Delete
           </MenuButton>
         </div>
+        </>}
       </div>
     </div>,
     document.body,
+  )
+}
+
+function DueChoices({ value, onPick }: { value: string | null; onPick: (due: string | null) => void }) {
+  return (
+    <>
+      {DUE.map(({ label, days }) => (
+        <MenuItem key={label} selected={value === inDays(days)} onClick={() => onPick(inDays(days))}>{label}</MenuItem>
+      ))}
+      <form
+        className="flex items-center gap-1.5 p-1"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const due = new FormData(e.currentTarget).get('due')
+          if (typeof due === 'string' && due) onPick(due)
+        }}
+      >
+        <input type="date" name="due" required defaultValue={value ?? ''} aria-label="Due date" className="h-9 min-w-0 flex-1 rounded-lg bg-surface-2 px-2 text-base text-ink tabular sm:text-[13px]" />
+        <Button type="submit" size="sm">Set</Button>
+      </form>
+      {value && <MenuItem onClick={() => onPick(null)}>Remove due date</MenuItem>}
+    </>
   )
 }
 

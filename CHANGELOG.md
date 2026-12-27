@@ -54,6 +54,8 @@
 
 ### Added
 
+- Click a due date on the board or list to change it.
+
 - Search filters accept quoted people and label names, just like Quick add.
 
 - Quick add and pasted lists accept quoted people and labels, such as `@"Smith, Jane"` or `#"QA; Review"`, without guessing a different name.
