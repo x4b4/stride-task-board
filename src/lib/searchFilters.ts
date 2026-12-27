@@ -1,5 +1,6 @@
 import { AVAILABILITY_LABELS, DUE_META, PRIORITY_META, STATUS_META } from './constants'
-import { findByName, slug } from './quickAdd'
+import { findExactName } from './nameList'
+import { findByName, markedWords, slug } from './quickAdd'
 import { normalizeSearch } from './taskSearch'
 import { AVAILABILITY_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, UNASSIGNED, UNLABELLED, type Filters, type Label, type TeamMember } from './types'
 
@@ -34,6 +35,15 @@ const starts = (name: string, typed: string) => ` ${normalizeSearch(name)}`.incl
 /** Filters to offer for the last words typed: “@mi”, “#bug”, “!high”, or just “mia” or “overdue”. */
 export function suggestFilters(text: string, people: People): Suggestions {
   const none = { options: [], rest: text, marked: false }
+  const last = markedWords(text).words.at(-1)
+  // The shared scanner keeps unclosed or malformed quoted names literal, including
+  // marks inside them. A closed quote must identify one exact filter, not a prefix.
+  if (last?.literal) return none
+  if (last?.quotedName !== undefined) {
+    if (/\s$/.test(text)) return none
+    const option = findExactName(allOptions(people).filter((o) => o.facet === MARKS[last.raw[0]]), last.quotedName)
+    return option ? { options: [option], rest: text.slice(0, text.length - last.raw.length), marked: true } : none
+  }
   const mark = /(?:^|\s)([@#!])(\S*)$/.exec(text)
   if (mark) {
     const typed = slug(mark[2])
@@ -54,6 +64,13 @@ export function suggestFilters(text: string, people: People): Suggestions {
 
 /** The one filter a finished “@mia ” means. */
 export function finishedFilter(text: string, people: People): (FilterOption & { rest: string }) | undefined {
+  if (!/\s$/.test(text)) return
+  const last = markedWords(text).words.at(-1)
+  if (last?.literal) return
+  if (last?.quotedName !== undefined) {
+    const option = findExactName(allOptions(people).filter((o) => o.facet === MARKS[last.raw[0]]), last.quotedName)
+    return option && { ...option, rest: text.slice(0, text.trimEnd().length - last.raw.length) }
+  }
   const typed = /(?:^|\s)([@#!])(\S+)\s$/.exec(text)
   if (!typed) return
   const option = findByName(allOptions(people).filter((o) => o.facet === MARKS[typed[1]]), typed[2])

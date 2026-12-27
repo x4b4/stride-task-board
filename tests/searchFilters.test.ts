@@ -48,3 +48,35 @@ describe('filters offered while searching', () => {
     expect(withFilter(next, { facet: 'memberIds', id: 'm1' }, '').memberIds).toEqual(['m2', 'm1'])
   })
 })
+
+describe('quoted filters', () => {
+  const exact = {
+    members: [...people.members,
+      { id: 'm3', name: 'Smith, Jane' }, { id: 'm4', name: 'Smith, Janet' },
+      { id: 'm5', name: 'Jane "JJ" Smith' }, { id: 'm6', name: 'C++ Group' },
+    ] as TeamMember[],
+    labels: [...people.labels, { id: 'l3', name: 'QA; Review' }, { id: 'l4', name: 'QA; Reviewer' }] as Label[],
+  }
+  it('offers only an exact match, strips the whole directive, and keeps preceding words', () => {
+    expect(suggestFilters('fix @"Smith, Jane"', exact)).toMatchObject({ options: [{ id: 'm3' }], rest: 'fix ', marked: true })
+    expect(suggestFilters('fix #“QA; Review”', exact)).toMatchObject({ options: [{ id: 'l3' }], rest: 'fix ', marked: true })
+    expect(suggestFilters('@"smith, JANE"', exact).options.map(o => o.id)).toEqual(['m3'])
+    expect(suggestFilters('@"C++ Group"', exact).options.map(o => o.id)).toEqual(['m6'])
+    expect(finishedFilter('fix #“QA; Review”  ', exact)).toMatchObject({ id: 'l3', rest: 'fix ' })
+    expect(finishedFilter('@"Jane ""JJ"" Smith" ', exact)).toMatchObject({ id: 'm5', rest: '' })
+    expect(finishedFilter('@"Jane \\"JJ\\" Smith" ', exact)).toMatchObject({ id: 'm5', rest: '' })
+  })
+  it('never interprets marks hidden in unknown or incomplete quoted text', () => {
+    for (const text of ['@"Smith, Jan"', '#"QA; Rev"', '@"Unknown #bug', '@"Smith, Jane"x', '@"Unknown !high ', '#“Unknown @mia ', '@"Unknown #bug"']) {
+      expect(suggestFilters(text, exact), text).toEqual({ options: [], rest: text, marked: false })
+      expect(finishedFilter(text.trimEnd() + ' ', exact), text).toBeUndefined()
+    }
+    expect(finishedFilter('@"Smith, Jane" #bug ', exact)).toMatchObject({ id: 'l1', rest: '@"Smith, Jane" ' })
+    expect(suggestFilters('"ordinary words" mia', exact)).toMatchObject({ options: [{ id:'m1' }], rest: '"ordinary words" ', marked: false })
+  })
+  it('does not guess when two exact names differ only by case or normalization', () => {
+    const two = { ...exact, members: [...exact.members, { id: 'same', name: 'SMITH, JANE' } as TeamMember] }
+    expect(suggestFilters('@"Smith, Jane"', two).options).toEqual([])
+    expect(finishedFilter('@"Smith, Jane" ', two)).toBeUndefined()
+  })
+})

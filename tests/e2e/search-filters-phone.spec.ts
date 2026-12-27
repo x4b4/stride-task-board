@@ -1,4 +1,5 @@
 import { expect, test } from './helpers'
+import { quotedSearch } from './quoted-search-cases'
 
 test('filters offered in search fit a phone and can be tapped', async ({ board }) => {
   await board.getByRole('combobox', { name: 'Search tasks', exact: true }).fill('@')
@@ -14,3 +15,10 @@ test('filters offered in search fit a phone and can be tapped', async ({ board }
   await expect(board.getByRole('button', { name: 'Remove filter: Mia Lopez' })).toBeVisible()
   await expect(list).toHaveCount(0)
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`quoted search filters identify exact names (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await quotedSearch(board, true)
+  })
+}

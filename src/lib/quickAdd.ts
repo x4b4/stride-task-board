@@ -92,7 +92,7 @@ interface Word {
 }
 
 /** Only @ and # introduce quoted names. Ordinary prose keeps its existing token behavior. */
-function quickWords(text: string): { words: Word[]; unfinished: boolean } {
+export function markedWords(text: string): { words: Word[]; unfinished: boolean } {
   const words: Word[] = []
   const value = text.trim()
   let i = 0
@@ -144,7 +144,7 @@ export function parseQuickAdd(
   { members, labels, keep = [], done = false, now = new Date() }: { members: TeamMember[]; labels: Label[]; keep?: string[]; done?: boolean; now?: Date },
 ): QuickAddResult {
   const matches: QuickAddMatch[] = []
-  const tokens = quickWords(text)
+  const tokens = markedWords(text)
   const words = tokens.words.filter(({ raw: word, quotedName, literal }) => {
     if (literal || keep.includes(word)) return true
     const name = quotedName ?? word.slice(1)
