@@ -68,36 +68,61 @@ function readRows(text: string, separator: string): Row[] {
   return rows
 }
 
-type Order = 'day' | 'month'
+export type DateOrder = 'day' | 'month' | 'mixed'
 const SLASHED = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/
 
-/** Whether 3/4 means April 3 or March 4: a day past 12 anywhere in the column settles it, or else where the reader is. */
-function dayOrder(dates: string[], locale?: string): Order {
-  const parts = dates.map((d) => SLASHED.exec(d)).filter((p) => p !== null)
-  if (parts.some((p) => Number(p[1]) > 12)) return 'day'
-  if (parts.some((p) => Number(p[2]) > 12)) return 'month'
+function calendarDate(year: number, month: number, day: number): string | null {
+  const date = new Date(0)
+  date.setFullYear(year, month - 1, day)
+  date.setHours(0, 0, 0, 0)
+  return year > 0 && isValid(date) && date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? format(date, 'yyyy-MM-dd') : null
+}
+
+function slashedDates(value: string) {
+  const parts = SLASHED.exec(value)
+  if (!parts) return null
+  const first = Number(parts[1]), second = Number(parts[2]), year = Number(parts[3].padStart(4, '20'))
+  return { day: calendarDate(year, second, first), month: calendarDate(year, first, second) }
+}
+
+/** Valid unambiguous rows establish a column order; contradictory rows don't establish either. */
+function inferDateOrder(dates: string[], locale?: string): DateOrder {
+  let day = false, month = false
+  for (const value of dates) {
+    const parsed = slashedDates(value)
+    if (!parsed) continue
+    if (parsed.day && !parsed.month) day = true
+    if (parsed.month && !parsed.day) month = true
+  }
+  if (day && month) return 'mixed'
+  if (day) return 'day'
+  if (month) return 'month'
   const first = new Intl.DateTimeFormat(locale).formatToParts(new Date(2026, 0, 2)).find((p) => p.type === 'day' || p.type === 'month')
   return first?.type === 'day' ? 'day' : 'month'
 }
 
-function readDay(value: string, order: Order): string | null {
+function readDay(value: string, order: DateOrder): { date: string | null; ambiguous: boolean } {
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/.exec(value)
-  const slashed = SLASHED.exec(value)
+  if (iso) return { date: calendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3])), ambiguous: false }
+  const slashed = slashedDates(value)
+  if (slashed) {
+    if (!slashed.day || !slashed.month || slashed.day === slashed.month) return { date: slashed.day ?? slashed.month, ambiguous: false }
+    if (order === 'mixed') return { date: null, ambiguous: true }
+    return { date: slashed[order], ambiguous: false }
+  }
   const named = /^(?:(\d{1,2})[ -]([a-z]{3,9})\.?|([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?)[ ,-]+(\d{4})\b/i.exec(value)
-  const [year, month, day] = iso
-    ? [iso[1], iso[2], iso[3]].map(Number)
-    : slashed
-      ? [slashed[3].padStart(4, '20'), order === 'day' ? slashed[2] : slashed[1], order === 'day' ? slashed[1] : slashed[2]].map(Number)
-      : named
-        ? [Number(named[5]), MONTHS.indexOf((named[2] ?? named[3]).slice(0, 3).toLowerCase()) + 1, Number(named[1] ?? named[4])]
-        : [0, 0, 0]
-  const date = new Date(year, month - 1, day)
-  return year && isValid(date) && date.getMonth() === month - 1 && date.getDate() === day ? format(date, 'yyyy-MM-dd') : null
+  return {
+    date: named ? calendarDate(Number(named[5]), MONTHS.indexOf((named[2] ?? named[3]).slice(0, 3).toLowerCase()) + 1, Number(named[1] ?? named[4])) : null,
+    ambiguous: false,
+  }
 }
 
 export interface TaskTable {
   /** The row of column names, needed again if some rows have to be retried. */
   header: string
+  /** Keep the original column interpretation when only failed rows are retried. */
+  dateOrder: DateOrder
+  ambiguousDates: number
   tasks: ListedTask[]
   /** Names and dates that couldn't be used, so nothing goes missing quietly. */
   leftOut: string[]
@@ -113,7 +138,7 @@ const MAX_PERSON = 60
 /** Reads a table of tasks, or returns null when the text is an ordinary list. */
 export function parseTaskTable(
   pasted: string,
-  { members, labels, locale }: { members: TeamMember[]; labels: Label[]; locale?: string },
+  { members, labels, locale, retryDateOrder }: { members: TeamMember[]; labels: Label[]; locale?: string; retryDateOrder?: DateOrder },
 ): TaskTable | null {
   const text = pasted.replace(/^\uFEFF/, '').trimStart()
   const firstLine = text.split('\n', 1)[0]
@@ -138,14 +163,16 @@ export function parseTaskTable(
   }
   // Stride's export puts ' before a cell a spreadsheet would run as a formula.
   const cell = (row: Row, field: Field) => (row.cells[at[field]] ?? '').trim().replace(/^'(?=\s*[=+\-@＝＋－＠])/u, '')
-  const order = dayOrder(rows.map((r) => cell(r, 'due')), locale)
+  const dateOrder = retryDateOrder ?? inferDateOrder(rows.filter((r) => cell(r, 'title')).map((r) => cell(r, 'due')), locale)
+  let ambiguousDates = 0
 
   const tasks = rows.flatMap((row): ListedTask[] => {
     const title = cell(row, 'title').replace(/\s+/g, ' ')
     if (!title) return []
     const matches: QuickAddMatch[] = []
     const due = cell(row, 'due')
-    const date = due && readDay(due, order)
+    const { date, ambiguous } = readDay(due, dateOrder)
+    if (ambiguous) ambiguousDates++
     if (date) matches.push({ kind: 'due', raw: due, date })
     else if (due) leftOut.add(due)
     const priority = wordFor(PRIORITY_WORDS, cell(row, 'priority'))
@@ -167,5 +194,5 @@ export function parseTaskTable(
     const notes = [short === title ? '' : title, cell(row, 'notes').replace(/\r\n?/g, '\n')].filter(Boolean).join('\n\n')
     return [{ source: row.source, line: row.source, title: short, matches, done: false, status, full: null, notes: notes.slice(0, MAX_DESCRIPTION), checklist: [] }]
   })
-  return { header: head.source, tasks, leftOut: [...leftOut], missing: { labels: [...missing.labels.values()], people: [...missing.people.values()] } }
+  return { header: head.source, dateOrder, ambiguousDates, tasks, leftOut: [...leftOut], missing: { labels: [...missing.labels.values()], people: [...missing.people.values()] } }
 }

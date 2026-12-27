@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Mixed spreadsheet date formats keep each unambiguous date and flag dates that could mean two different days. Retrying only failed rows keeps the original date interpretation.
+
 - CSV and calendar exports reflect the latest change, even if opened immediately after Undo. The chosen tasks and filters still limit the file.
 
 - Restoring a backup or starting over no longer lets a delayed delete, old Undo or focus timer change the replacement board.
