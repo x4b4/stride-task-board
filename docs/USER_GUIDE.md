@@ -162,7 +162,7 @@ On a phone it's a list of the days that have something due. Tap **Show all days*
 
 Add them with the **+** next to Team or Labels in the sidebar. Hover over one to edit its name and color, or remove it. On a touch screen the buttons are always visible. Removing a person or label takes it off every task but doesn't delete any tasks.
 
-People are names for organizing your own board. Adding one doesn't invite anybody.
+People are names for organizing your own board. Adding one doesn't invite anybody. When a task has many people or labels to choose from, use the search or **more** button; selected chips stay visible.
 
 ## Keyboard shortcuts
 

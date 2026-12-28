@@ -1,11 +1,12 @@
 import { Check, ChevronDown, Plus, Repeat as RepeatIcon, Timer, X } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { rankTaskMatches } from '../../lib/commandSearch'
 import { inDays } from '../../lib/dates'
 import { ESTIMATES, formatEstimate, parseEstimate } from '../../lib/duration'
 import { toggleIn } from '../../lib/filters'
+import { matchesWords, normalizeSearch } from '../../lib/taskSearch'
 import { repeatLabel } from '../../lib/repeat'
 import { PRIORITIES, REPEATS, STATUSES, type Label, type Priority, type Repeat, type Status, type Task, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
@@ -315,6 +316,78 @@ export function DateField({ value, onChange }: { value: string | null; onChange:
   )
 }
 
+const PICKER_PREVIEW = 8
+
+/** Keep the common small-board picker as chips; larger ones don't fill the form. */
+function ChipChoices<T extends { id: string; name: string }>({ items, value, noun, onChange, render }: {
+  items: T[]; value: string[]; noun: 'people' | 'labels'; onChange: (ids: string[]) => void
+  render: (item: T, onClick: (event: MouseEvent<HTMLButtonElement>) => void) => ReactNode
+}) {
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const listId = useId()
+  const searchRef = useRef<HTMLInputElement>(null)
+  const searchable = items.length > PICKER_PREVIEW
+  const words = searchable ? normalizeSearch(query).split(' ').filter(Boolean) : []
+  const selected = new Set(value)
+  const matches = (item: T) => matchesWords(words, normalizeSearch(item.name))
+  const unselected = items.filter((item) => !selected.has(item.id))
+  const selectedCount = items.length - unselected.length
+  const preview = new Set(unselected.slice(0, Math.max(0, PICKER_PREVIEW - selectedCount)).map((item) => item.id))
+  const hidden = unselected.length - preview.size
+  // Always retain selected chips, even when a search excludes their names.
+  const shown = items.filter((item) => !searchable || selected.has(item.id) ||
+    (words.length ? matches(item) : expanded || preview.has(item.id)))
+  const toggle = (item: T, event: MouseEvent<HTMLButtonElement>) => {
+    const next = toggleIn(value, item.id)
+    if (searchable && event.detail === 0 && selected.has(item.id)) {
+      const nextUnselected = items.filter((choice) => !next.includes(choice.id))
+      const nextCount = items.length - nextUnselected.length
+      const hiddenAfter = words.length ? !matches(item) :
+        !expanded && !nextUnselected.slice(0, Math.max(0, PICKER_PREVIEW - nextCount)).some((choice) => choice.id === item.id)
+      // A keyboard user's selected chip may disappear when removed from a search.
+      if (hiddenAfter) searchRef.current?.focus()
+    }
+    onChange(next)
+  }
+
+  return (
+    <div className="min-w-0">
+      {searchable && (
+        <input
+          ref={searchRef}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // Finding a label or person is not submitting the enclosing task form.
+            if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) e.preventDefault()
+          }}
+          aria-label={`Find ${noun}`}
+          placeholder={`Find ${noun}`}
+          className="mb-1.5 h-9 w-full min-w-0 rounded-lg bg-surface-2 px-2.5 text-[13px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
+        />
+      )}
+      <div id={listId} className="flex min-w-0 flex-wrap gap-1.5">
+        {shown.map((item) => render(item, (event) => toggle(item, event)))}
+        {searchable && !words.length && hidden > 0 && (
+          <button
+            type="button"
+            aria-label={expanded ? `Show fewer ${noun}` : `Show ${hidden} more ${noun}`}
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded(!expanded)}
+            className="h-8 rounded-lg px-2 text-[13px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+          >
+            {expanded ? 'Show fewer' : `${hidden} more`}
+          </button>
+        )}
+      </div>
+      {words.length > 0 && !items.some(matches) && <p role="status" className="pt-1 text-[12.5px] text-ink-3">No matches</p>}
+    </div>
+  )
+}
+
 export function MemberPicker({
   members,
   value,
@@ -326,26 +399,25 @@ export function MemberPicker({
 }) {
   if (members.length === 0) return <p className="pt-[6px] text-[13px] text-ink-3">Add team members from the sidebar.</p>
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {members.map((m) => {
+    <ChipChoices items={members} value={value} noun="people" onChange={onChange} render={(m, onClick) => {
         const on = value.includes(m.id)
         return (
           <button
             key={m.id}
             type="button"
             aria-pressed={on}
-            onClick={() => onChange(toggleIn(value, m.id))}
+            title={m.name}
+            onClick={onClick}
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-full border pr-2.5 pl-1 text-[13px] font-medium transition-colors',
+              'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full border pr-2.5 pl-1 text-[13px] font-medium transition-colors',
               on ? 'border-accent/40 bg-accent-soft text-accent-ink' : 'border-line text-ink-2 hover:border-line-strong hover:text-ink',
             )}
           >
             <Avatar member={m} size={24} />
-            {m.name}
+            <span className="min-w-0 truncate">{m.name}</span>
           </button>
         )
-      })}
-    </div>
+      }} />
   )
 }
 
@@ -360,26 +432,25 @@ export function LabelPicker({
 }) {
   if (labels.length === 0) return <p className="pt-[6px] text-[13px] text-ink-3">Create labels from the sidebar.</p>
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {labels.map((l) => {
+    <ChipChoices items={labels} value={value} noun="labels" onChange={onChange} render={(l, onClick) => {
         const on = value.includes(l.id)
         return (
           <button
             key={l.id}
             type="button"
             aria-pressed={on}
-            onClick={() => onChange(toggleIn(value, l.id))}
+            title={l.name}
+            onClick={onClick}
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-medium transition-colors',
+              'inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-medium transition-colors',
               on ? 'border-transparent text-ink' : 'border-line text-ink-2 hover:border-line-strong hover:text-ink',
             )}
             style={on ? { backgroundColor: `${l.color}22`, boxShadow: `inset 0 0 0 1px ${l.color}66` } : undefined}
           >
-            <span className="size-2 rounded-full" style={{ backgroundColor: l.color }} />
-            {l.name}
+            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
+            <span className="min-w-0 truncate">{l.name}</span>
           </button>
         )
-      })}
-    </div>
+      }} />
   )
 }

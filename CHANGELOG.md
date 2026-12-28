@@ -62,6 +62,8 @@
 
 ### Added
 
+- Task forms keep long people and label lists compact, with search and a way to show all choices. Selected chips always stay visible.
+
 - Open a saved filter directly from Jump to.
 
 - Expand the rest of a person’s upcoming tasks in Stand-up without leaving the meeting.
