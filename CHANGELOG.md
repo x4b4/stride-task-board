@@ -60,6 +60,8 @@
 
 ### Added
 
+- Expand the rest of a person’s upcoming tasks in Stand-up without leaving the meeting.
+
 - Choose Checklist and Time needed filters from the search box, just like other filters.
 
 - Click a due date on the board or list to change it.
