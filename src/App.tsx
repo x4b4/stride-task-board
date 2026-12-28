@@ -51,7 +51,7 @@ import { isNewTaskHash, readNewTask, type SharedIn } from './lib/newTaskLink'
 import { planDates } from './lib/planDates'
 import { countTasks } from './lib/bulk'
 import { canStandup } from './lib/standup'
-import { readSavedFilters, savedFilterAvailable } from './lib/savedFilters'
+import { readSavedFilters, sameSavedFilter, savedFilterAvailable, type SavedFilter } from './lib/savedFilters'
 import { waitingTasks } from './lib/waiting'
 import { ROWS, type Rows } from './lib/boardRows'
 import { CARDS_KEY, prefs, ROWS_KEY, SIDEBAR_KEY, SOUND_KEY, VIEW_KEY } from './lib/storage'
@@ -144,7 +144,9 @@ function Workspace({ userId }: { userId: string }) {
   const [sidebarHidden, setSidebarHidden] = useState(() => prefs.get(SIDEBAR_KEY) === 'hidden')
   const [smallCards, setSmallCards] = useState(() => prefs.get(CARDS_KEY) === 'small')
   const [rows, setRows] = useState(savedRows)
-  const [commandOpen, setCommandOpen] = useState(false)
+  const [commandFilters, setCommandFilters] = useState<SavedFilter[] | null>(null)
+  const commandOpen = commandFilters !== null
+  const openCommand = useCallback(() => setCommandFilters(readSavedFilters(userId)), [userId])
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
   // Whose turn it is in a stand-up, or null when there's none. An open task hides it until it closes.
@@ -376,7 +378,7 @@ function Workspace({ userId }: { userId: string }) {
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setMenuOpen(false)
-        return setCommandOpen(true)
+        return openCommand()
       }
       if (isTyping(e.target)) return
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
@@ -422,7 +424,7 @@ function Workspace({ userId }: { userId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view, changeView, setCreateStatus, openMenuOn, toggleSidebar, selecting, tick, focusOn])
+  }, [view, changeView, setCreateStatus, openMenuOn, toggleSidebar, selecting, tick, focusOn, openCommand])
 
   const changeCards = () => {
     setSmallCards(!smallCards)
@@ -439,16 +441,16 @@ function Workspace({ userId }: { userId: string }) {
   const availableFilter = (filters: Filters) => membersQuery.isSuccess && labelsQuery.isSuccess &&
     savedFilterAvailable(filters, members.map((m) => m.id), labels.map((l) => l.id))
   // Read the current workspace's saved searches when Jump to opens. A missing person or label must not broaden a filter.
-  const filterCommands: Command[] = commandOpen ? readSavedFilters(userId).flatMap((entry, i) => availableFilter(entry.filters) ? [{
+  const filterCommands: Command[] = (commandFilters ?? []).flatMap((entry, i) => availableFilter(entry.filters) ? [{
     id: `saved-filter-${i}`,
     label: `Saved filter: ${entry.name}`,
     icon: <Bookmark className="size-4" />,
     run: () => {
-      const latest = readSavedFilters(userId).find((f) => f.name === entry.name)
+      const latest = readSavedFilters(userId).find((f) => sameSavedFilter(f, entry))
       if (latest && availableFilter(latest.filters)) setFilters(latest.filters)
       else toast.error('Saved filter unavailable')
     },
-  }] : []) : []
+  }] : [])
 
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
@@ -496,7 +498,7 @@ function Workspace({ userId }: { userId: string }) {
     filters,
     onFiltersChange: setFilters,
     carried,
-    onOpenMenu: () => (setMenuOpen(false), setCommandOpen(true)),
+    onOpenMenu: () => (setMenuOpen(false), openCommand()),
     onAddList: () => (setMenuOpen(false), setListing({ status: 'todo' })),
     onStatusUpdate: () => (setMenuOpen(false), setUpdateOpen(true)),
     onStandup: standupAvailable ? () => (setMenuOpen(false), startStandup()) : undefined,
@@ -646,7 +648,7 @@ function Workspace({ userId }: { userId: string }) {
 
       {tasksQuery.isSuccess && <PaperBoard tasks={visibleTasks} filters={filters} members={lookups.members} />}
       {commandOpen && (
-        <CommandMenu tasks={allTasks} commands={commands} onOpenTask={setOpenTaskId} onClose={() => setCommandOpen(false)} />
+        <CommandMenu tasks={allTasks} commands={commands} onOpenTask={setOpenTaskId} onClose={() => setCommandFilters(null)} />
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}

@@ -1,8 +1,9 @@
 import { Bookmark, X } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 import { cn } from '../../lib/cn'
 import { isFiltering } from '../../lib/filters'
-import { MAX_SAVED_FILTERS, MAX_SAVED_NAME, readSavedFilters, sameFilters, savedFilterAvailable, writeSavedFilters } from '../../lib/savedFilters'
+import { MAX_SAVED_FILTERS, MAX_SAVED_NAME, addSavedFilter, readSavedFilters, removeSavedFilter, sameFilters, sameSavedFilter, savedFilterAvailable, type SavedFilter } from '../../lib/savedFilters'
 import type { Filters, Label, TeamMember } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
 
@@ -16,16 +17,27 @@ export function SavedFilters({ workspaceId, filters, onFiltersChange, members, l
   const duplicate = saved.some((entry) => entry.name.toLowerCase() === name.trim().toLowerCase())
   const available = (f: Filters) => savedFilterAvailable(f, members.map((m) => m.id), labels.map((l) => l.id))
   const canSave = isFiltering(filters) && available(filters) && saved.length < MAX_SAVED_FILTERS
-  const update = (next: typeof saved) => {
-    writeSavedFilters(workspaceId, next)
-    setSaved(next)
+  const apply = (entry: SavedFilter) => {
+    const latest = readSavedFilters(workspaceId)
+    setSaved(latest)
+    const current = latest.find((f) => sameSavedFilter(f, entry))
+    if (current && available(current.filters)) onFiltersChange(current.filters)
+    else toast.error('Saved filter unavailable')
+  }
+  const remove = (entry: SavedFilter) => {
+    const result = removeSavedFilter(workspaceId, entry)
+    setSaved(result.saved)
+    if (!result.removed) toast.error('Couldn’t remove saved filter')
   }
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (!canSave || !name.trim() || duplicate) return
-    update([...saved, { name: name.trim(), filters }])
-    setName('')
-    input.current?.focus()
+    const result = addSavedFilter(workspaceId, { name: name.trim(), filters })
+    setSaved(result.saved)
+    if (result.added) {
+      setName('')
+      input.current?.focus()
+    } else toast.error('Couldn’t save filter')
   }
 
   return (
@@ -41,14 +53,14 @@ export function SavedFilters({ workspaceId, filters, onFiltersChange, members, l
                   type="button"
                   aria-pressed={enabled && sameFilters(entry.filters, filters)}
                   disabled={!enabled}
-                  onClick={() => onFiltersChange(entry.filters)}
+                  onClick={() => apply(entry)}
                   className={cn('flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-[13px] hover:bg-surface-2 disabled:opacity-60',
                     enabled && sameFilters(entry.filters, filters) && 'bg-accent-soft text-accent-ink')}
                 >
                   <Bookmark className="size-3.5 shrink-0" aria-hidden />
                   <span className="min-w-0 break-words">{entry.name}{!enabled && <span className="block text-[11px]">Missing person or label</span>}</span>
                 </button>
-                <IconButton label={'Remove saved filter: ' + entry.name} onClick={() => update(saved.filter((s) => s.name !== entry.name))}>
+                <IconButton label={'Remove saved filter: ' + entry.name} onClick={() => remove(entry)}>
                   <X className="size-3.5" />
                 </IconButton>
               </li>

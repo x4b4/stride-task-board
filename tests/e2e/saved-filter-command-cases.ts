@@ -55,24 +55,29 @@ export async function savedFilterCommand(board: Page, phone: boolean) {
   await expect(card(board, 'Weekly digest email')).toBeVisible()
   await expect(card(board, 'Design onboarding empty states')).toHaveCount(0)
 
-  // If another tab removes the preset while this menu is open, a stale result must not replace current filters.
+  // A replaced or removed preset must not silently replace current filters from an old command menu.
   await search.fill('Design')
-  const stale = await jump()
-  await stale.fill('saved filter digest review')
-  await expect(choice).toBeVisible()
-  const previous = await board.evaluate(() => {
-    const key = 'stride-saved-filters:demo-guest'
-    const raw = localStorage.getItem(key)!
-    const saved = JSON.parse(raw)
-    localStorage.setItem(key, JSON.stringify(saved.filter((f: { name: string }) => f.name !== 'Digest review')))
-    return raw
-  })
-  if (phone) await choice.tap()
-  else await stale.press('Enter')
-  await expect(dialog).toHaveCount(0)
-  await expect(search).toHaveValue('Design')
-  await expect(board.getByText('Saved filter unavailable', { exact: true })).toBeVisible()
-  await board.evaluate((raw) => localStorage.setItem('stride-saved-filters:demo-guest', raw), previous)
+  for (const change of ['replace', 'remove']) {
+    const stale = await jump()
+    await stale.fill('saved filter digest review')
+    await expect(choice).toBeVisible()
+    const previous = await board.evaluate((change) => {
+      const key = 'stride-saved-filters:demo-guest'
+      const raw = localStorage.getItem(key)!
+      const saved = JSON.parse(raw)
+      if (change === 'replace') {
+        saved.find((f: { name: string }) => f.name === 'Digest review').filters.search = 'Interview'
+        localStorage.setItem(key, JSON.stringify(saved))
+      } else localStorage.setItem(key, JSON.stringify(saved.filter((f: { name: string }) => f.name !== 'Digest review')))
+      return raw
+    }, change)
+    if (phone) await choice.tap()
+    else await stale.press('Enter')
+    await expect(dialog).toHaveCount(0)
+    await expect(search).toHaveValue('Design')
+    await expect(board.getByText('Saved filter unavailable', { exact: true }).first()).toBeVisible()
+    await board.evaluate((raw) => localStorage.setItem('stride-saved-filters:demo-guest', raw), previous)
+  }
 
   await act(filter)
   await act(board.getByRole('button', { name: 'Remove saved filter: Digest review' }))

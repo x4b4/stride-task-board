@@ -64,3 +64,27 @@ export function sameFilters(a: Filters, b: Filters): boolean {
 export const readSavedFilters = (workspaceId: string) => parseSavedFilters(prefs.get(savedFiltersKey(workspaceId)))
 export const writeSavedFilters = (workspaceId: string, filters: SavedFilter[]) =>
   prefs.set(savedFiltersKey(workspaceId), filters.length ? JSON.stringify(filters) : null)
+
+/** Compare the saved version that was visible, not just its name. */
+export const sameSavedFilter = (a: SavedFilter | undefined, b: SavedFilter): boolean =>
+  !!a && a.name === b.name && sameFilters(a.filters, b.filters)
+
+/** Add to the latest stored list rather than overwrite a list captured by an open menu. */
+export function addSavedFilter(workspaceId: string, entry: SavedFilter): { saved: SavedFilter[]; added: boolean } {
+  const saved = readSavedFilters(workspaceId)
+  const clean = parseSavedFilters(JSON.stringify([entry]))[0]
+  if (!clean || saved.length >= MAX_SAVED_FILTERS ||
+      saved.some((f) => f.name.toLowerCase() === clean.name.toLowerCase())) return { saved, added: false }
+  writeSavedFilters(workspaceId, [...saved, clean])
+  const latest = readSavedFilters(workspaceId)
+  return { saved: latest, added: latest.some((f) => sameSavedFilter(f, clean)) }
+}
+
+/** Remove only the version the user saw, preserving newer or unrelated presets. */
+export function removeSavedFilter(workspaceId: string, expected: SavedFilter): { saved: SavedFilter[]; removed: boolean } {
+  const saved = readSavedFilters(workspaceId)
+  if (!saved.some((f) => sameSavedFilter(f, expected))) return { saved, removed: false }
+  writeSavedFilters(workspaceId, saved.filter((f) => !sameSavedFilter(f, expected)))
+  const latest = readSavedFilters(workspaceId)
+  return { saved: latest, removed: !latest.some((f) => sameSavedFilter(f, expected)) }
+}
