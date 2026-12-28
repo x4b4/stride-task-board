@@ -17,7 +17,7 @@ import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
 import { MenuButton } from '../ui/Popover'
-import { MenuItem } from './fields'
+import { MemberPicker, MenuItem } from './fields'
 
 const DUE = [
   { label: 'Today', days: 0 },
@@ -80,10 +80,19 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const { left, top } = placeMenu(at, { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight })
-    el.style.left = `${left}px`
-    el.style.top = `${top}px`
-  }, [at, only])
+    const place = () => {
+      const { left, top } = placeMenu(at, { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight })
+      el.style.left = `${left}px`
+      el.style.top = `${top}px`
+    }
+    place()
+    if (only === 'people' && members.length > 8) {
+      // Searching and expanding the people picker can change the menu's height.
+      const resize = new ResizeObserver(place)
+      resize.observe(el)
+      return () => resize.disconnect()
+    }
+  }, [at, only, members.length])
 
   useEffect(() => {
     if (manualCopy) return
@@ -96,8 +105,8 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') return onClose()
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Tab: e.shiftKey ? -1 : 1 }[e.key]
-    // The date box uses these keys itself.
-    if (!step || e.target instanceof HTMLInputElement) return
+    // Inputs keep their native arrow keys; the people search still traps Tab.
+    if (!step || (e.target instanceof HTMLInputElement && !(e.target.type === 'search' && e.key === 'Tab'))) return
     e.preventDefault()
     const buttons = [...ref.current!.querySelectorAll<HTMLElement>('button, input')]
     const from = buttons.indexOf(document.activeElement as HTMLElement)
@@ -135,6 +144,11 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
             <span aria-hidden className="inline-flex"><PriorityIcon priority={p} /></span> {PRIORITY_META[p].label}
           </MenuItem>
         ))
+        : only === 'people' && members.length > 8 ? (
+          <div className="p-1">
+            <MemberPicker members={members} value={task.assignee_ids} onChange={(assignee_ids) => update(task.id, { assignee_ids })} />
+          </div>
+        )
         : only === 'people' ? members.map((m) => (
           <MenuItem key={m.id} selected={task.assignee_ids.includes(m.id)} onClick={() => togglePerson(m.id)}>
             <span aria-hidden className="inline-flex"><Avatar member={m} size={20} /></span> <span className="min-w-0 truncate">{m.name}</span>
