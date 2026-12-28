@@ -10,15 +10,16 @@ import { cn } from '../../lib/cn'
 import { openWorkload } from '../../lib/estimate'
 import { GROUPINGS, groupTasks, type Grouping, type TaskGroup } from '../../lib/group'
 import { groupPatch } from '../../lib/listDrop'
+import type { Point, TaskPart } from '../../lib/menuPlace'
 import { SORTS, type Sort } from '../../lib/sort'
 import { GROUP_KEY, prefs, SORT_KEY } from '../../lib/storage'
 import { STATUSES, type Filters, type Label, type Status, type Task, type TeamMember } from '../../lib/types'
 import { RenameTask } from '../task/RenameTask'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
-import { AvatarStack } from '../ui/Avatar'
+import { PeopleButton } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
 import { Choice } from '../ui/Choice'
-import { CompleteButton, DueBadge, LabelPill, PriorityIcon, StatusIcon } from '../ui/Badges'
+import { CompleteButton, DueBadge, LabelPill, PriorityButton, StatusIcon } from '../ui/Badges'
 import { MatchedLine, Marked } from '../ui/Marked'
 import { OpenWorkload } from '../ui/OpenWorkload'
 import { SelectionBar } from './SelectionBar'
@@ -390,6 +391,7 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
   )
   const boxId = `select-${row}`
   const renaming = useRenaming(task.id, row)
+  const pick = (part: TaskPart) => (ticked === null ? (at: Point) => onMenu(task.id, at, part) : undefined)
   // Only the listeners: dnd-kit's attributes would announce a keyboard drag that isn't here.
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: row, data: { task, from } satisfies Dragged, disabled: !draggable || ticked !== null })
   return (
@@ -430,7 +432,7 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
           className="mx-px size-4 shrink-0 accent-[var(--accent)]"
         />
       )}
-      <PriorityIcon priority={task.priority} />
+      <PriorityButton priority={task.priority} onPick={pick('priority')} />
       {renaming ? (
         <RenameTask task={task} onDone={renaming.onDone} />
       ) : ticked === null ? (
@@ -456,8 +458,8 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
             <MessageSquare className="size-3.5" aria-label="Comments" /> {task.comment_count}
           </span>
         )}
-        {task.due_date && <DueBadge due={task.due_date} status={task.status} onPick={ticked === null ? (at) => onMenu(task.id, at, 'due') : undefined} />}
-        <AvatarStack members={task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)} />
+        {task.due_date && <DueBadge due={task.due_date} status={task.status} onPick={pick('due')} />}
+        <PeopleButton members={task.assignee_ids.map((id) => members.get(id)).filter((m): m is TeamMember => !!m)} onPick={pick('people')} />
       </span>
       {ticked === null && <TouchTaskMenuButton task={task} onMenu={onMenu} />}
       <MatchedLine task={task} className="w-full truncate pl-14" />

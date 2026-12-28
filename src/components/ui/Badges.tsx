@@ -1,8 +1,9 @@
 import { CalendarDays, Check } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { formatDue, getDueState, type DueState } from '../../lib/dates'
-import type { Point } from '../../lib/menuPlace'
+import type { Point, TaskPart } from '../../lib/menuPlace'
 import type { Label, Priority, Status } from '../../lib/types'
 
 export function StatusIcon({ status, size = 14 }: { status: Status; size?: number }) {
@@ -71,10 +72,19 @@ export function DueBadge({ due, status, onPick }: { due: string; status: Status;
     return <span className={look} title={title}>{inside}</span>
   }
   return (
+    <PartButton part="due" label={`${text}. Change due date`} title={title} onPick={onPick} className={cn(look, 'pointer-coarse:after:-inset-y-3')}>
+      {inside}
+    </PartButton>
+  )
+}
+
+/** Something shown on a task that opens its own choices when clicked. */
+export function PartButton({ part, label, title, onPick, className, children }: { part: TaskPart; /** Left out when the content says it. */ label?: string; title?: string; onPick: (at: Point) => void; className?: string; children: ReactNode }) {
+  return (
     <button
       type="button"
-      data-due
-      aria-label={`${text}. Change due date`}
+      data-part={part}
+      aria-label={label}
       aria-haspopup="dialog"
       title={title}
       // A press still reaches the card, so it can be dragged from here too.
@@ -86,10 +96,20 @@ export function DueBadge({ due, status, onPick }: { due: string; status: Status;
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
       }}
-      className={cn(look, 'relative z-10 hover:ring-1 hover:ring-current/50 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3')}
+      className={cn('relative z-10 hover:ring-1 hover:ring-current/50 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0', className)}
     >
-      {inside}
+      {children}
     </button>
+  )
+}
+
+/** The priority bars, as a button that changes them. */
+export function PriorityButton({ priority, onPick }: { priority: Priority; onPick?: (at: Point) => void }) {
+  if (!onPick) return <PriorityIcon priority={priority} />
+  return (
+    <PartButton part="priority" label={`${PRIORITY_META[priority].label} priority. Change priority`} onPick={onPick} className="-m-[5px] inline-flex shrink-0 rounded-md p-[5px] text-ink-3 pointer-coarse:after:-inset-y-2.5 pointer-coarse:after:-left-2">
+      <PriorityIcon priority={priority} />
+    </PartButton>
   )
 }
 

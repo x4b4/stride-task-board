@@ -29,6 +29,7 @@ export function MenuItem({ selected, onClick, children }: { selected?: boolean; 
   return (
     <button
       type="button"
+      aria-pressed={selected}
       onClick={onClick}
       className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] text-ink hover:bg-surface-2"
     >

@@ -7,11 +7,11 @@ import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
-import { placeMenu, type Point } from '../../lib/menuPlace'
+import { placeMenu, type Point, type TaskPart } from '../../lib/menuPlace'
 import { columnEdgePosition } from '../../lib/position'
 import { taskBookmark } from '../../lib/taskLink'
 import { taskSummary } from '../../lib/taskSummary'
-import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
+import { PRIORITIES, STATUSES, type Label, type Priority, type Task, type TeamMember } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
@@ -28,8 +28,8 @@ const DUE = [
 interface TaskMenuProps {
   task: Task
   at: Point
-  /** Only the due date choices. */
-  part?: 'due'
+  /** Only the choices for this part. */
+  part?: TaskPart
   members: TeamMember[]
   labels: Label[]
   orderTasks?: Task[]
@@ -47,7 +47,7 @@ interface TaskMenuProps {
 /** Change a task from the board without opening it (right-click, or M on a focused task). */
 export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose, onFocus, onCalendar, onRename, onSelect, onContextMenu }: TaskMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const [dueOnly, setDueOnly] = useState(part === 'due')
+  const [only, setOnly] = useState(part)
   const update = useUpdateTask()
   const setStatus = useSetStatus()
   const reschedule = useReschedule()
@@ -83,7 +83,7 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
     const { left, top } = placeMenu(at, { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight })
     el.style.left = `${left}px`
     el.style.top = `${top}px`
-  }, [at, dueOnly])
+  }, [at, only])
 
   useEffect(() => {
     if (manualCopy) return
@@ -91,7 +91,7 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
     const close = () => onClose()
     window.addEventListener('resize', close)
     return () => window.removeEventListener('resize', close)
-  }, [manualCopy, dueOnly, onClose])
+  }, [manualCopy, only, onClose])
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') return onClose()
@@ -106,6 +106,8 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
 
   /** One choice closes the menu; labels and people stay open to pick several. */
   const then = (run: () => void) => () => (onClose(), run())
+  const setPriority = (priority: Priority) => then(() => priority !== task.priority && update(task.id, { priority }))()
+  const togglePerson = (id: string) => update(task.id, { assignee_ids: toggleIn(task.assignee_ids, id) })
   const setDue = (due: string | null) => then(() => due !== task.due_date && reschedule(task, due))()
 
   if (manualCopy) return <ManualTaskCopy {...manualCopy} onClose={() => onClose()} />
@@ -125,9 +127,20 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
         aria-label={`Change “${task.title}”`}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={cn('scrollbar-thin animate-pop-in absolute max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl bg-surface p-1.5 shadow-overlay outline-none', dueOnly ? 'w-60' : 'w-[300px]')}
+        className={cn('scrollbar-thin animate-pop-in absolute max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl bg-surface p-1.5 shadow-overlay outline-none', only ? 'w-60' : 'w-[300px]')}
       >
-        {dueOnly ? <DueChoices value={task.due_date} onPick={setDue} /> : <>
+        {only === 'due' ? <DueChoices value={task.due_date} onPick={setDue} />
+        : only === 'priority' ? PRIORITIES.map((p) => (
+          <MenuItem key={p} selected={task.priority === p} onClick={() => setPriority(p)}>
+            <span aria-hidden className="inline-flex"><PriorityIcon priority={p} /></span> {PRIORITY_META[p].label}
+          </MenuItem>
+        ))
+        : only === 'people' ? members.map((m) => (
+          <MenuItem key={m.id} selected={task.assignee_ids.includes(m.id)} onClick={() => togglePerson(m.id)}>
+            <span aria-hidden className="inline-flex"><Avatar member={m} size={20} /></span> <span className="min-w-0 truncate">{m.name}</span>
+          </MenuItem>
+        ))
+        : <>
         <Group name="Status">
           {STATUSES.map((s) => (
             <Choice key={s} label={STATUS_META[s].label} on={task.status === s} onClick={then(() => setStatus(task, s))}>
@@ -137,7 +150,7 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
         </Group>
         <Group name="Priority">
           {PRIORITIES.map((p) => (
-            <Choice key={p} label={`${PRIORITY_META[p].label} priority`} on={task.priority === p} onClick={then(() => update(task.id, { priority: p }))}>
+            <Choice key={p} label={`${PRIORITY_META[p].label} priority`} on={task.priority === p} onClick={() => setPriority(p)}>
               <PriorityIcon priority={p} />
             </Choice>
           ))}
@@ -157,7 +170,7 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
               <X className="size-3.5" />
             </IconButton>
           ) : (
-            <IconButton label="Pick a date" onClick={() => setDueOnly(true)}>
+            <IconButton label="Pick a date" onClick={() => setOnly('due')}>
               <CalendarDays className="size-3.5" />
             </IconButton>
           )}
@@ -181,7 +194,7 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
         {members.length > 0 && (
           <Group name="People">
             {members.map((m) => (
-              <Choice key={m.id} label={m.name} on={task.assignee_ids.includes(m.id)} onClick={() => update(task.id, { assignee_ids: toggleIn(task.assignee_ids, m.id) })}>
+              <Choice key={m.id} label={m.name} on={task.assignee_ids.includes(m.id)} onClick={() => togglePerson(m.id)}>
                 <Avatar member={m} size={20} />
               </Choice>
             ))}

@@ -1,5 +1,7 @@
 import { cn } from '../../lib/cn'
+import type { Point } from '../../lib/menuPlace'
 import type { TeamMember } from '../../lib/types'
+import { PartButton } from './Badges'
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/)
@@ -36,5 +38,16 @@ export function AvatarStack({ members, max = 3, size = 22 }: { members: TeamMemb
         </span>
       )}
     </div>
+  )
+}
+
+/** Who has a task, as a button that changes them. */
+export function PeopleButton({ members, size = 22, onPick }: { members: TeamMember[]; size?: number; onPick?: (at: Point) => void }) {
+  if (!onPick || members.length === 0) return <AvatarStack members={members} size={size} />
+  return (
+    <PartButton part="people" onPick={onPick} className="block shrink-0 rounded-full text-ink-3 pointer-coarse:after:-inset-3">
+      <span className="sr-only">{`Assigned to ${members.map((m) => m.name).join(', ')}. Change people`}</span>
+      <span aria-hidden><AvatarStack members={members} size={size} /></span>
+    </PartButton>
   )
 }

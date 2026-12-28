@@ -1,9 +1,8 @@
 import { Ellipsis } from 'lucide-react'
-import type { Point } from '../../lib/menuPlace'
+import type { Point, TaskPart } from '../../lib/menuPlace'
 import type { Task } from '../../lib/types'
 
-/** `due` opens only the due date choices. */
-export type OpenTaskMenu = (id: string, at: Point, part?: 'due') => void
+export type OpenTaskMenu = (id: string, at: Point, part?: TaskPart) => void
 
 /** On touch screens a long press drags, so give the task menu its own tap target. */
 export function TouchTaskMenuButton({ task, onMenu }: { task: Task; onMenu: OpenTaskMenu }) {
