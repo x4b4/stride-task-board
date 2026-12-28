@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, X } from 'lucide-react'
 import { useEffect, useEffectEvent, type ReactNode } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { cn } from '../../lib/cn'
@@ -21,13 +21,16 @@ interface Props {
   stuck: Map<string, number>
   /** Whose turn it is: a person's id, or empty to start with the first. */
   person: string
+  /** Keep an expanded task list while its detail drawer is open. */
+  expandedFor: string | null
+  onExpandedChange: (id: string | null) => void
   onPersonChange: (id: string) => void
   onOpenTask: (id: string) => void
   onClose: () => void
 }
 
 /** Goes round the team one person at a time, big enough to share on a screen. */
-export function StandupView({ tasks, members, waiting, stuck, person, onPersonChange, onOpenTask, onClose }: Props) {
+export function StandupView({ tasks, members, waiting, stuck, person, expandedFor, onExpandedChange, onPersonChange, onOpenTask, onClose }: Props) {
   const since = periodStart('day')
   const finished = useFinishedSince(tasks, since)
   const visible = new Set(tasks.map((t) => t.id))
@@ -36,7 +39,9 @@ export function StandupView({ tasks, members, waiting, stuck, person, onPersonCh
   const at = Math.max(0, turns.findIndex((_, i) => idOf(i) === person))
   const turn = turns.at(at)
   const last = at >= turns.length - 1
-  const go = (to: number) => turns[to] && onPersonChange(idOf(to))
+  const go = (to: number) => to !== at && turns[to] && onPersonChange(idOf(to))
+  const expanded = expandedFor === idOf(at)
+  const more = Math.max(0, (turn?.next.length ?? 0) - NEXT_SHOWN)
   const finishedMessage = finished.isError ? (
     <span className="flex flex-wrap items-center gap-2">
       Couldn’t load finished tasks.
@@ -71,10 +76,11 @@ export function StandupView({ tasks, members, waiting, stuck, person, onPersonCh
       </button>
     </li>
   )
-  const section = (title: string, rows: ReactNode[], empty: ReactNode = 'Nothing') => (
-    <section className="min-w-0 rounded-2xl bg-surface p-3">
+  const section = (title: string, rows: ReactNode[], empty: ReactNode = 'Nothing', after?: ReactNode) => (
+    <section aria-label={title} className="min-w-0 rounded-2xl bg-surface p-3">
       <h3 className="px-3 pt-1.5 pb-1 font-display text-[15px] font-bold text-ink-2">{title}</h3>
       {rows.length > 0 ? <ul>{rows}</ul> : <div className="px-3 py-2.5 text-[15px] text-ink-2">{empty}</div>}
+      {after}
     </section>
   )
 
@@ -113,10 +119,19 @@ export function StandupView({ tasks, members, waiting, stuck, person, onPersonCh
               {section('Doing', turn.doing.map((t) => row(t, stuck.has(t.id) && <span className="font-medium text-warning">{stuckLabel(stuck.get(t.id)!)}</span>)))}
               <div className="grid gap-3">
                 {turn.waiting.length > 0 && section('Waiting', turn.waiting.map((t) => row(t, standupWaitingNote(waiting.get(t.id)!, visible))))}
-                {section('Up next', [
-                  ...turn.next.slice(0, NEXT_SHOWN).map((t) => row(t)),
-                  ...(turn.next.length > NEXT_SHOWN ? [<li key="more" className="px-3 py-1.5 text-[13.5px] text-ink-2">{turn.next.length - NEXT_SHOWN} more</li>] : []),
-                ])}
+                {section('Up next', turn.next.slice(0, NEXT_SHOWN).map((t) => row(t)), undefined, more > 0 && (
+                  <>
+                    <button type="button" aria-expanded={expanded} aria-controls="standup-more-next"
+                      onClick={() => onExpandedChange(expanded ? null : idOf(at))}
+                      className="flex min-h-9 w-full items-center gap-1.5 rounded-lg px-3 text-left text-[13.5px] font-medium text-accent-ink hover:bg-surface-2 pointer-coarse:min-h-11">
+                      <ChevronDown className={cn('size-4', expanded && 'rotate-180')} aria-hidden />
+                      {expanded ? 'Show less' : `Show ${more} more`}
+                    </button>
+                    <ul id="standup-more-next" hidden={!expanded}>
+                      {expanded && turn.next.slice(NEXT_SHOWN).map((t) => row(t))}
+                    </ul>
+                  </>
+                ))}
               </div>
             </div>
             <div className="sticky bottom-0 mt-auto flex justify-end gap-2 bg-canvas pt-5 pb-1">
