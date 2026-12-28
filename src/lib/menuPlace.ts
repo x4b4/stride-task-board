@@ -15,3 +15,6 @@ export function placeMenu({ x, y }: Point, menu: Size, screen: Size): { left: nu
   const top = Math.min(y, screen.height - EDGE - menu.height)
   return { left: Math.max(EDGE, left), top: Math.max(EDGE, top) }
 }
+
+/** One part of the task menu, opened by clicking it on a task. */
+export type TaskPart = 'due' | 'priority' | 'people'

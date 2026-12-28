@@ -72,7 +72,7 @@
 
 - Choose Checklist and Time needed filters from the search box, just like other filters.
 
-- Click a due date on the board or list to change it.
+- Click a due date, a person or the priority bars on the board or list to change them.
 
 - Search filters accept quoted people and label names, just like Quick add.
 

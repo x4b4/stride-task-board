@@ -38,7 +38,7 @@ import { formatDue, todayISO } from './lib/dates'
 import { tasksCsv } from './lib/taskCsv'
 import { tasksIcs } from './lib/taskIcs'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
-import type { Point } from './lib/menuPlace'
+import type { Point, TaskPart } from './lib/menuPlace'
 import { isArrowKey, nextTask, type ArrowKey } from './lib/nextTask'
 import { MOD } from './lib/platform'
 import { chimeAt } from './lib/chime'
@@ -199,7 +199,7 @@ function Workspace({ userId }: { userId: string }) {
     return () => window.removeEventListener('hashchange', openShare)
   }, [openTasks])
   const [openTaskId, setOpenTaskId, closeTask] = useOpenTask()
-  const [taskMenu, setTaskMenu] = useState<{ id: string; row?: string; at: Point; part?: 'due'; /** The button that opened it. */ openedBy?: string } | null>(null)
+  const [taskMenu, setTaskMenu] = useState<{ id: string; row?: string; at: Point; part?: TaskPart; /** The button that opened it. */ openedBy?: string } | null>(null)
   // Ids of tasks ticked on the board, or null when not selecting. The list keeps its own.
   const [ticked, setTicked] = useState<Set<string> | null>(null)
   const lastTicked = useRef<string | null>(null)
@@ -218,9 +218,9 @@ function Workspace({ userId }: { userId: string }) {
     if (!selecting) lastTicked.current = null
   }, [selecting])
   const openMenuOn = useCallback((el: HTMLElement | undefined, at: Point) => setTaskMenu(el ? { id: el.dataset.task!, row: el.dataset.row, at } : null), [])
-  const openTouchMenu = useCallback((id: string, at: Point, part?: 'due') => {
+  const openTouchMenu = useCallback((id: string, at: Point, part?: TaskPart) => {
     const row = taskAt(document.elementFromPoint(at.x + 4, at.y - 4))?.dataset.row
-    setTaskMenu({ id, row, at, part, openedBy: part ? '[data-due]' : '[data-task-menu]' })
+    setTaskMenu({ id, row, at, part, openedBy: part ? `[data-part="${part}"]` : '[data-task-menu]' })
   }, [])
   const closeTaskMenu = useCallback((reveal = false) => {
     setTaskMenu(null)

@@ -9,14 +9,15 @@ import { parseDescription, toggleChecklistItem, type ChecklistItem } from '../..
 import { cn } from '../../lib/cn'
 import { dueBefore } from '../../lib/dateOrder'
 import { formatEstimate } from '../../lib/duration'
+import type { Point, TaskPart } from '../../lib/menuPlace'
 import { isArrowKey } from '../../lib/nextTask'
 import { repeatLabel } from '../../lib/repeat'
 import { stuckLabel } from '../../lib/stuck'
 import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
 import { RenameTask } from '../task/RenameTask'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
-import { AvatarStack } from '../ui/Avatar'
-import { CompleteButton, DueBadge, LabelDot, LabelPill, PriorityIcon } from '../ui/Badges'
+import { PeopleButton } from '../ui/Avatar'
+import { CompleteButton, DueBadge, LabelDot, LabelPill, PriorityButton } from '../ui/Badges'
 import { MatchedLine, Marked } from '../ui/Marked'
 
 export interface CardLookups {
@@ -59,6 +60,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
   const [stepsOpen, setStepsOpen] = useState(false)
   const stepsId = useId()
   const renaming = useRenaming(task.id, row)
+  const pick = (part: TaskPart) => onMenu && ((at: Point) => onMenu(task.id, at, part))
 
   return (
     <>
@@ -79,7 +81,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
             <Marked text={task.title} />
           </p>
         )}
-        {small && <AvatarStack members={assignees} size={20} />}
+        {small && <PeopleButton members={assignees} size={20} onPick={pick('people')} />}
         {/* On a small card the button reaches past a one-line title, over the empty end of the next line. */}
         {onMenu && <span className={cn('contents', small && '[&>button]:-mb-5')}><TouchTaskMenuButton task={task} onMenu={onMenu} /></span>}
       </div>
@@ -95,8 +97,8 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
       <div className={cn('flex flex-wrap items-center gap-x-2 empty:hidden', small ? 'mt-1 gap-y-1 pl-7' : 'mt-2.5 gap-y-1.5')}>
         {small && taskLabels.map((l) => <LabelDot key={l.id} label={l} />)}
         {/* Normal is the default, so only the exceptions are worth showing. */}
-        {task.priority !== 'normal' && <PriorityIcon priority={task.priority} />}
-        {task.due_date && <DueBadge due={task.due_date} status={task.status} onPick={onMenu && ((at) => onMenu(task.id, at, 'due'))} />}
+        {task.priority !== 'normal' && <PriorityButton priority={task.priority} onPick={pick('priority')} />}
+        {task.due_date && <DueBadge due={task.due_date} status={task.status} onPick={pick('due')} />}
         {estimate && <EstimateMark minutes={estimate} spent={spent} />}
         {waitsOn && <WaitingMark task={task} on={waitsOn} />}
         <StuckMark days={stuck.get(task.id)} />
@@ -127,7 +129,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         )}
         {!small && assignees.length > 0 && (
           <div className="ml-auto">
-            <AvatarStack members={assignees} size={22} />
+            <PeopleButton members={assignees} onPick={pick('people')} />
           </div>
         )}
       </div>
