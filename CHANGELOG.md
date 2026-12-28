@@ -62,6 +62,8 @@
 
 ### Added
 
+- Filter menus keep long people and label lists searchable, with checked choices still visible.
+
 - Task forms keep long people and label lists compact, with search and a way to show all choices. Selected chips always stay visible.
 
 - Open a saved filter directly from Jump to.
