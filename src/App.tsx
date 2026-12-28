@@ -1,5 +1,5 @@
 import { parseISO } from 'date-fns'
-import { CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, TableRowsSplit, Timer, Undo2, Users, Workflow } from 'lucide-react'
+import { Bookmark, CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, TableRowsSplit, Timer, Undo2, Users, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Board, type Carried } from './components/board/Board'
@@ -51,6 +51,7 @@ import { isNewTaskHash, readNewTask, type SharedIn } from './lib/newTaskLink'
 import { planDates } from './lib/planDates'
 import { countTasks } from './lib/bulk'
 import { canStandup } from './lib/standup'
+import { readSavedFilters, savedFilterAvailable } from './lib/savedFilters'
 import { waitingTasks } from './lib/waiting'
 import { ROWS, type Rows } from './lib/boardRows'
 import { CARDS_KEY, prefs, ROWS_KEY, SIDEBAR_KEY, SOUND_KEY, VIEW_KEY } from './lib/storage'
@@ -435,6 +436,20 @@ function Workspace({ userId }: { userId: string }) {
 
   const startStandup = () => (setStandupExpanded(null), setStandup(''))
 
+  const availableFilter = (filters: Filters) => membersQuery.isSuccess && labelsQuery.isSuccess &&
+    savedFilterAvailable(filters, members.map((m) => m.id), labels.map((l) => l.id))
+  // Read the current workspace's saved searches when Jump to opens. A missing person or label must not broaden a filter.
+  const filterCommands: Command[] = commandOpen ? readSavedFilters(userId).flatMap((entry, i) => availableFilter(entry.filters) ? [{
+    id: `saved-filter-${i}`,
+    label: `Saved filter: ${entry.name}`,
+    icon: <Bookmark className="size-4" />,
+    run: () => {
+      const latest = readSavedFilters(userId).find((f) => f.name === entry.name)
+      if (latest && availableFilter(latest.filters)) setFilters(latest.filters)
+      else toast.error('Saved filter unavailable')
+    },
+  }] : []) : []
+
   const commands: Command[] = [
     { id: 'new', label: 'New task', icon: <Plus className="size-4" />, hint: 'C', run: () => setCreateStatus('todo') },
     { id: 'list', label: 'Add a list of tasks', icon: <ListPlus className="size-4" />, run: () => setListing({ status: 'todo' }) },
@@ -462,6 +477,7 @@ function Workspace({ userId }: { userId: string }) {
     },
     ...(isFiltered ? [{ id: 'clear', label: 'Clear search and filters', icon: <ListX className="size-4" />, run: () => setFilters(EMPTY_FILTERS) }] : []),
     { id: 'keys', label: 'Keyboard shortcuts', icon: <Keyboard className="size-4" />, hint: '?', run: () => setShortcutsOpen(true) },
+    ...filterCommands,
   ]
 
   const onMove = useCallback(
