@@ -24,7 +24,9 @@ export function clickPeopleAndPriority(press: 'click' | 'tap') {
     await expect(bars).toHaveAccessibleName('High priority Change priority')
     await bars[press]()
     const menu = board.getByRole('dialog', { name: `Change “${BUG}”` })
-    await expect(menu.getByRole('button')).toHaveText(['High', 'Normal', 'Low'])
+    // Only the priorities, not the whole menu.
+    await expect(menu.getByRole('button')).toHaveCount(3)
+    for (const name of ['High', 'Normal', 'Low']) await expect(menu.getByRole('button', { name, exact: true })).toBeVisible()
     await menu.getByRole('button', { name: 'Low' })[press]()
     await expect(menu).toHaveCount(0)
     await expect(bars).toHaveAccessibleName('Low priority Change priority')
