@@ -519,6 +519,15 @@ describe('changing several tasks', () => {
     expect(bulkEdits(all, { priority: 'normal' }, all)).toEqual([])
     expect(bulkEdits(all, { due_date: null }, all).map((e) => e.task.id)).toEqual(['a'])
   })
+  it('starts from the current tasks when the selection on screen is out of date', () => {
+    const old = task({ id: 'a', due_date: '2030-05-11', label_ids: [] })
+    const now = [{ ...old, due_date: '2030-05-04', label_ids: ['bug'] }]
+    const [shift] = bulkEdits([old], { shiftDueBy: -1 }, now)
+    expect(shift.patch).toEqual({ due_date: '2030-05-03' })
+    expect(undoOf(shift)).toEqual({ due_date: '2030-05-04' })
+    expect(bulkEdits([old], { addLabel: 'design' }, now)[0].patch).toEqual({ label_ids: ['bug', 'design'] })
+  })
+
   it('shifts each open due date by calendar days, skips undated and finished work, and keeps undo exact', () => {
     const first = task({ id: 'first', due_date: '2028-02-28' })
     const later = task({ id: 'later', status: 'in_progress', due_date: '2028-03-04' })

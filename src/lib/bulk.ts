@@ -26,8 +26,11 @@ export interface TaskEdit {
 /**
  * The edits a change needs, leaving out tasks it wouldn't alter. Moved tasks go to
  * the top of their new column in the order given, like a task finished in one click.
+ * Reads each task from `all`: right after an undo, the selection on screen can still be the old one.
  */
-export function bulkEdits(selected: Task[], change: BulkChange, all: Task[]): TaskEdit[] {
+export function bulkEdits(picked: Task[], change: BulkChange, all: Task[]): TaskEdit[] {
+  const current = new Map(all.map((t) => [t.id, t]))
+  const selected = picked.map((t) => current.get(t.id) ?? t)
   if ('status' in change) {
     const moving = selected.filter((t) => t.status !== change.status)
     const top = topOf(all, change.status)
