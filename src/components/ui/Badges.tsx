@@ -107,8 +107,9 @@ export function PartButton({ part, label, title, onPick, className, children }: 
 export function PriorityButton({ priority, onPick }: { priority: Priority; onPick?: (at: Point) => void }) {
   if (!onPick) return <PriorityIcon priority={priority} />
   return (
-    <PartButton part="priority" label={`${PRIORITY_META[priority].label} priority. Change priority`} onPick={onPick} className="-m-[5px] inline-flex shrink-0 rounded-md p-[5px] text-ink-3 pointer-coarse:after:-inset-y-2.5 pointer-coarse:after:-left-2">
+    <PartButton part="priority" onPick={onPick} className="-m-[5px] inline-flex shrink-0 rounded-md p-[5px] text-ink-3 pointer-coarse:after:-inset-y-2.5 pointer-coarse:after:-left-2">
       <PriorityIcon priority={priority} />
+      <span className="sr-only">Change priority</span>
     </PartButton>
   )
 }

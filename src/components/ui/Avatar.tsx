@@ -46,8 +46,8 @@ export function PeopleButton({ members, size = 22, onPick }: { members: TeamMemb
   if (!onPick || members.length === 0) return <AvatarStack members={members} size={size} />
   return (
     <PartButton part="people" onPick={onPick} className="block shrink-0 rounded-full text-ink-3 pointer-coarse:after:-inset-3">
-      <span className="sr-only">{`Assigned to ${members.map((m) => m.name).join(', ')}. Change people`}</span>
-      <span aria-hidden><AvatarStack members={members} size={size} /></span>
+      <AvatarStack members={members} size={size} />
+      <span className="sr-only">Change people</span>
     </PartButton>
   )
 }

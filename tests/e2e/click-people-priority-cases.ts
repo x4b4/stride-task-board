@@ -13,7 +13,7 @@ export function clickPeopleAndPriority(press: 'click' | 'tap') {
     // It stays open to pick several.
     await menu.getByRole('button', { name: 'Ava Chen' })[press]()
     await menu.getByRole('button', { name: 'Mia Lopez' })[press]()
-    await expect(people).toHaveAccessibleName('Assigned to Ava Chen. Change people')
+    await expect(people).toHaveAccessibleName('Assigned to Ava Chen Change people')
     await board.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
     await expect(people).toBeFocused()
@@ -21,15 +21,15 @@ export function clickPeopleAndPriority(press: 'click' | 'tap') {
 
   test('change the priority from its bars, with undo', async ({ board }) => {
     const bars = card(board, BUG).getByRole('button', { name: /Change priority/ })
-    const before = await bars.getAttribute('aria-label')
+    await expect(bars).toHaveAccessibleName('High priority Change priority')
     await bars[press]()
     const menu = board.getByRole('dialog', { name: `Change “${BUG}”` })
-    await expect(menu.getByRole('button')).toHaveCount(await menu.getByRole('button', { name: /^(Low|Normal|High|Urgent)$/ }).count())
+    await expect(menu.getByRole('button')).toHaveText(['High', 'Normal', 'Low'])
     await menu.getByRole('button', { name: 'Low' })[press]()
     await expect(menu).toHaveCount(0)
-    await expect(bars).toHaveAccessibleName('Low priority. Change priority')
+    await expect(bars).toHaveAccessibleName('Low priority Change priority')
     await expect(bars).toBeFocused()
     await board.keyboard.press('Control+z')
-    await expect(bars).toHaveAccessibleName(before!)
+    await expect(bars).toHaveAccessibleName('High priority Change priority')
   })
 }
