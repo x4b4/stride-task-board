@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { parseSavedFilters, sameFilters, savedFilterAvailable } from '../src/lib/savedFilters'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { addSavedFilter, parseSavedFilters, readSavedFilters, removeSavedFilter, sameFilters, sameSavedFilter, savedFilterAvailable, writeSavedFilters } from '../src/lib/savedFilters'
 import { EMPTY_FILTERS, UNLABELLED } from '../src/lib/types'
 
 describe('saved filters', () => {
@@ -63,5 +63,53 @@ describe('saved filters', () => {
     const one = { ...EMPTY_FILTERS, labelIds: ['bug', 'feature'] }
     expect(sameFilters(one, { ...one, labelIds: ['feature', 'bug'] })).toBe(true)
     expect(sameFilters(one, { ...one, search: 'different' })).toBe(false)
+  })
+})
+
+
+describe('editing saved filters against current storage', () => {
+  const entry = (name: string, search: string) => ({ name, filters: { ...EMPTY_FILTERS, search } })
+  function storage() {
+    const values = new Map<string, string>()
+    let refused = false
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { if (refused) throw Error('Full'); values.set(key, value) },
+      removeItem: (key: string) => { if (refused) throw Error('Full'); values.delete(key) },
+    })
+    return { refuse: () => { refused = true } }
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('adds without overwriting a newer list, a case-insensitive name or another workspace', () => {
+    storage()
+    const old = entry('Old', 'a'), newer = entry('Newer', 'b'), draft = entry('Draft', 'c')
+    writeSavedFilters('workspace', [old, newer])
+    writeSavedFilters('other', [old])
+    expect(addSavedFilter('workspace', draft)).toEqual({ saved: [old, newer, draft], added: true })
+    expect(addSavedFilter('workspace', entry(' NEWER ', 'wrong'))).toEqual({ saved: [old, newer, draft], added: false })
+    expect(readSavedFilters('other')).toEqual([old])
+    const full = Array.from({ length: 8 }, (_, i) => entry('Preset ' + i, 'a'))
+    writeSavedFilters('workspace', full)
+    expect(addSavedFilter('workspace', draft)).toEqual({ saved: full, added: false })
+  })
+
+  it('removes only the version that was visible, without losing a newer preset', () => {
+    storage()
+    const old = entry('Filter', 'old'), newer = entry('Filter', 'new'), other = entry('Other', 'other')
+    writeSavedFilters('workspace', [newer, other])
+    expect(sameSavedFilter(newer, old)).toBe(false)
+    expect(removeSavedFilter('workspace', old)).toEqual({ saved: [newer, other], removed: false })
+    expect(removeSavedFilter('workspace', newer)).toEqual({ saved: [other], removed: true })
+    expect(removeSavedFilter('workspace', newer)).toEqual({ saved: [other], removed: false })
+  })
+
+  it('never claims a refused save or deletion succeeded', () => {
+    const { refuse } = storage()
+    const existing = entry('Existing', 'a')
+    writeSavedFilters('workspace', [existing])
+    refuse()
+    expect(addSavedFilter('workspace', entry('New', 'b'))).toEqual({ saved: [existing], added: false })
+    expect(removeSavedFilter('workspace', existing)).toEqual({ saved: [existing], removed: false })
   })
 })

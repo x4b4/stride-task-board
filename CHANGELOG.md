@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Saving or removing a saved filter in an older open tab no longer overwrites newer saved filters. A failed save keeps the name so you can try again.
+
 - Changing several tasks right after Undo, or twice in a row, no longer works from their old dates, labels or people.
 
 - Closing a task and immediately reloading no longer reopens it. Back, Forward and open-task links still work.
