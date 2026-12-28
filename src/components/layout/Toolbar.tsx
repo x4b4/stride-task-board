@@ -1,9 +1,10 @@
 import { Check, Clock, Hourglass, ListChecks, ListFilter, ListTodo, ListX, Menu, PanelLeftOpen, Plus, Search, Timer, X } from 'lucide-react'
-import { forwardRef, useId, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, useId, useImperativeHandle, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { AVAILABILITY_LABELS, CHECKLIST_LABELS, DUE_META, PRIORITY_META, STATUS_META, TIME_LABELS } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
 import { finishedFilter, suggestFilters, withFilter, type FilterOption } from '../../lib/searchFilters'
+import { matchesWords, normalizeSearch } from '../../lib/taskSearch'
 import { BOARD_NAME_KEY, DEFAULT_BOARD_NAME, prefs } from '../../lib/storage'
 import { VIEW_META, VIEWS, type View } from '../../lib/views'
 import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type AvailabilityFilter, type ChecklistFilter, type DueFilter, type Filters, type Label, type Priority, type Status, type TeamMember, type TimeFilter } from '../../lib/types'
@@ -144,26 +145,16 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
                 </CheckRow>
               ))}
             </FilterGroup>
-            <FilterGroup title="Label">
+            <CompactFilterGroup title="Label" noun="labels" items={labels} selected={filters.labelIds} onToggle={(id) => toggle('labelIds', id)} renderIcon={(l) => <Dot color={l.color} />}>
               <CheckRow checked={filters.labelIds.includes(UNLABELLED)} onChange={() => toggle('labelIds', UNLABELLED)}>
                 <span className="mx-[3px] size-2.5 shrink-0 rounded-[3px] border border-dashed border-ink-3" aria-hidden /> No label
               </CheckRow>
-              {labels.map((l) => (
-                <CheckRow key={l.id} checked={filters.labelIds.includes(l.id)} onChange={() => toggle('labelIds', l.id)}>
-                  <Dot color={l.color} /> {l.name}
-                </CheckRow>
-              ))}
-            </FilterGroup>
-            <FilterGroup title="Assignee">
+            </CompactFilterGroup>
+            <CompactFilterGroup title="Assignee" noun="people" items={members} selected={filters.memberIds} onToggle={(id) => toggle('memberIds', id)} renderIcon={(m) => <Avatar member={m} size={16} />}>
               <CheckRow checked={filters.memberIds.includes(UNASSIGNED)} onChange={() => toggle('memberIds', UNASSIGNED)}>
-                <span className="size-4 rounded-full border border-dashed border-ink-3" aria-hidden /> Nobody
+                <span className="size-4 shrink-0 rounded-full border border-dashed border-ink-3" aria-hidden /> Nobody
               </CheckRow>
-              {members.map((m) => (
-                <CheckRow key={m.id} checked={filters.memberIds.includes(m.id)} onChange={() => toggle('memberIds', m.id)}>
-                  <Avatar member={m} size={16} /> {m.name}
-                </CheckRow>
-              ))}
-            </FilterGroup>
+            </CompactFilterGroup>
             <SavedFilters workspaceId={workspaceId} filters={filters} onFiltersChange={onFiltersChange} members={members} labels={labels} />
             {count > 0 && (
               <button
@@ -416,17 +407,88 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => voi
 
 function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="py-1">
+    <div role="group" aria-label={title} className="py-1">
       <p className="px-2 pt-1 pb-1 text-[12.5px] font-semibold text-ink-3">{title}</p>
       {children}
     </div>
   )
 }
 
-function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: ReactNode }) {
+/** Long boards get a search and a short preview, without hiding checked filters. */
+function CompactFilterGroup<T extends { id: string; name: string }>({ title, noun, items, selected, onToggle, renderIcon, children }: {
+  title: string
+  noun: string
+  items: T[]
+  selected: string[]
+  onToggle: (id: string) => void
+  renderIcon: (item: T) => ReactNode
+  children: ReactNode
+}) {
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const listId = useId()
+  const compact = items.length > 8
+  const words = compact ? normalizeSearch(query).split(' ').filter(Boolean) : []
+  const matches = (item: T) => matchesWords(words, normalizeSearch(item.name))
+  const preview = (ids: string[]) => {
+    const unselected = items.filter((item) => !ids.includes(item.id))
+    return unselected.slice(0, Math.max(0, 6 - (items.length - unselected.length)))
+  }
+  const visible = (item: T, ids: string[], shortList: T[]) =>
+    !compact || ids.includes(item.id) || (words.length ? matches(item) : expanded || shortList.includes(item))
+  const shortList = preview(selected)
+  const hidden = items.filter((item) => !selected.includes(item.id) && !shortList.includes(item)).length
   return (
-    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13.5px] hover:bg-surface-2">
-      <input type="checkbox" checked={checked} onChange={onChange} className="size-4 accent-[var(--accent)]" />
+    <FilterGroup title={title}>
+      {compact && (
+        <div className="px-2 pb-1">
+          <input
+            ref={searchRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={`Find ${noun} to filter`}
+            placeholder={`Find ${noun}`}
+            className="h-9 w-full min-w-0 rounded-lg bg-surface-2 px-2.5 text-[13px] outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent"
+          />
+        </div>
+      )}
+      {children}
+      <div id={listId}>
+        {items.filter((item) => visible(item, selected, shortList)).map((item) => (
+          <CheckRow key={item.id} checked={selected.includes(item.id)} onChange={(event) => {
+            // If a keyboard user's unchecked choice is hidden, put focus back in search.
+            const next = toggleIn(selected, item.id)
+            if (event.currentTarget.matches(':focus-visible') && !visible(item, next, preview(next))) searchRef.current?.focus()
+            onToggle(item.id)
+          }}>
+            <span aria-hidden className="inline-flex shrink-0">{renderIcon(item)}</span>
+            <span className="min-w-0 break-words">{item.name}</span>
+          </CheckRow>
+        ))}
+      </div>
+      {words.length > 0 && !items.some(matches) && <p role="status" className="px-2 py-1 text-[12.5px] text-ink-3">No matches</p>}
+      {compact && !words.length && hidden > 0 && (
+        <button
+          type="button"
+          aria-label={expanded ? `Show fewer ${noun}` : `Show ${hidden} more ${noun}`}
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded(!expanded)}
+          className="h-8 w-full rounded-lg px-2 text-left text-[13px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+        >
+          {expanded ? 'Show fewer' : `${hidden} more`}
+        </button>
+      )}
+    </FilterGroup>
+  )
+}
+
+function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (event: ChangeEvent<HTMLInputElement>) => void; children: ReactNode }) {
+  return (
+    <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[13.5px] hover:bg-surface-2">
+      <input type="checkbox" checked={checked} onChange={onChange} className="size-4 shrink-0 accent-[var(--accent)]" />
       {children}
     </label>
   )
