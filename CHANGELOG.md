@@ -64,6 +64,8 @@
 
 ### Added
 
+- Pick the start date for a status update, so you can report from the last meeting or the start of a project.
+
 - Undo a skipped task in What now? without losing the rest of the plan. Keyboard focus follows the updated suggestions.
 
 - Pick an exact due date while catching up on overdue tasks.

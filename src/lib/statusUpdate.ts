@@ -1,4 +1,4 @@
-import { addDays, startOfDay } from 'date-fns'
+import { addDays, differenceInCalendarDays, isValid, parseISO, startOfDay } from 'date-fns'
 import { formatDue, getDueState } from './dates'
 import type { Activity, Task, TeamMember } from './types'
 
@@ -9,6 +9,13 @@ export type Period = (typeof PERIODS)[number]
 export function periodStart(period: Period, now = new Date()): Date {
   const back = period === 'week' ? 7 : { 0: 2, 1: 3 }[now.getDay()] ?? 1
   return startOfDay(addDays(now, -back))
+}
+
+/** Exact reporting dates start at the beginning of the local calendar day, not UTC. */
+export function reportStart(value: string, now = new Date()): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return null
+  const date = parseISO(value)
+  return isValid(date) && differenceInCalendarDays(date, now) <= 0 ? date : null
 }
 
 /** Finished tasks that changed since then, newest first. A task that hasn't changed can't have been finished since. */

@@ -1,9 +1,10 @@
 import { format } from 'date-fns'
-import { Check, Copy, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { CalendarDays, Check, Copy, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { cn } from '../../lib/cn'
-import { PERIODS, periodStart, statusUpdate, type Period } from '../../lib/statusUpdate'
+import { todayISO } from '../../lib/dates'
+import { PERIODS, periodStart, reportStart, statusUpdate, type Period } from '../../lib/statusUpdate'
 import type { Task, TeamMember } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
@@ -19,7 +20,12 @@ interface Props {
 /** Turns the board into a short update to paste in a chat or email. The text can be edited before copying. */
 export function StatusUpdateDialog({ tasks, members, waiting, filtered, onClose }: Props) {
   const [period, setPeriod] = useState<Period>('day')
-  const since = periodStart(period)
+  const [customSince, setCustomSince] = useState<Date | null>(null)
+  const [dateDraft, setDateDraft] = useState<string | null>(null)
+  const since = customSince ?? periodStart(period)
+  const dateFormId = useId()
+  const dateInvalid = dateDraft !== null && dateDraft !== '' && !reportStart(dateDraft)
+  const dateButton = useRef<HTMLButtonElement>(null)
   const finished = useFinishedSince(tasks, since)
   const [edited, setEdited] = useState<string | null>(null)
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
@@ -32,6 +38,8 @@ export function StatusUpdateDialog({ tasks, members, waiting, filtered, onClose 
     const timer = setTimeout(() => setCopied(null), 2000)
     return () => clearTimeout(timer)
   }, [copied])
+
+  const resetText = () => (setEdited(null), setCopied(null))
 
   const copy = async () => {
     try {
@@ -54,21 +62,46 @@ export function StatusUpdateDialog({ tasks, members, waiting, filtered, onClose 
           </IconButton>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div role="group" aria-label="Finished tasks to include" className="flex rounded-[10px] bg-surface-2 p-1">
+          <div role="group" aria-label="Finished tasks to include" className="flex flex-wrap rounded-[10px] bg-surface-2 p-1">
             {PERIODS.map((p) => (
               <button
                 key={p}
                 type="button"
-                aria-pressed={period === p}
-                onClick={() => (setPeriod(p), setEdited(null))}
-                className={cn('h-8 rounded-lg px-3 text-[13px] font-medium transition-colors', period === p ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink')}
+                aria-pressed={!customSince && period === p}
+                onClick={() => (setPeriod(p), setCustomSince(null), setDateDraft(null), resetText())}
+                className={cn('h-8 rounded-lg px-3 text-[13px] font-medium transition-colors pointer-coarse:h-11', !customSince && period === p ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink')}
               >
                 {labels[p]}
               </button>
             ))}
           </div>
+          <Button ref={dateButton} variant={customSince ? 'secondary' : 'ghost'} size="sm" className="pointer-coarse:h-11"
+            aria-expanded={dateDraft !== null} aria-controls={dateDraft !== null ? dateFormId : undefined}
+            onClick={() => setDateDraft(dateDraft === null ? customSince ? format(customSince, 'yyyy-MM-dd') : '' : null)}>
+            <CalendarDays className="size-4" aria-hidden />
+            {customSince ? `Since ${format(customSince, 'MMM d, yyyy')}` : 'Pick a date'}
+          </Button>
           {filtered && <span className="text-[13px] text-ink-2">Matching tasks only</span>}
         </div>
+        {dateDraft !== null && (
+          <form id={dateFormId} className="mt-2 flex items-center gap-2" onSubmit={(e) => {
+            e.preventDefault()
+            const date = reportStart(dateDraft)
+            if (!date) return
+            if (customSince?.getTime() !== date.getTime()) {
+              setCustomSince(date)
+              resetText()
+            }
+            setDateDraft(null)
+            dateButton.current?.focus({ preventScroll: true })
+          }}>
+            <input type="date" aria-label="Start date" aria-invalid={dateInvalid || undefined} aria-describedby={dateInvalid ? `${dateFormId}-error` : undefined}
+              autoFocus required max={todayISO()} value={dateDraft} onChange={(e) => setDateDraft(e.target.value)}
+              className="h-11 min-w-0 flex-1 rounded-lg bg-surface-2 px-2 text-base text-ink tabular sm:text-[13px]" />
+            <Button type="submit" variant="primary" className="h-11" disabled={!reportStart(dateDraft)}>Apply</Button>
+          </form>
+        )}
+        {dateInvalid && <p id={`${dateFormId}-error`} role="status" className="mt-1 text-[12.5px] text-danger">Choose today or earlier.</p>}
         {finished.isError ? (
           <div role="alert" className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-2 py-2 pr-2 pl-3 text-[13.5px]">
             Couldn’t load finished tasks.
