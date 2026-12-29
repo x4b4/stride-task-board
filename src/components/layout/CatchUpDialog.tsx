@@ -1,7 +1,7 @@
 import { ArrowRight, CalendarDays, CalendarX, Check, PartyPopper, Undo2, X } from 'lucide-react'
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { useUpdateTask } from '../../hooks/queries'
-import { lateLabel, overdueTasks, stillToDecide } from '../../lib/catchUp'
+import { lateLabel, overdueTasks, stillToDecide, validCatchUpDate } from '../../lib/catchUp'
 import { inDays, todayISO } from '../../lib/dates'
 import { topOf } from '../../lib/position'
 import type { UndoEntry } from '../../lib/undo'
@@ -27,20 +27,29 @@ export function CatchUpDialog({ tasks, allTasks, onOpenTask, onClose }: Props) {
   const [made, setMade] = useState<{ id: string; undo?: UndoEntry }[]>([])
   const left = stillToDecide(ids, skipped, allTasks)
   const task = left.at(0)
+  const [dateDraft, setDateDraft] = useState<{ taskId: string; value: string } | null>(null)
+  const exactDate = dateDraft && dateDraft.taskId === task?.id ? dateDraft.value : null
+  const dateFormId = useId()
+  const dateValid = exactDate !== null && validCatchUpDate(exactDate)
+  const dateInvalid = exactDate !== null && exactDate !== '' && !dateValid
+  const todayButton = useRef<HTMLButtonElement>(null)
 
   const decide = (patch: TaskPatch) => {
     if (!task) return
+    setDateDraft(null)
     const undo = update(task.id, patch)
     setMade([...made, { id: task.id, undo }])
   }
   const skip = () => {
     if (!task) return
+    setDateDraft(null)
     setSkipped([...skipped, task.id])
     setMade([...made, { id: task.id }])
   }
   const back = () => {
     const last = made.at(-1)
     if (!last) return
+    setDateDraft(null)
     if (last.undo) last.undo.run()
     else setSkipped(skipped.filter((id) => id !== last.id))
     setMade(made.slice(0, -1))
@@ -56,7 +65,8 @@ export function CatchUpDialog({ tasks, allTasks, onOpenTask, onClose }: Props) {
   ]
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.altKey || e.repeat) return
+    // Native date fields need numbers and editing shortcuts, not task decisions.
+    if (e.altKey || e.repeat || e.isComposing || e.target instanceof HTMLInputElement) return
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       back()
@@ -100,7 +110,7 @@ export function CatchUpDialog({ tasks, allTasks, onOpenTask, onClose }: Props) {
             </div>
             <div role="group" aria-label="What now?" className="mt-3 grid grid-cols-2 gap-2">
               {choices.map((c, i) => (
-                <Button key={c.label} autoFocus={i === 0} onClick={c.run} className="h-11 justify-start">
+                <Button key={c.label} ref={i === 0 ? todayButton : undefined} autoFocus={i === 0} onClick={c.run} className="h-11 justify-start">
                   {c.icon}
                   {c.label}
                   <span aria-hidden className="ml-auto text-ink-3">
@@ -109,6 +119,29 @@ export function CatchUpDialog({ tasks, allTasks, onOpenTask, onClose }: Props) {
                 </Button>
               ))}
             </div>
+            <Button variant="ghost" size="sm" className="mt-2 w-full justify-start pointer-coarse:h-11" aria-expanded={exactDate !== null} aria-controls={exactDate !== null ? dateFormId : undefined}
+              onClick={() => setDateDraft(exactDate === null ? { taskId: task.id, value: '' } : null)}>
+              <CalendarDays className="size-4" aria-hidden />
+              Pick a date
+            </Button>
+            {exactDate !== null && (
+              <form id={dateFormId} className="mt-1 flex items-center gap-2" onSubmit={(e) => {
+                e.preventDefault()
+                // Midnight may have passed while the date field was open.
+                if (!validCatchUpDate(exactDate)) {
+                  setDateDraft({ taskId: task.id, value: exactDate })
+                  return
+                }
+                todayButton.current?.focus({ preventScroll: true })
+                decide({ due_date: exactDate })
+              }}>
+                <input type="date" aria-label="Due date" aria-invalid={dateInvalid || undefined} aria-describedby={dateInvalid ? `${dateFormId}-error` : undefined} autoFocus required min={todayISO()} value={exactDate}
+                  onChange={(e) => setDateDraft({ taskId: task.id, value: e.target.value })}
+                  className="h-11 min-w-0 flex-1 rounded-lg bg-surface-2 px-2 text-base text-ink tabular sm:text-[13px]" />
+                <Button type="submit" variant="primary" className="h-11" disabled={!dateValid}>Set date</Button>
+              </form>
+            )}
+            {dateInvalid && <p id={`${dateFormId}-error`} role="status" className="mt-1 text-[12.5px] text-danger">Choose today or later.</p>}
           </>
         ) : (
           <div className="flex flex-col items-center gap-3 pt-8 pb-3">

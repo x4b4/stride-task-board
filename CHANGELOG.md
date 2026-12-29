@@ -64,6 +64,8 @@
 
 ### Added
 
+- Pick an exact due date while catching up on overdue tasks.
+
 - Enter your exact available minutes in What now? instead of rounding to a preset.
 
 - Jump to distinguishes tasks with the same name and status by their differing dates, people, labels or priority.

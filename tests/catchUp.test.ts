@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lateLabel, overdueTasks, stillToDecide } from '../src/lib/catchUp'
+import { lateLabel, overdueTasks, stillToDecide, validCatchUpDate } from '../src/lib/catchUp'
 import type { Task } from '../src/lib/types'
 
 const now = new Date(2026, 11, 24, 9)
@@ -23,6 +23,18 @@ describe('catching up', () => {
 
   it('leaves out tasks that became overdue after it was opened', () => {
     expect(stillToDecide([], [], tasks, now)).toEqual([])
+  })
+
+  it('accepts an exact local calendar day at or after today, without UTC shifting', () => {
+    const lateAtNight = new Date(2026, 11, 24, 23, 59)
+    expect(validCatchUpDate('2026-12-24', lateAtNight)).toBe(true)
+    expect(validCatchUpDate('2027-01-06', lateAtNight)).toBe(true)
+    expect(validCatchUpDate('2026-12-23', lateAtNight)).toBe(false)
+    expect(validCatchUpDate('2026-12-24', new Date(2026, 11, 25, 0, 1))).toBe(false)
+    for (const invalid of ['', '2027-02-29', '2027-13-01', '2027-01-1', '2027-01-06T01:00:00Z', '10000-01-01']) {
+      expect(validCatchUpDate(invalid, lateAtNight)).toBe(false)
+    }
+    expect(validCatchUpDate('2028-02-29', lateAtNight)).toBe(true)
   })
 
   it('says how late a task is', () => {
