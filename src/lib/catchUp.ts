@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { differenceInCalendarDays, isValid, parseISO } from 'date-fns'
 import { getDueState } from './dates'
 import type { Task } from './types'
 
@@ -20,4 +20,11 @@ export function stillToDecide(ids: readonly string[], skipped: readonly string[]
 export function lateLabel(due: string, now = new Date()): string {
   const late = differenceInCalendarDays(now, parseISO(due))
   return late === 1 ? '1 day late' : `${late} days late`
+}
+
+/** A date that actually takes an overdue task out of Catch up, in the viewer's calendar. */
+export function validCatchUpDate(value: string, now = new Date()): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = parseISO(value)
+  return isValid(date) && differenceInCalendarDays(date, now) >= 0
 }
