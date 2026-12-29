@@ -648,7 +648,7 @@ function Workspace({ userId }: { userId: string }) {
 
       {tasksQuery.isSuccess && <PaperBoard tasks={visibleTasks} filters={filters} members={lookups.members} />}
       {commandOpen && (
-        <CommandMenu tasks={allTasks} commands={commands} onOpenTask={setOpenTaskId} onClose={() => setCommandFilters(null)} />
+        <CommandMenu tasks={allTasks} members={members} labels={labels} commands={commands} onOpenTask={setOpenTaskId} onClose={() => setCommandFilters(null)} />
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}

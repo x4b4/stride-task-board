@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { rankTaskMatches, searchCommandTasks } from '../src/lib/commandSearch'
+import { commandTaskContext, rankTaskMatches, searchCommandTasks } from '../src/lib/commandSearch'
 import { matchesTaskSearch } from '../src/lib/taskSearch'
+import type { Task, TeamMember, Label } from '../src/lib/types'
 
 const task = (title: string, description: string | null = null) => ({ title, description })
 
@@ -60,5 +61,59 @@ describe('command task search', () => {
     expect(found).toHaveLength(20)
     expect(found[0]).toBe(best)
     expect(found.slice(1)).toEqual(lower.slice(0, 19))
+  })
+})
+
+
+describe('context for indistinguishable command results', () => {
+  const member = (id: string, name: string) => ({ id, name }) as TeamMember
+  const label = (id: string, name: string) => ({ id, name }) as Label
+  const people = [member('ava', 'Ava Chen'), member('mia', 'Mia Lopez')]
+  const labels = [label('bug', 'Bug'), label('feature', 'Feature')]
+  const result = (id: string, fields: Partial<Task> = {}) => ({
+    id, title: 'Review notes', status: 'todo', priority: 'normal',
+    due_date: null, assignee_ids: [], label_ids: [], ...fields,
+  }) as Task
+
+  it('shows only fields that differ when titles and statuses match', () => {
+    const a = result('a', { due_date: '2000-01-01', assignee_ids: ['mia'], label_ids: ['bug'], priority: 'high' })
+    const b = result('b', { title: ' REVIEW  NOTES ', assignee_ids: ['ava'], label_ids: ['feature'] })
+    const c = result('c', { status: 'done' })
+    const d = result('d', { title: 'Review notes!' })
+    expect(commandTaskContext([a, b, c, d], people, labels)).toEqual(new Map([
+      ['a', 'Due Jan 1, 2000 · Mia Lopez · Bug · High priority'],
+      ['b', 'No date · Ava Chen · Feature · Normal priority'],
+    ]))
+  })
+
+  it('keeps unchanged fields and unique matches out of the hint', () => {
+    const a = result('a', { assignee_ids: ['mia', 'ava'], label_ids: ['bug'] })
+    const b = result('b', { assignee_ids: ['ava', 'mia'], label_ids: ['feature'] })
+    const c = result('c', { status: 'in_progress' })
+    expect(commandTaskContext([a, b, c], people, labels)).toEqual(new Map([
+      ['a', 'Bug'],
+      ['b', 'Feature'],
+    ]))
+    expect(commandTaskContext([a, c], people, labels).size).toBe(0)
+    expect(commandTaskContext([a, { ...a, id: 'copy' }], people, labels).size).toBe(0)
+  })
+
+  it('does not mistake one name with list punctuation for two names', () => {
+    const a = result('a', { assignee_ids: ['combined'] })
+    const b = result('b', { assignee_ids: ['first', 'last'] })
+    const named = [member('combined', 'Smith, Jane'), member('first', 'Smith'), member('last', 'Jane')]
+    expect(commandTaskContext([a, b], named, [])).toEqual(new Map([
+      ['a', '"Smith, Jane"'],
+      ['b', 'Smith; Jane'],
+    ]))
+  })
+
+  it('makes missing values explicit without exposing unrecognized IDs', () => {
+    const a = result('a', { assignee_ids: ['mia'], label_ids: ['bug'] })
+    const b = result('b', { assignee_ids: ['missing-person'], label_ids: ['missing-label'] })
+    expect(commandTaskContext([a, b], people, labels)).toEqual(new Map([
+      ['a', 'Mia Lopez · Bug'],
+      ['b', 'Nobody assigned · No labels'],
+    ]))
   })
 })
