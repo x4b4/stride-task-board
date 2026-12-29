@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useDeleteTasks, useDuplicateTask, useMoveToColumnEdge, useReschedule, useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { cn } from '../../lib/cn'
-import { inDays } from '../../lib/dates'
+import { formatDue, inDays } from '../../lib/dates'
 import { toggleIn } from '../../lib/filters'
 import { placeMenu, type Point, type TaskPart } from '../../lib/menuPlace'
 import { columnEdgePosition } from '../../lib/position'
@@ -30,6 +30,9 @@ interface TaskMenuProps {
   at: Point
   /** Only the choices for this part. */
   part?: TaskPart
+  /** What it waits on. */
+  waitsOn?: Task[]
+  onOpen: (id: string) => void
   members: TeamMember[]
   labels: Label[]
   orderTasks?: Task[]
@@ -45,7 +48,7 @@ interface TaskMenuProps {
 }
 
 /** Change a task from the board without opening it (right-click, or M on a focused task). */
-export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose, onFocus, onCalendar, onRename, onSelect, onContextMenu }: TaskMenuProps) {
+export function TaskMenu({ task, at, part, waitsOn = [], onOpen, members, labels, orderTasks, onClose, onFocus, onCalendar, onRename, onSelect, onContextMenu }: TaskMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [only, setOnly] = useState(part)
   const update = useUpdateTask()
@@ -133,12 +136,24 @@ export function TaskMenu({ task, at, part, members, labels, orderTasks, onClose,
       <div
         ref={ref}
         role="dialog"
-        aria-label={`Change “${task.title}”`}
+        aria-label={only === 'waiting' ? `“${task.title}” waits on` : `Change “${task.title}”`}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={cn('scrollbar-thin animate-pop-in absolute max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl bg-surface p-1.5 shadow-overlay outline-none', only ? 'w-60' : 'w-[300px]')}
+        className={cn('scrollbar-thin animate-pop-in absolute max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl bg-surface p-1.5 shadow-overlay outline-none', only && only !== 'waiting' ? 'w-60' : 'w-[300px]')}
       >
-        {only === 'due' ? <DueChoices value={task.due_date} onPick={setDue} />
+        {only === 'waiting' ? <>
+          <p aria-hidden className="px-2 pt-1 pb-0.5 text-[12px] text-ink-3">Waits on</p>
+          {waitsOn.map((t) => (
+            <MenuItem key={t.id} onClick={() => onOpen(t.id)}>
+              <StatusIcon status={t.status} />
+              <span className="min-w-0 truncate" title={t.title}>{t.title}</span>
+              {t.due_date && (
+                <span className={cn('ml-auto shrink-0 text-[12px] tabular', task.due_date && t.due_date > task.due_date ? 'text-danger' : 'text-ink-3')}>{formatDue(t.due_date)}</span>
+              )}
+            </MenuItem>
+          ))}
+        </>
+        : only === 'due' ? <DueChoices value={task.due_date} onPick={setDue} />
         : only === 'priority' ? PRIORITIES.map((p) => (
           <MenuItem key={p} selected={task.priority === p} onClick={() => setPriority(p)}>
             <span aria-hidden className="inline-flex"><PriorityIcon priority={p} /></span> {PRIORITY_META[p].label}

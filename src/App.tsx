@@ -664,12 +664,18 @@ function Workspace({ userId }: { userId: string }) {
         </div>
       )}
       {listing && <AddListModal key={listing.text} initialStatus={listing.status} initialText={listing.text} shared={listing.shared} isolated={listing.isolated} onClose={() => setListing(null)} />}
-      {menuTask && taskMenu && (
+      {menuTask && taskMenu && (taskMenu.part !== 'waiting' || waiting.has(menuTask.id)) && (
         <TaskMenu
           key={menuTask.id}
           task={menuTask}
           at={taskMenu.at}
           part={taskMenu.part}
+          waitsOn={waiting.get(menuTask.id)}
+          onOpen={(id) => {
+            // Focus goes back to the card first, so closing the task returns there.
+            closeTaskMenu()
+            window.setTimeout(() => setOpenTaskId(id), 0)
+          }}
           members={members}
           labels={labels}
           orderTasks={view === 'board' && !rows && menuTask.status !== 'done' ? allTasks : undefined}
