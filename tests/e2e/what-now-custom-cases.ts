@@ -1,0 +1,58 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { expect } from './helpers'
+
+export async function customBudget(board: Page, phone: boolean) {
+  // The matching overdue task takes exactly 90 minutes. Other board tasks
+  // must not leak into this focused plan.
+  await board.getByLabel('Search tasks').filter({ visible: true }).fill('flicker')
+  const opener = board.getByRole('button', { name: 'What now?' })
+  if (phone) await opener.tap()
+  else await opener.press('Enter')
+  const dialog = board.getByRole('dialog', { name: 'What now?' })
+  const custom = dialog.getByRole('button', { name: 'Custom', exact: true })
+  const status = dialog.getByRole('status')
+  const start = dialog.getByRole('button', { name: 'Start', exact: true })
+  const preset = dialog.getByRole('button', { name: '2h', exact: true })
+  await expect(custom).toHaveAttribute('aria-expanded', 'false')
+  await expect(dialog.getByLabel('Minutes')).toHaveCount(0)
+  await expect(status).toHaveText('Nothing fits. Try more time.')
+  if (phone) await custom.tap()
+  else await custom.press('Enter')
+  const input = dialog.getByLabel('Minutes')
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('60')
+  await expect(custom).toHaveAttribute('aria-expanded', 'true')
+  await expect(dialog.getByRole('button', { name: '1h', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await input.fill('89')
+  await expect(status).toHaveText('Nothing fits. Try more time.')
+  await expect(start).toHaveCount(0)
+  await input.fill('90')
+  await expect(status).toHaveText('1 task · 1h 30m')
+  await expect(dialog.getByRole('listitem')).toHaveCount(1)
+  await expect(dialog.getByRole('listitem').first()).toContainText('Fix drag flicker in Safari')
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect((await new AxeBuilder({ page: board }).include('[role=dialog]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([])
+  for (const invalid of ['', '481', '1.5', '-10']) {
+    await input.fill(invalid)
+    await expect(input).toHaveAttribute('aria-invalid', 'true')
+    await expect(status).toHaveText('Enter 1–480 minutes.')
+    await expect(start).toHaveCount(0)
+    await expect(dialog.getByRole('listitem')).toHaveCount(0)
+  }
+  if (phone) await preset.tap()
+  else await preset.press('Enter')
+  await expect(preset).toHaveAttribute('aria-pressed', 'true')
+  await expect(input).toHaveCount(0)
+  await expect(status).toHaveText('1 task · 1h 30m')
+  if (phone) await custom.tap()
+  else await custom.press('Enter')
+  await expect(input).toHaveValue('120')
+  await input.fill('90')
+  await expect(input).toHaveAttribute('aria-invalid', 'false')
+  if (phone) await start.tap()
+  else await start.press('Enter')
+  const focus = board.getByRole('dialog', { name: /^Focus: / })
+  await expect(focus.getByRole('heading')).toHaveText('Fix drag flicker in Safari')
+}

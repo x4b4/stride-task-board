@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { withEstimate } from '../src/lib/estimate'
 import type { Task } from '../src/lib/types'
-import { focusOrder, minutesFor, mostPressing, whatFits } from '../src/lib/whatNow'
+import { customFreeTime, focusOrder, minutesFor, mostPressing, whatFits } from '../src/lib/whatNow'
 
 const now = new Date(2026, 11, 24, 9)
 const task = (id: string, extra: Partial<Task> = {}, minutes?: number) => ({ id, due_date: null, status: 'todo', priority: 'normal', position: 1, description: withEstimate(null, minutes), ...extra }) as Task
@@ -71,6 +71,15 @@ describe('what now', () => {
     expect(ids(whatFits(tasks, 60))).toEqual(['a', 'b'])
     expect(ids(whatFits(tasks, 120))).toEqual(['a', 'long'])
     expect(whatFits(tasks, 10)).toEqual([])
+  })
+
+  it('accepts exact custom budgets, never rounding up or allowing invalid time', () => {
+    expect([customFreeTime('1'), customFreeTime(' 20 '), customFreeTime('90'), customFreeTime('480')]).toEqual([1, 20, 90, 480])
+    for (const text of ['', '0', '-15', '1.5', '1e2', '481', '90 minutes', '5'.repeat(400)]) {
+      expect(customFreeTime(text)).toBeUndefined()
+    }
+    const tasks = [task('a', {}, 25), task('b', {}, 15)]
+    expect(ids(whatFits(tasks, customFreeTime('20')!))).toEqual(['b'])
   })
 
   it('counts a task with no estimate as one focus session', () => {

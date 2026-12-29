@@ -99,7 +99,7 @@ When something is overdue, **Catch up** appears under the board's name. It shows
 
 ## Picking what to do
 
-**What now?** under the board's name asks how much time you have, from 30 minutes to 4 hours. It picks tasks that fit: late ones first, then those due soon, then by priority. Tasks waiting on others are left out; a ready task can move up if it helps unblock more urgent matching work. One with no **Time needed** counts as 25 minutes and shows a `~`. Use × to swap one out, then **Start** to focus on them one after another. Search or filter first to pick from only some tasks.
+**What now?** under the board's name asks how much time you have: choose a preset or enter 1–480 minutes with **Custom**. It picks tasks that fit: late ones first, then those due soon, then by priority. Tasks waiting on others are left out; a ready task can move up if it helps unblock more urgent matching work. One with no **Time needed** counts as 25 minutes and shows a `~`. Use × to swap one out, then **Start** to focus on them one after another. Search or filter first to pick from only some tasks.
 
 ## Focusing on one task
 

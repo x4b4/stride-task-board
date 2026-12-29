@@ -1,4 +1,5 @@
 import { expect, test } from './helpers'
+import { customBudget } from './what-now-custom-cases'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`what now fits a narrow phone (${colorScheme})`, async ({ board }) => {
@@ -15,5 +16,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await start.scrollIntoViewIfNeeded()
     await start.tap()
     await expect(board.getByRole('dialog', { name: /^Focus: / })).toBeVisible()
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`what now accepts an exact custom budget (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.setViewportSize({ width: 320, height: 650 })
+    await customBudget(board, true)
   })
 }
