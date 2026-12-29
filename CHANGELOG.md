@@ -64,6 +64,8 @@
 
 ### Added
 
+- Right-click or tap a task’s menu to search long people and label lists without scrolling through every choice.
+
 - Pick the start date for a status update, so you can report from the last meeting or the start of a project.
 
 - Undo a skipped task in What now? without losing the rest of the plan. Keyboard focus follows the updated suggestions.

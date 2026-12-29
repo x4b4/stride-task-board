@@ -17,7 +17,7 @@ import { PriorityIcon, StatusIcon } from '../ui/Badges'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
 import { MenuButton } from '../ui/Popover'
-import { MemberPicker, MenuItem } from './fields'
+import { LabelPicker, MemberPicker, MenuItem } from './fields'
 
 const DUE = [
   { label: 'Today', days: 0 },
@@ -89,13 +89,13 @@ export function TaskMenu({ task, at, part, waitsOn = [], onOpen, members, labels
       el.style.top = `${top}px`
     }
     place()
-    if (only === 'people' && members.length > 8) {
-      // Searching and expanding the people picker can change the menu's height.
+    if ((only === 'people' && members.length > 8) || (!only && (members.length > 8 || labels.length > 8))) {
+      // Searching and expanding a picker can change the menu's height.
       const resize = new ResizeObserver(place)
       resize.observe(el)
       return () => resize.disconnect()
     }
-  }, [at, only, members.length])
+  }, [at, only, members.length, labels.length])
 
   useEffect(() => {
     if (manualCopy) return
@@ -222,7 +222,11 @@ export function TaskMenu({ task, at, part, waitsOn = [], onOpen, members, labels
         )}
         {members.length > 0 && (
           <Group name="People">
-            {members.map((m) => (
+            {members.length > 8 ? (
+              <div className="w-full min-w-0">
+                <MemberPicker members={members} value={task.assignee_ids} onChange={(assignee_ids) => update(task.id, { assignee_ids })} />
+              </div>
+            ) : members.map((m) => (
               <Choice key={m.id} label={m.name} on={task.assignee_ids.includes(m.id)} onClick={() => togglePerson(m.id)}>
                 <Avatar member={m} size={20} />
               </Choice>
@@ -231,7 +235,11 @@ export function TaskMenu({ task, at, part, waitsOn = [], onOpen, members, labels
         )}
         {labels.length > 0 && (
           <Group name="Labels">
-            {labels.map((l) => (
+            {labels.length > 8 ? (
+              <div className="w-full min-w-0">
+                <LabelPicker labels={labels} value={task.label_ids} onChange={(label_ids) => update(task.id, { label_ids })} />
+              </div>
+            ) : labels.map((l) => (
               <Choice key={l.id} label={l.name} on={task.label_ids.includes(l.id)} onClick={() => update(task.id, { label_ids: toggleIn(task.label_ids, l.id) })}>
                 <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: l.color }} />
                 <span className="max-w-28 truncate text-[12.5px]">{l.name}</span>
@@ -333,9 +341,9 @@ function ManualTaskCopy({ title, text, notice, onClose }: { title: string; text:
 
 function Group({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={name} className="grid grid-cols-[52px_1fr] py-0.5 pl-2.5">
+    <div role="group" aria-label={name} className="grid grid-cols-[52px_minmax(0,1fr)] py-0.5 pl-2.5">
       <span className="pt-[7px] text-[12px] text-ink-3" aria-hidden>{name}</span>
-      <div className="flex flex-wrap gap-0.5">{children}</div>
+      <div className="flex min-w-0 flex-wrap gap-0.5">{children}</div>
     </div>
   )
 }
