@@ -4,11 +4,32 @@ import { taskFromHash, taskHash } from '../lib/taskLink'
 /** Marks history entries added here, so closing knows whether there is a board to go back to. */
 const OPENED = { strideTask: true }
 
-// A reload can cancel a traversal that was still on its way out of the task.
-// Keep the pending close on that history entry, not in task or browser storage.
+// Reload may capture the old task address before Back finishes. Keep the
+// history marker, plus a short-lived per-tab fallback in case the reload gets
+// the old URL but the board entry's state. No board data is stored here.
+const CLOSE_KEY = 'stride-recent-task-close'
+const CLOSE_WINDOW_MS = 60_000
 const closing = () => history.state?.strideClosing === true && !!taskFromHash(location.hash)
-const resumedClose = () => closing() &&
-  (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+const rememberClose = (hash: string | null) => {
+  try {
+    if (hash && hash.length <= 512) sessionStorage.setItem(CLOSE_KEY, JSON.stringify([hash, Date.now()]))
+    else sessionStorage.removeItem(CLOSE_KEY)
+  } catch {
+    // Keep the history recovery when session storage is unavailable.
+  }
+}
+const recentClose = (hash: string) => {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(CLOSE_KEY) ?? 'null')
+    const age = Array.isArray(value) && typeof value[1] === 'number' ? Date.now() - value[1] : Infinity
+    return Array.isArray(value) && value.length === 2 && value[0] === hash && hash.length <= 512 && age >= 0 && age <= CLOSE_WINDOW_MS
+  } catch {
+    return false
+  }
+}
+const resumedClose = () =>
+  (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' &&
+  (closing() || (!!taskFromHash(location.hash) && recentClose(location.hash)))
 
 const clearClosing = () => {
   if (closing()) history.replaceState(OPENED, '', location.href)
@@ -27,6 +48,7 @@ export function useOpenTask() {
       waiting.current = next
       return
     }
+    rememberClose(null)
     if (taskFromHash(location.hash)) history.replaceState(history.state, '', taskHash(next))
     else history.pushState(OPENED, '', taskHash(next))
     setId(next)
@@ -37,10 +59,12 @@ export function useOpenTask() {
     setId(null)
     if (!taskFromHash(location.hash)) return
     if (history.state?.strideTask) {
+      rememberClose(location.hash)
       leaving.current = true
       history.replaceState({ ...history.state, strideClosing: true }, '', location.href)
       history.back()
     } else {
+      rememberClose(null)
       history.replaceState(null, '', location.pathname + location.search)
     }
   }, [])
@@ -49,6 +73,7 @@ export function useOpenTask() {
     const onPopState = () => {
       leaving.current = false
       // Forward deliberately opens the task again, even if Close marked its entry.
+      if (taskFromHash(location.hash)) rememberClose(null)
       clearClosing()
       // Titles and descriptions save when they lose focus. Focus already back on the board stays.
       const active = document.activeElement
@@ -59,10 +84,19 @@ export function useOpenTask() {
       if (next) open(next)
     }
     window.addEventListener('popstate', onPopState)
-    if (resumeClose && closing() && !leaving.current) {
-      leaving.current = true
-      history.back()
-    } else if (!resumeClose) clearClosing()
+    if (resumeClose && !leaving.current) {
+      if (taskFromHash(location.hash) && history.state?.strideTask) {
+        leaving.current = true
+        history.back()
+      } else {
+        // Back already spent the task entry; only its stale address survived.
+        if (taskFromHash(location.hash)) history.replaceState(null, '', location.pathname + location.search)
+        rememberClose(null)
+      }
+    } else if (!resumeClose && !leaving.current) {
+      clearClosing()
+      rememberClose(null)
+    }
     return () => window.removeEventListener('popstate', onPopState)
   }, [open, resumeClose])
 

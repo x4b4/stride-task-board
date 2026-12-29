@@ -14,11 +14,10 @@ function useOverlayBehaviour(onClose: () => void, returnFocus?: HTMLElement) {
   useLayoutEffect(() => {
     onCloseRef.current = onClose
   })
-  useEffect(() => {
+  // A newly mounted panel is already visible before a passive effect runs.
+  // Register its keys at commit, so Escape and Tab work from the first frame.
+  useLayoutEffect(() => {
     const panel = ref.current
-    // autoFocus fields have already taken focus by now; otherwise focus the panel itself.
-    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
-
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
@@ -39,10 +38,15 @@ function useOverlayBehaviour(onClose: () => void, returnFocus?: HTMLElement) {
       }
     }
     document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+  useEffect(() => {
+    const panel = ref.current
+    // autoFocus fields have already taken focus by now; otherwise focus the panel itself.
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
-      document.removeEventListener('keydown', onKey)
       document.body.style.overflow = overflow
       // Another overlay may have opened in this one's place, such as the next task in Focus.
       if (opener?.isConnected && !panel?.contains(opener) && !document.activeElement?.closest('[role="dialog"]')) opener.focus()

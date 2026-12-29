@@ -4,11 +4,13 @@
 
 ### Fixed
 
+- Escape and Tab work as soon as a task or dialog opens, even when pressing a key immediately.
+
 - Saving or removing a saved filter in an older open tab no longer overwrites newer saved filters. A failed save keeps the name so you can try again.
 
 - Changing several tasks right after Undo, or twice in a row, no longer works from their old dates, labels or people.
 
-- Closing a task and immediately reloading no longer reopens it. Back, Forward and open-task links still work.
+- Closing a task and immediately reloading no longer reopens it, even if the browser reloads an old address after Back has finished. Back, Forward and open-task links still work.
 
 - Searching and sharing tasks no longer drops dependency-like lines inside fenced code examples. Actual dependency IDs still stay private.
 
