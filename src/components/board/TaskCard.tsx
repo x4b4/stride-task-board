@@ -17,7 +17,7 @@ import type { Label, Repeat, Task, TeamMember } from '../../lib/types'
 import { RenameTask } from '../task/RenameTask'
 import { TouchTaskMenuButton, type OpenTaskMenu } from '../task/TouchTaskMenuButton'
 import { PeopleButton } from '../ui/Avatar'
-import { CompleteButton, DueBadge, LabelDot, LabelPill, PriorityButton } from '../ui/Badges'
+import { CompleteButton, DueBadge, LabelDot, LabelPill, PartButton, PriorityButton } from '../ui/Badges'
 import { MatchedLine, Marked } from '../ui/Marked'
 
 export interface CardLookups {
@@ -100,7 +100,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {task.priority !== 'normal' && <PriorityButton priority={task.priority} onPick={pick('priority')} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} onPick={pick('due')} />}
         {estimate && <EstimateMark minutes={estimate} spent={spent} />}
-        {waitsOn && <WaitingMark task={task} on={waitsOn} />}
+        {waitsOn && <WaitingMark task={task} on={waitsOn} onPick={pick('waiting')} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
         {items.length > 0 &&
@@ -164,16 +164,17 @@ function CardChecklist({ id, task, items }: { id: string; task: Task; items: Che
   )
 }
 
-export function WaitingMark({ task, on }: { task: Task; on: Task[] }) {
+export function WaitingMark({ task, on, onPick }: { task: Task; on: Task[]; /** Makes it a button that lists what it waits on. */ onPick?: (at: Point) => void }) {
   const late = dueBefore(task, on)
+  const text = late ? 'Due too early' : 'Waiting'
+  const title = late ? `Due before ${late.title}, which it waits on` : `Waiting on ${on.map((t) => t.title).join(', ')}`
+  const look = cn('inline-flex h-[22px] items-center gap-1 rounded-md px-1.5 text-[12px] font-medium', late ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-ink-2')
+  const inside = <><Hourglass className="size-3" aria-hidden />{text}</>
+  if (!onPick) return <span title={title} className={look}>{inside}</span>
   return (
-    <span
-      title={late ? `Due before ${late.title}, which it waits on` : `Waiting on ${on.map((t) => t.title).join(', ')}`}
-      className={cn('inline-flex h-[22px] items-center gap-1 rounded-md px-1.5 text-[12px] font-medium', late ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-ink-2')}
-    >
-      <Hourglass className="size-3" aria-hidden />
-      {late ? 'Due too early' : 'Waiting'}
-    </span>
+    <PartButton part="waiting" label={`${text}. Show what it waits on`} title={title} onPick={onPick} className={cn(look, 'pointer-coarse:after:-inset-y-3')}>
+      {inside}
+    </PartButton>
   )
 }
 

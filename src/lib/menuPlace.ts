@@ -17,4 +17,4 @@ export function placeMenu({ x, y }: Point, menu: Size, screen: Size): { left: nu
 }
 
 /** One part of the task menu, opened by clicking it on a task. */
-export type TaskPart = 'due' | 'priority' | 'people'
+export type TaskPart = 'due' | 'priority' | 'people' | 'waiting'

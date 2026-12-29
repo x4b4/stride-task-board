@@ -74,7 +74,7 @@
 
 - Choose Checklist and Time needed filters from the search box, just like other filters.
 
-- Click a due date, a person or the priority bars on the board or list to change them.
+- Click a due date, a person or the priority bars on the board or list to change them. Click **Waiting** or **Due too early** to see what a task waits on, and open it.
 
 - Search filters accept quoted people and label names, just like Quick add.
 
