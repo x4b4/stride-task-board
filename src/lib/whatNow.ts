@@ -5,6 +5,14 @@ import { PRIORITIES, STATUSES, type Task } from './types'
 
 /** Lengths to choose from, in minutes. */
 export const FREE_TIME = [30, 60, 120, 240] as const
+export const MAX_FREE_TIME = 480
+
+/** A custom budget is a whole number of minutes within one working day. */
+export function customFreeTime(text: string): number | undefined {
+  if (!/^\d+$/.test(text.trim())) return
+  const minutes = Number(text)
+  return minutes > 0 && minutes <= MAX_FREE_TIME ? minutes : undefined
+}
 
 /** What a task counts for: its own estimate, or one usual focus session when it has none. */
 export const minutesFor = (task: Task) => estimateOf(task) ?? focusLengths().first

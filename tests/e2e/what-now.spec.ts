@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from './helpers'
+import { customBudget } from './what-now-custom-cases'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`what now picks tasks that fit and starts them in order (${colorScheme})`, async ({ board }) => {
@@ -59,3 +60,10 @@ test('closing Catch up gives focus back too', async ({ board }) => {
   await board.keyboard.press('Escape')
   await expect(opener).toBeFocused()
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`what now accepts an exact custom budget (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await customBudget(board, false)
+  })
+}

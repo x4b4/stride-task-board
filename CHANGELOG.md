@@ -64,6 +64,8 @@
 
 ### Added
 
+- Enter your exact available minutes in What now? instead of rounding to a preset.
+
 - Jump to distinguishes tasks with the same name and status by their differing dates, people, labels or priority.
 
 - Find people by name when changing a task’s assignees directly on a large board.
