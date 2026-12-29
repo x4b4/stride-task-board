@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { formatEstimate } from '../../lib/duration'
 import { estimateOf } from '../../lib/estimate'
@@ -27,6 +27,27 @@ export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
   const choices = ordered.filter((t) => !skipped.includes(t.id))
   const picked = minutes === undefined ? [] : whatFits(choices, minutes)
   const total = picked.reduce((sum, t) => sum + minutesFor(t), 0)
+  const list = useRef<HTMLUListElement>(null)
+  const restore = useRef<HTMLButtonElement>(null)
+  const start = useRef<HTMLButtonElement>(null)
+  const customInput = useRef<HTMLInputElement>(null)
+  const activePreset = useRef<HTMLButtonElement>(null)
+  const pendingFocus = useRef<{ index: number } | { restored: string } | null>(null)
+
+  // A skipped row disappears, and Undo may disappear too. Move keyboard focus
+  // after the new plan commits, rather than leaving it on the document body.
+  useLayoutEffect(() => {
+    const request = pendingFocus.current
+    if (!request) return
+    pendingFocus.current = null
+    const buttons = list.current?.querySelectorAll<HTMLButtonElement>('button')
+    const index = 'index' in request
+      ? Math.min(request.index, picked.length - 1)
+      : picked.findIndex((task) => task.id === request.restored)
+    const target = (index >= 0 ? buttons?.[index] : undefined)
+      ?? restore.current ?? start.current ?? customInput.current ?? activePreset.current
+    target?.focus()
+  })
 
   return (
     <Modal onClose={onClose} label="What now?" className="max-w-[440px]">
@@ -45,7 +66,7 @@ export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
         </div>
         <div role="group" aria-labelledby="free-time" className="mt-1 grid grid-cols-4 gap-1 rounded-xl bg-surface-2 p-1">
           {FREE_TIME.map((m) => (
-            <button key={m} type="button" autoFocus={m === preset} aria-pressed={custom === null && m === preset} onClick={() => { setPreset(m); setCustom(null) }}
+            <button key={m} type="button" ref={m === preset ? activePreset : undefined} autoFocus={m === preset} aria-pressed={custom === null && m === preset} onClick={() => { setPreset(m); setCustom(null) }}
               className={cn('h-10 rounded-lg text-[14px] font-semibold text-ink-2 transition-colors hover:text-ink', custom === null && m === preset && 'bg-surface text-ink shadow-card')}>
               {formatEstimate(m)}
             </button>
@@ -54,13 +75,13 @@ export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
         {custom !== null && (
           <label className="mt-2 flex items-center gap-3 text-[13px] font-medium text-ink-2">
             <span>Minutes</span>
-            <input type="text" inputMode="numeric" autoFocus value={custom} onChange={(event) => setCustom(event.target.value)}
+            <input ref={customInput} type="text" inputMode="numeric" autoFocus value={custom} onChange={(event) => setCustom(event.target.value)}
               aria-invalid={minutes === undefined} aria-describedby={minutes === undefined ? 'what-now-summary' : undefined}
               className="h-11 min-w-0 w-24 rounded-lg border border-line bg-surface px-3 text-[16px] text-ink tabular" />
           </label>
         )}
-        <ul className="mt-4 divide-y divide-line">
-          {picked.map((t) => (
+        <ul ref={list} className="mt-4 divide-y divide-line">
+          {picked.map((t, index) => (
             <li key={t.id} className="flex min-h-12 items-center gap-2.5 py-1.5">
               <StatusIcon status={t.status} />
               <div className="min-w-0 flex-1">
@@ -72,18 +93,28 @@ export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
                   {promoted.has(t.id) && <span className="font-medium text-accent-ink" title="Matching work depends on it and is more urgent">Helps unblock</span>}
                 </p>
               </div>
-              <IconButton label={`Not “${t.title}”`} title="Not now" onClick={() => setSkipped([...skipped, t.id])} className="pointer-coarse:size-11">
+              <IconButton label={`Not “${t.title}”`} title="Not now" onClick={(event) => {
+                if (event.detail === 0 || document.activeElement === event.currentTarget) pendingFocus.current = { index }
+                setSkipped((previous) => [...previous, t.id])
+              }} className="pointer-coarse:size-11">
                 <X className="size-4" />
               </IconButton>
             </li>
           ))}
         </ul>
-        <div className="mt-4 flex min-h-9 items-center justify-between gap-3">
-          <p id="what-now-summary" role="status" className="text-[13px] text-ink-2 tabular">
+        <div className="mt-4 flex min-h-9 flex-wrap items-center justify-between gap-2">
+          <p id="what-now-summary" role="status" className="min-w-0 flex-1 text-[13px] text-ink-2 tabular">
             {minutes === undefined ? `Enter 1–${MAX_FREE_TIME} minutes.` : picked.length > 0 ? `${picked.length} ${picked.length === 1 ? 'task' : 'tasks'} · ${formatEstimate(total)}` : choices.length > 0 ? 'Nothing fits. Try more time.' : 'Nothing left to pick.'}
           </p>
-          {minutes !== undefined && skipped.length > 0 && picked.length === 0 && <Button onClick={() => setSkipped([])}>Start again</Button>}
-          {picked.length > 0 && <Button variant="primary" onClick={() => onStart(picked.map((t) => t.id))}>Start</Button>}
+          {minutes !== undefined && skipped.length > 0 && (
+            <Button ref={restore} variant={picked.length ? 'ghost' : 'secondary'} className="pointer-coarse:h-11" onClick={(event) => {
+              if (event.detail === 0 || document.activeElement === event.currentTarget) pendingFocus.current = { restored: skipped.at(-1)! }
+              setSkipped((previous) => picked.length ? previous.slice(0, -1) : [])
+            }}>
+              {picked.length ? 'Undo skip' : 'Start again'}
+            </Button>
+          )}
+          {picked.length > 0 && <Button ref={start} variant="primary" className="pointer-coarse:h-11" onClick={() => onStart(picked.map((t) => t.id))}>Start</Button>}
         </div>
       </div>
     </Modal>
