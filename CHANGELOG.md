@@ -64,6 +64,8 @@
 
 ### Added
 
+- Jump to distinguishes tasks with the same name and status by their differing dates, people, labels or priority.
+
 - Find people by name when changing a task’s assignees directly on a large board.
 
 - Filter menus keep long people and label lists searchable, with checked choices still visible.

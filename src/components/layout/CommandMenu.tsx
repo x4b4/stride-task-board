@@ -2,10 +2,10 @@ import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { STATUS_META } from '../../lib/constants'
 import { SearchWords } from '../../hooks/useSearchWords'
-import { searchCommandTasks } from '../../lib/commandSearch'
+import { commandTaskContext, searchCommandTasks } from '../../lib/commandSearch'
 import { searchWords } from '../../lib/searchMatch'
 import { cn } from '../../lib/cn'
-import type { Task } from '../../lib/types'
+import type { Label, Task, TeamMember } from '../../lib/types'
 import { StatusIcon } from '../ui/Badges'
 import { Kbd } from '../ui/Button'
 import { MatchedLine, Marked } from '../ui/Marked'
@@ -18,11 +18,12 @@ export interface Command {
   hint?: string
   /** The task it opens. */
   task?: Task
+  context?: string
   run: () => void
 }
 
 /** ⌘K: jump to any task or run any action by typing part of its name. */
-export function CommandMenu({ tasks, commands, onOpenTask, onClose }: { tasks: Task[]; commands: Command[]; onOpenTask: (id: string) => void; onClose: () => void }) {
+export function CommandMenu({ tasks, members, labels, commands, onOpenTask, onClose }: { tasks: Task[]; members: TeamMember[]; labels: Label[]; commands: Command[]; onOpenTask: (id: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const listRef = useRef<HTMLUListElement>(null)
@@ -31,18 +32,20 @@ export function CommandMenu({ tasks, commands, onOpenTask, onClose }: { tasks: T
     const words = query.trim().toLowerCase().split(/\s+/)
     const match = (text: string) => words.every((w) => text.toLowerCase().includes(w))
     const actions = commands.filter((c) => match(c.label))
-    const found: Command[] = searchCommandTasks(tasks, query)
-      .map((t) => ({
-        id: t.id,
-        label: t.title,
-        task: t,
-        icon: <StatusIcon status={t.status} size={16} />,
-        hint: STATUS_META[t.status].label,
-        run: () => onOpenTask(t.id),
-      }))
+    const matching = searchCommandTasks(tasks, query)
+    const context = commandTaskContext(matching, members, labels)
+    const found: Command[] = matching.map((t) => ({
+      id: t.id,
+      label: t.title,
+      task: t,
+      context: context.get(t.id),
+      icon: <StatusIcon status={t.status} size={16} />,
+      hint: STATUS_META[t.status].label,
+      run: () => onOpenTask(t.id),
+    }))
     // With nothing typed show what you can do; once typing, you're most likely after a task.
     return query.trim() ? [...found, ...actions] : [...actions, ...found]
-  }, [query, commands, tasks, onOpenTask])
+  }, [query, commands, tasks, members, labels, onOpenTask])
 
   const words = useMemo(() => searchWords(query), [query])
   const active = Math.min(index, results.length - 1)
@@ -102,9 +105,10 @@ export function CommandMenu({ tasks, commands, onOpenTask, onClose }: { tasks: T
             <span className="flex size-5 shrink-0 items-center justify-center">{c.icon}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate"><Marked text={c.label} /></span>
+              {c.context && <span className="block text-[12.5px] leading-snug break-words text-ink-2" title={c.context}>{c.context}</span>}
               {c.task && <MatchedLine task={c.task} className="truncate" />}
             </span>
-            {c.hint && <span className="shrink-0 text-[12px] opacity-80">{c.hint}</span>}
+            {c.hint && <span className={cn('shrink-0 text-[12px]', i === active ? 'text-accent-ink' : 'text-ink-2')}>{c.hint}</span>}
           </li>
         ))}
         {results.length === 0 && <li className="px-3 py-8 text-center text-[13.5px] text-ink-3">Nothing matches “{query}”.</li>}
