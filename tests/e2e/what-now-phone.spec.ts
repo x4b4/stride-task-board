@@ -1,5 +1,6 @@
 import { expect, test } from './helpers'
 import { customBudget } from './what-now-custom-cases'
+import { undoSkip } from './what-now-skip-cases'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`what now fits a narrow phone (${colorScheme})`, async ({ board }) => {
@@ -24,5 +25,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await board.setViewportSize({ width: 320, height: 650 })
     await customBudget(board, true)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`what now can undo skipped suggestions (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await board.setViewportSize({ width: 320, height: 650 })
+    await undoSkip(board, true)
   })
 }

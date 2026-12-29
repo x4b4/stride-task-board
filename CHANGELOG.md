@@ -64,6 +64,8 @@
 
 ### Added
 
+- Undo a skipped task in What now? without losing the rest of the plan. Keyboard focus follows the updated suggestions.
+
 - Pick an exact due date while catching up on overdue tasks.
 
 - Enter your exact available minutes in What now? instead of rounding to a preset.

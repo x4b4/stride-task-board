@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from './helpers'
 import { customBudget } from './what-now-custom-cases'
+import { undoSkip } from './what-now-skip-cases'
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`what now picks tasks that fit and starts them in order (${colorScheme})`, async ({ board }) => {
@@ -65,5 +66,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`what now accepts an exact custom budget (${colorScheme})`, async ({ board }) => {
     await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await customBudget(board, false)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`what now can undo skipped suggestions (${colorScheme})`, async ({ board }) => {
+    await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await undoSkip(board, false)
   })
 }
