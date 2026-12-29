@@ -1,11 +1,11 @@
-import { X } from 'lucide-react'
-import { useMemo } from 'react'
+import { List, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { dueBefore } from '../../lib/dateOrder'
 import { taskMap, type Chain } from '../../lib/taskMap'
 import type { Task } from '../../lib/types'
 import { DueBadge, StatusIcon } from '../ui/Badges'
-import { IconButton } from '../ui/Button'
+import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
 
 const CARD = { width: 232, height: 84 }
@@ -31,20 +31,29 @@ export function TaskMapDialog({ tasks, waiting, taskId, onOpenTask, onClose }: P
     const all = taskMap(tasks, waiting)
     return taskId ? all.filter((c) => c.tasks.some((t) => t.task.id === taskId)) : all
   }, [tasks, waiting, taskId])
+  const [list, setList] = useState(false)
   const widest = Math.max(0, ...chains.map((c) => left(c.columns) - GAP.x))
   const hasLoop = chains.some((c) => c.tasks.some((t) => t.inLoop))
 
   return (
-    <Modal onClose={onClose} label="Task map" className="w-fit! max-w-full sm:max-w-[min(1100px,100%)]">
-      <div className="flex items-center justify-between gap-6 py-4 pr-4 pl-5">
-        <h2 className="font-display text-[20px] font-bold tracking-[-0.015em]">Task map</h2>
+    <Modal onClose={onClose} label="Task map" className={list ? 'max-w-[540px]' : 'w-fit! max-w-full sm:max-w-[min(1100px,100%)]'}>
+      <div className="flex items-center gap-2 py-4 pr-4 pl-5">
+        <h2 className="mr-auto font-display text-[20px] font-bold tracking-[-0.015em]">Task map</h2>
+        {chains.length > 0 && <Button variant="ghost" size="sm" className={cn('pointer-coarse:h-11', list && 'bg-accent-soft text-accent-ink')}
+          aria-label="List view" aria-pressed={list} onClick={() => setList(!list)}>
+          <List className="size-4" aria-hidden /> List
+        </Button>}
         <IconButton label="Close" onClick={onClose}>
           <X className="size-4" />
         </IconButton>
       </div>
       {hasLoop && <p className="px-5 pb-3 text-[13px] text-danger">Tasks marked Loop are waiting on each other.</p>}
-      {chains.length > 0 ? (
-        <div className="scrollbar-thin max-h-[70vh] overflow-auto px-5 pb-5">
+      {chains.length > 0 ? list ? (
+        <div key="list" className="scrollbar-thin max-h-[70vh] space-y-4 overflow-y-auto px-4 pb-5">
+          {chains.map((chain) => <ChainList key={chain.tasks[0].task.id} chain={chain} waiting={waiting} taskId={taskId} onOpenTask={onOpenTask} />)}
+        </div>
+      ) : (
+        <div key="graph" className="scrollbar-thin max-h-[70vh] overflow-auto px-5 pb-5">
           <div className="space-y-6" style={{ width: widest }}>
             {chains.map((chain) => (
               <ChainMap key={chain.tasks[0].task.id} chain={chain} waiting={waiting} taskId={taskId} onOpenTask={onOpenTask} />
@@ -112,6 +121,39 @@ function ChainMap({ chain, waiting, taskId, onOpenTask }: { chain: Chain } & Pic
         })}
       </ul>
     </div>
+  )
+}
+
+/** The same chain in a narrow list: show the real direct waits, including back edges in loops. */
+function ChainList({ chain, waiting, taskId, onOpenTask }: { chain: Chain } & Pick<Props, 'waiting' | 'taskId' | 'onOpenTask'>) {
+  return (
+    <ul className="space-y-1.5">
+      {chain.tasks.map(({ task, holdsUp, inLoop }) => {
+        const on = waiting.get(task.id)
+        const late = !inLoop && dueBefore(task, on)
+        return (
+          <li key={task.id}>
+            <button type="button" ref={task.id === taskId ? reveal : undefined} onClick={() => onOpenTask(task.id)}
+              aria-current={task.id === taskId || undefined}
+              className={cn('flex w-full min-w-0 flex-col gap-1.5 rounded-xl border border-line-strong bg-surface p-3 text-left hover:bg-surface-2',
+                task.id === taskId && 'border-accent ring-1 ring-accent ring-inset')}>
+              <span className="flex w-full min-w-0 items-start gap-2">
+                <span className="mt-0.5"><StatusIcon status={task.status} /></span>
+                <span className="min-w-0 text-[14px] leading-snug font-medium break-words">{task.title}</span>
+              </span>
+              <span className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-[22px] text-[12px] text-ink-2">
+                {inLoop && <span className="font-semibold text-danger">Loop<span className="sr-only"> (circular wait)</span></span>}
+                {late && <span className="font-semibold text-danger" title={`Due before ${late.title}`}>Too early</span>}
+                {!on?.length && <span className="font-medium text-accent-ink">Ready</span>}
+                {holdsUp > 0 && <span>Holds up {holdsUp}</span>}
+                {task.due_date && <DueBadge due={task.due_date} status={task.status} />}
+              </span>
+              {!!on?.length && <span className="w-full min-w-0 pl-[22px] text-[12.5px] text-ink-2 break-words">Waiting on {on.map((t) => t.title).join(', ')}</span>}
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

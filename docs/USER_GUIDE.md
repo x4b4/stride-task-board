@@ -207,7 +207,7 @@ Click **done** at the top of the sidebar for a chart of the last eight weeks. Cl
 
 ## Task map
 
-When a task waits on another, **Board options** has a **Task map**. Tasks on the left can start now unless marked **Loop**, meaning they wait on each other. Each line leads to one that waits. **Holds up 3** means three tasks can't start until it's done, now or further along. Click a task to open it.
+When a task waits on another, **Board options** has a **Task map**. Tasks on the left can start now unless marked **Loop**, meaning they wait on each other. Each line leads to one that waits. **Holds up 3** means three tasks can't start until it's done, now or further along. Choose **List** to see direct waits without scrolling sideways. Click a task to open it.
 
 ## Exporting tasks
 
