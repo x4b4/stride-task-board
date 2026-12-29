@@ -3,7 +3,7 @@ import { expect } from './helpers'
 
 const act = (board: Page, button: Locator) => board.viewportSize()!.width <= 320 ? button.tap() : button.click()
 
-async function start(board: Page) {
+export async function start(board: Page) {
   if (board.viewportSize()!.width <= 320) {
     await act(board, board.getByRole('button', { name: 'Open menu' }))
     await act(board, board.getByRole('button', { name: 'Board options' }))

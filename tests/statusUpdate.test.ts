@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { finishedAt, maybeFinished, periodStart, statusUpdate } from '../src/lib/statusUpdate'
+import { finishedAt, maybeFinished, periodStart, reportStart, statusUpdate } from '../src/lib/statusUpdate'
 import type { Activity, Status, Task, TeamMember } from '../src/lib/types'
 import { waitingTasks } from '../src/lib/waiting'
 
@@ -16,6 +16,14 @@ describe('period', () => {
   it('goes back to the last working day', () => {
     const start = (day: number) => periodStart('day', new Date(2026, 11, day, 10)).getDate()
     expect([21, 22, 25, 26, 27].map(start)).toEqual([18, 21, 24, 25, 25])
+  })
+  it('accepts exact local calendar dates through today, including leap day', () => {
+    expect(reportStart('2026-12-23', now)).toEqual(new Date(2026, 11, 23))
+    expect(reportStart('2026-12-01', now)).toEqual(new Date(2026, 11, 1))
+    expect(reportStart('2024-02-29', now)).toEqual(new Date(2024, 1, 29))
+    for (const invalid of ['', '2026-12-24', '2026-02-29', '2026-13-01', '0000-01-01', '2026-12-1', '2026-12-23T00:00:00Z']) {
+      expect(reportStart(invalid, now)).toBeNull()
+    }
   })
   it('starts at midnight a week ago', () => expect(periodStart('week', now)).toEqual(new Date(2026, 11, 16)))
 })
