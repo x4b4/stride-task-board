@@ -63,6 +63,29 @@ export async function peopleQuickAdd(board: Page, touch: boolean) {
   await expect.poll(() => readTask('Phone day task')).toEqual({ due: '2026-06-09', people: ['Leo Park'] })
   await expect(board.getByRole('region', { name: 'Leo Park' })).toContainText('Phone day task')
 
+  // Even a busy person can start a task for a day that has no entries.
+  const leo = board.getByRole('region', { name: 'Leo Park' })
+  const addLeo = leo.getByRole('button', { name: 'New task for Leo Park', exact: true })
+  await expect(addLeo).toBeVisible()
+  const headerBox = (await addLeo.boundingBox())!
+  expect(headerBox.width).toBeGreaterThanOrEqual(44)
+  expect(headerBox.height).toBeGreaterThanOrEqual(44)
+  await expect(leo).not.toContainText('Fri, Jun 12')
+  await act(addLeo)
+  await expect(title).toHaveValue('')
+  await expect(due).toHaveValue('')
+  await expect(selected('Leo Park')).toHaveAttribute('aria-pressed', 'true')
+  await expect(selected('Mia Lopez')).toHaveAttribute('aria-pressed', 'false')
+  await act(modal.getByRole('button', { name: 'Cancel' }))
+  if (!touch) await expect(addLeo).toBeFocused()
+  await act(addLeo)
+  await title.fill('New day for Leo')
+  await due.fill('2026-06-12')
+  await act(modal.getByRole('button', { name: 'Create task' }))
+  await expect.poll(() => readTask('New day for Leo')).toEqual({ due: '2026-06-12', people: ['Leo Park'] })
+  await expect(leo).toContainText('Fri, Jun 12')
+  await expect(leo).toContainText('New day for Leo')
+
   const empty = board.getByRole('region', { name: 'Empty Person' })
   const addEmpty = empty.getByRole('button', { name: 'New task for Empty Person' })
   await act(addEmpty)
@@ -84,6 +107,16 @@ export async function peopleQuickAdd(board: Page, touch: boolean) {
   await act(modal.getByRole('button', { name: 'Create task' }))
   await expect.poll(() => readTask('Unassigned phone task')).toEqual({ due: '2026-06-10', people: [] })
   await expect(nobody).toContainText('Unassigned phone task')
+  await act(nobody.getByRole('button', { name: 'New unassigned task', exact: true }))
+  await expect(due).toHaveValue('')
+  for (const member of ['Leo Park', 'Mia Lopez', 'Empty Person']) {
+    await expect(selected(member)).toHaveAttribute('aria-pressed', 'false')
+  }
+  await title.fill('New unassigned day')
+  await due.fill('2026-06-11')
+  await act(modal.getByRole('button', { name: 'Create task' }))
+  await expect.poll(() => readTask('New unassigned day')).toEqual({ due: '2026-06-11', people: [] })
+  await expect(nobody).toContainText('New unassigned day')
 
   await act(launch)
   await expect(title).toHaveValue('Keep my draft')

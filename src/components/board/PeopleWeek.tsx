@@ -85,13 +85,13 @@ export function PeopleList({ people, week, onOpen, onMenu, onAdd }: { people: Ta
         <section key={person.key} aria-label={person.name} className="mb-5">
           <h3 className="flex min-h-11 items-center gap-2 text-[14px] font-semibold">
             <PersonName person={person} />
-            <OpenWorkload tasks={dueIn(person, week)} className="ml-auto shrink-0" />
-            {days.length === 0 && (
-              <IconButton className="ml-auto size-11" label={person.key === UNASSIGNED ? 'New unassigned task' : `New task for ${person.name}`}
+            <span className="ml-auto flex shrink-0 items-center gap-1">
+              <OpenWorkload tasks={dueIn(person, week)} />
+              <IconButton className="size-11 shrink-0" label={person.key === UNASSIGNED ? 'New unassigned task' : `New task for ${person.name}`}
                 onClick={(e) => onAdd(undefined, person.key === UNASSIGNED ? undefined : person.key, e.currentTarget)}>
                 <Plus className="size-4" />
               </IconButton>
-            )}
+            </span>
           </h3>
           {days.length === 0 && <p className="text-[13px] text-ink-3">Nothing due.</p>}
           {days.map(({ day, tasks }) => (
