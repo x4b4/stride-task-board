@@ -70,6 +70,8 @@
 
 ### Added
 
+- Search long people and label menus when changing several selected tasks together.
+
 - Focus shows checklist progress and lets you hide completed steps until you need them again.
 
 - Stand-up keeps the current person visible in the team row as you move through a long meeting.
