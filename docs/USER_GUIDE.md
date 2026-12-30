@@ -95,7 +95,7 @@ Right-click a task in any view, or focus it and press `M`. On the board or list,
 
 ## Catching up
 
-When something is overdue, **Catch up** appears under the board's name. It shows one overdue task at a time, longest overdue first. Pick Today, Tomorrow, In a week, No date, Done or Skip, or press `1` to `6`. **Pick a date** schedules it for any day from today onward. **Back** or `⌘Z` / `Ctrl+Z` takes back the last choice. Search or filter first to go through only some tasks.
+When something is overdue, **Catch up** appears under the board's name. It shows one overdue task at a time, longest overdue first, with its estimated time and any unfinished prerequisites. Pick Today, Tomorrow, In a week, No date, Done or Skip, or press `1` to `6`. **Pick a date** schedules it for any day from today onward. **Back** or `⌘Z` / `Ctrl+Z` takes back the last choice. Search or filter first to go through only some tasks.
 
 ## Picking what to do
 

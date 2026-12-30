@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } fr
 import { useUpdateTask } from '../../hooks/queries'
 import { lateLabel, overdueTasks, stillToDecide, validCatchUpDate } from '../../lib/catchUp'
 import { inDays, todayISO } from '../../lib/dates'
+import { formatEstimate } from '../../lib/duration'
+import { estimateOf } from '../../lib/estimate'
 import { topOf } from '../../lib/position'
 import type { UndoEntry } from '../../lib/undo'
 import type { Task, TaskPatch } from '../../lib/types'
@@ -14,12 +16,13 @@ interface Props {
   /** The tasks to go through: the ones that match the search and filters. */
   tasks: Task[]
   allTasks: Task[]
+  waiting: ReadonlyMap<string, readonly Task[]>
   onOpenTask: (id: string) => void
   onClose: () => void
 }
 
 /** Goes through the overdue tasks one at a time. A decision is one click or one number key. */
-export function CatchUpDialog({ tasks, allTasks, onOpenTask, onClose }: Props) {
+export function CatchUpDialog({ tasks, allTasks, waiting, onOpenTask, onClose }: Props) {
   const update = useUpdateTask()
   // Fixed at the start, so finishing one doesn't shuffle the rest.
   const [ids] = useState(() => overdueTasks(tasks).map((t) => t.id))
@@ -27,6 +30,8 @@ export function CatchUpDialog({ tasks, allTasks, onOpenTask, onClose }: Props) {
   const [made, setMade] = useState<{ id: string; undo?: UndoEntry }[]>([])
   const left = stillToDecide(ids, skipped, allTasks)
   const task = left.at(0)
+  const estimate = task ? estimateOf(task) : undefined
+  const blockerCount = task ? new Set(waiting.get(task.id)?.map((blocker) => blocker.id)).size : 0
   const [dateDraft, setDateDraft] = useState<{ taskId: string; value: string } | null>(null)
   const exactDate = dateDraft && dateDraft.taskId === task?.id ? dateDraft.value : null
   const dateFormId = useId()
@@ -101,10 +106,12 @@ export function CatchUpDialog({ tasks, allTasks, onOpenTask, onClose }: Props) {
                 <button type="button" onClick={() => onOpenTask(task.id)} title="Open the task" className="line-clamp-3 rounded-md text-left text-[17px] leading-snug font-semibold break-words hover:underline">
                   {task.title}
                 </button>
-                <p className="mt-2 flex items-center gap-2 text-[13px] text-ink-2">
+                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
                   <StatusIcon status={task.status} />
                   <PriorityIcon priority={task.priority} />
-                  {lateLabel(task.due_date!)}
+                  <span>{lateLabel(task.due_date!)}</span>
+                  {estimate && <span className="tabular">{formatEstimate(estimate)} needed</span>}
+                  {blockerCount > 0 && <span className="font-medium text-warning">Waiting on {blockerCount} {blockerCount === 1 ? 'task' : 'tasks'}</span>}
                 </p>
               </div>
             </div>

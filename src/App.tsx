@@ -655,7 +655,7 @@ function Workspace({ userId }: { userId: string }) {
       {standup !== null && !openTaskId && !focused && !map && <StandupView tasks={visibleTasks} members={filters.memberIds.length ? members.filter((m) => filters.memberIds.includes(m.id)) : members} waiting={waiting} stuck={stuck} person={standup} expandedFor={standupExpanded} onExpandedChange={setStandupExpanded} onPersonChange={(id) => (setStandupExpanded(null), setStandup(id))} onOpenTask={setOpenTaskId} onClose={() => setStandup(null)} />}
       {finishedOpen && <FinishedDialog tasks={visibleTasks} filtered={isFiltered} onOpenTask={(id) => (setFinishedOpen(false), setOpenTaskId(id))} onClose={() => setFinishedOpen(false)} />}
       {map && <TaskMapDialog tasks={allTasks} waiting={waiting} taskId={map.taskId} onOpenTask={(id) => (setMap(null), setOpenTaskId(id))} onClose={() => setMap(null)} />}
-      {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
+      {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} waiting={waiting} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
       {choosing && <WhatNowDialog tasks={visibleTasks} waiting={waiting} onStart={(ids) => (setChoosing(false), focusOn(ids))} onClose={() => setChoosing(false)} />}
       {creating && <CreateTaskModal initialStatus={creating.status} initialDue={creating.due} initialPerson={creating.person} initialText={creating.text} returnFocus={creating.opener} onClose={() => setCreating(null)} />}
       {bringingIn && (
