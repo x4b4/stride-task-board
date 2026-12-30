@@ -70,6 +70,8 @@
 
 ### Added
 
+- Enter an exact date in the calendar heading’s chooser to jump directly to its month or week.
+
 - Search long people and label menus when changing several selected tasks together.
 
 - Focus shows checklist progress and lets you hide completed steps until you need them again.

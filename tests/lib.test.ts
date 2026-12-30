@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bulkEdits, rangeBetween, undoOf } from '../src/lib/bulk'
-import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin } from '../src/lib/calendar'
+import { localWeekStart, monthWeeks, parseCalendarDate, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin } from '../src/lib/calendar'
 import { checklistMoveTarget, changeDescription, freshDescription, parseDescription, parsePastedChecklist, putStepBack, serializeDescription, swapChecklistItems, takeStep, toggleChecklistItem } from '../src/lib/checklist'
 import { taskFromStep } from '../src/lib/taskCopy'
 import { formatDue, getDueState } from '../src/lib/dates'
@@ -327,6 +327,15 @@ describe('sorting', () => {
 })
 
 describe('calendar', () => {
+  it('accepts exact local dates only, including leap days and four-digit year bounds', () => {
+    expect(parseCalendarDate('2028-02-29')).toEqual(new Date(2028, 1, 29))
+    expect(parseCalendarDate('0001-01-01')?.getFullYear()).toBe(1)
+    expect(parseCalendarDate('9999-12-31')?.getFullYear()).toBe(9999)
+    for (const invalid of ['', '2027-02-29', '2026-02-31', '0000-01-01', '10000-01-01',
+      '2026-00-01', '2026-13-01', '2026-6-01', '2026-06-10T12:00Z', ' 2026-06-10']) {
+      expect(parseCalendarDate(invalid)).toBeNull()
+    }
+  })
   const span = (month: Date, start: 0 | 1 | 6 = 0) => {
     const weeks = monthWeeks(month, start)
     expect(weeks.every((w) => w.length === 7)).toBe(true)

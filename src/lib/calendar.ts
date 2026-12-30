@@ -1,4 +1,4 @@
-import { addDays, addMonths, eachDayOfInterval, endOfMonth, format, getDay, isSameMonth, isSameYear, startOfMonth, startOfWeek } from 'date-fns'
+import { addDays, addMonths, eachDayOfInterval, endOfMonth, format, getDay, isSameMonth, isSameYear, isValid, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import { PRIORITIES, type Task } from './types'
 
 export type WeekStart = 0 | 1 | 6
@@ -53,6 +53,13 @@ export function weekLabel(week: CalendarDay[]): string {
 export const weekWithin = (month: Date, today: Date) => (isSameMonth(month, today) ? today : startOfMonth(month))
 
 export const shiftMonth = (month: Date, by: number) => addMonths(startOfMonth(month), by)
+
+/** Exact dates in the same four-digit local calendar as tasks, without rollover. */
+export function parseCalendarDate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return null
+  const date = parseISO(value)
+  return isValid(date) && format(date, 'yyyy-MM-dd') === value ? date : null
+}
 
 const byPriority = (a: Task, b: Task) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) || a.position - b.position
 
