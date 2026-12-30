@@ -65,7 +65,7 @@ export async function dateOrderMultiple(board: Page, phone: boolean) {
   await expect(card(board, 'Second')).toContainText('Due too early')
   await expect(card(board, 'Third')).toContainText('Due too early')
   const secondCard = card(board, 'Second')
-  if (phone) await secondCard.tap()
+  if (phone) await secondCard.getByText('Second', { exact: true }).tap()
   else await secondCard.press('Enter')
   const second = board.getByRole('dialog', { name: 'Second' })
   const move = second.getByRole('button', { name: 'Move to Jun 18' })
