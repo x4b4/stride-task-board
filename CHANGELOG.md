@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Selecting another week in Finished by week starts at the first completed task instead of keeping the previous list’s scroll position.
+
 - The phone calendar by person marks today and jumps to the first matching task day when you select Today.
 
 - Reselecting the same status update period keeps your edited report.
