@@ -64,6 +64,8 @@
 
 ### Added
 
+- Start a task from any person's heading in the phone calendar, even on a day with no tasks.
+
 - Switch the task map to a compact list to see direct waits and open tasks without scrolling sideways.
 
 - Right-click or tap a task’s menu to search long people and label lists without scrolling through every choice.
