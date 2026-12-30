@@ -1,5 +1,5 @@
 import { ArrowRight, Check, ChevronDown, Pause, PictureInPicture2, Play, Timer, Volume2, VolumeX, X } from 'lucide-react'
-import { useEffect, useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { useSetStatus, useUpdateTask } from '../../hooks/queries'
 import { useFocusClock } from '../../hooks/useFocusClock'
 import { parseDescription, toggleChecklistItem } from '../../lib/checklist'
@@ -109,9 +109,14 @@ export function FocusView({ task, timer: saved, place, next, sound, onSoundChang
   const update = useUpdateTask()
   const setStatus = useSetStatus()
   const [notesOpen, setNotesOpen] = useState(false)
+  const [hideDone, setHideDone] = useState(false)
+  const hideButton = useRef<HTMLButtonElement>(null)
+  const checkboxes = useRef(new Map<number, HTMLInputElement>())
   const notesId = useId()
   const toastClearance = useFocusToastClearance(!!place)
   const { prose, items, estimate, spent } = parseDescription(task.description)
+  const done = items.filter((item) => item.done).length
+  if (!done && hideDone) setHideDone(false)
   const notes = parseMarkdown(prose)
   const { choices, first } = focusLengths(estimate)
   const [unused] = useState(() => newTimer(first))
@@ -122,7 +127,17 @@ export function FocusView({ task, timer: saved, place, next, sound, onSoundChang
     onTimerChange(next)
   }
 
-  const tick = (index: number) => update(task.id, { description: toggleChecklistItem(task.description, index) })
+  const tick = (index: number, input: HTMLInputElement) => {
+    const updated = update(task.id, { description: toggleChecklistItem(task.description, index) })
+    // A checked row disappears in the remaining-steps view. Keep keyboard focus
+    // on the following step, the preceding one, or the button to reveal them.
+    if (updated && hideDone && !items[index].done && input === document.activeElement) {
+      const following = items.findIndex((item, i) => i > index && !item.done)
+      const preceding = items.reduce((last, item, i) => i < index && !item.done ? i : last, -1)
+      const next = checkboxes.current.get(following >= 0 ? following : preceding) ?? hideButton.current
+      next?.focus()
+    }
+  }
 
   return (
     <FullScreen onClose={onClose} label={`Focus: ${task.title}`}>
@@ -198,16 +213,28 @@ export function FocusView({ task, timer: saved, place, next, sound, onSoundChang
         )}
 
         {items.length > 0 && (
-          <ul aria-label="Checklist" className="mt-8 w-full">
-            {items.map((item, i) => (
-              <li key={i}>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-[15.5px] hover:bg-surface-2/60">
-                  <input type="checkbox" checked={item.done} onChange={() => tick(i)} className="size-[18px] shrink-0 accent-accent" />
-                  <span className={cn('min-w-0 break-words', item.done && 'text-ink-3 line-through')}><LinkedText text={item.text} /></span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-8 w-full">
+            <div className="flex min-h-8 items-center justify-between gap-2 px-3">
+              <span aria-live="polite" aria-atomic="true" className="text-[13px] font-medium text-ink-2 tabular">{done} of {items.length} done</span>
+              {done > 0 && (
+                <Button ref={hideButton} variant="ghost" size="sm" onClick={() => setHideDone((hide) => !hide)} className="pointer-coarse:min-h-11">
+                  {hideDone ? 'Show done' : 'Hide done'}
+                </Button>
+              )}
+            </div>
+            <ul aria-label="Checklist">
+              {items.map((item, i) => hideDone && item.done ? null : (
+                <li key={i}>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-[15.5px] hover:bg-surface-2/60">
+                    <input type="checkbox" checked={item.done}
+                      ref={(el) => { if (el) checkboxes.current.set(i, el); else checkboxes.current.delete(i) }}
+                      onChange={(e) => tick(i, e.currentTarget)} className="size-[18px] shrink-0 accent-accent" />
+                    <span className={cn('min-w-0 break-words', item.done && 'text-ink-3 line-through')}><LinkedText text={item.text} /></span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {task.status !== 'done' && (
