@@ -1,6 +1,6 @@
 import { addDays, format } from 'date-fns'
 import { X } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { localWeekStart } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
@@ -20,6 +20,11 @@ interface Props {
 export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) {
   const [starts] = useState(() => weekStarts(localWeekStart(navigator.language)))
   const [week, setWeek] = useState(WEEKS - 1)
+  const list = useRef<HTMLUListElement>(null)
+  // A different week is a new list, not a continuation of the last scroll position.
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = 0
+  }, [week])
   const finished = useFinishedSince(tasks, starts[0])
   const weeks = finishedWeeks(finished.data ?? [], starts)
   const most = Math.max(1, ...weeks.map((w) => w.length))
@@ -74,7 +79,7 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
             )}
             <section aria-live="polite" className="mt-4">
               <h3 className="font-display text-[14px] font-bold">{span(week)}</h3>
-              <ul className="scrollbar-thin -mx-2 mt-1 max-h-[32vh] overflow-y-auto">
+              <ul ref={list} className="scrollbar-thin -mx-2 mt-1 max-h-[32vh] overflow-y-auto">
                 {weeks[week].map((t) => (
                   <li key={t.id}>
                     <button type="button" onClick={() => onOpenTask(t.id)} className="block w-full truncate rounded-lg px-2 py-2 text-left text-[14px] hover:bg-surface-2">
