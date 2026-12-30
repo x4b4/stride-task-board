@@ -23,6 +23,19 @@ test('fits the screen, and the menu and tasks open', async ({ board }) => {
   }
 })
 
+test('a card’s menu button lines up with its title and leaves no gap under it', async ({ board }) => {
+  const short = card(board, 'Let people reorder labels')
+  const box = async (part: ReturnType<typeof card>) => (await part.boundingBox())!
+  const title = await box(short.locator('p').first())
+  const menu = await box(short.locator('[data-task-menu]'))
+  const label = await box(short.getByText('Feature', { exact: true }))
+  expect(Math.abs(title.y + title.height / 2 - (menu.y + menu.height / 2))).toBeLessThan(2)
+  expect(label.y - (title.y + title.height)).toBeLessThan(16)
+  // It never covers the row below.
+  expect(menu.y + menu.height).toBeLessThanOrEqual(label.y + 1)
+  expect(menu.height).toBeGreaterThanOrEqual(36)
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test('new list sorts fit a phone (' + colorScheme + ')', async ({ board }) => {
     await board.emulateMedia({ colorScheme, reducedMotion: 'reduce' })

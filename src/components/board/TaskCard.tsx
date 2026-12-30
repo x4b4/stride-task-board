@@ -82,8 +82,8 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
           </p>
         )}
         {small && <PeopleButton members={assignees} size={20} onPick={pick('people')} />}
-        {/* On a small card the button reaches past a one-line title, over the empty end of the next line. */}
-        {onMenu && <span className={cn('contents', small && '[&>button]:-mb-5')}><TouchTaskMenuButton task={task} onMenu={onMenu} /></span>}
+        {/* The button reaches past a one-line title, so it lines up without making the card taller. */}
+        {onMenu && <span className="contents [&>button]:-mt-2 [&>button]:-mb-2.5"><TouchTaskMenuButton task={task} onMenu={onMenu} /></span>}
       </div>
       <MatchedLine task={task} className="mt-1.5 line-clamp-2" />
       {!small && taskLabels.length > 0 && (

@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, format, formatDistanceToNowStrict, isThisYear, parseISO } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, formatDistanceToNowStrict, isSameYear, parseISO } from 'date-fns'
 import type { Status } from './types'
 
 export type DueState = 'overdue' | 'today' | 'soon' | 'later' | 'done'
@@ -19,7 +19,8 @@ export function formatDue(due: string, now = new Date()): string {
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Tomorrow'
   if (diff === -1) return 'Yesterday'
-  return format(date, isThisYear(date) ? 'MMM d' : 'MMM d, yyyy')
+  // In December, next month needs no year.
+  return format(date, isSameYear(date, now) || Math.abs(diff) < 180 ? 'MMM d' : 'MMM d, yyyy')
 }
 
 export function timeAgo(iso: string): string {
