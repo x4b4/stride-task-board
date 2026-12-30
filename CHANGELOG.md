@@ -70,6 +70,8 @@
 
 ### Added
 
+- Focus shows checklist progress and lets you hide completed steps until you need them again.
+
 - Stand-up keeps the current person visible in the team row as you move through a long meeting.
 
 - Start a task from any person's heading in the phone calendar, even on a day with no tasks.
