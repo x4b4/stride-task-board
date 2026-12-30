@@ -68,7 +68,14 @@ export function StatusUpdateDialog({ tasks, members, waiting, filtered, onClose 
                 key={p}
                 type="button"
                 aria-pressed={!customSince && period === p}
-                onClick={() => (setPeriod(p), setCustomSince(null), setDateDraft(null), resetText())}
+                onClick={() => {
+                  setDateDraft(null)
+                  if (customSince || period !== p) {
+                    setPeriod(p)
+                    setCustomSince(null)
+                    resetText()
+                  }
+                }}
                 className={cn('h-8 rounded-lg px-3 text-[13px] font-medium transition-colors pointer-coarse:h-11', !customSince && period === p ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink')}
               >
                 {labels[p]}

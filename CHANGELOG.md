@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Reselecting the same status update period keeps your edited report.
+
 - Escape and Tab work as soon as a task or dialog opens, even when pressing a key immediately.
 
 - Saving or removing a saved filter in an older open tab no longer overwrites newer saved filters. A failed save keeps the name so you can try again.
