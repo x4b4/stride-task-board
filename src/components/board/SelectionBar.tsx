@@ -5,6 +5,7 @@ import { countTasks, type BulkChange, type DueShift } from '../../lib/bulk'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { formatDue, inDays } from '../../lib/dates'
 import { shareLink, TOO_LONG } from '../../lib/shareLink'
+import { matchesWords, normalizeSearch } from '../../lib/taskSearch'
 import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
 import { MenuItem } from '../task/fields'
 import { Avatar } from '../ui/Avatar'
@@ -143,42 +144,50 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
         )}
       </Menu>
       {labels.length > 0 && (
-        <Menu icon={<Tag className="size-3.5" />} label="Labels" disabled={none}>
+        <Menu icon={<Tag className="size-3.5" />} label="Labels" disabled={none} focusOnChoose>
           {(close) => (
-            <>
-              {labels.filter((l) => selected.some((t) => !t.label_ids.includes(l.id))).map((l) => (
-                <MenuItem key={`add-${l.id}`} onClick={() => (close(), onChange({ addLabel: l.id }, `labeled ${l.name}`))}>
-                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
-                  <span className="truncate">Add {l.name}</span>
-                </MenuItem>
-              ))}
-              {labels.filter((l) => selected.some((t) => t.label_ids.includes(l.id))).map((l) => (
-                <MenuItem key={`remove-${l.id}`} onClick={() => (close(), onChange({ removeLabel: l.id }, `without the ${l.name} label`))}>
-                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
-                  <span className="truncate">Remove {l.name}</span>
-                </MenuItem>
-              ))}
-            </>
+            <SearchableBulkChoices noun="labels" items={labels}>
+              {(visible) => (
+                <>
+                  {visible.filter((l) => selected.some((t) => !t.label_ids.includes(l.id))).map((l) => (
+                    <MenuItem key={`add-${l.id}`} onClick={() => (close(), onChange({ addLabel: l.id }, `labeled ${l.name}`))}>
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
+                      <span className="min-w-0 truncate" title={l.name}>Add {l.name}</span>
+                    </MenuItem>
+                  ))}
+                  {visible.filter((l) => selected.some((t) => t.label_ids.includes(l.id))).map((l) => (
+                    <MenuItem key={`remove-${l.id}`} onClick={() => (close(), onChange({ removeLabel: l.id }, `without the ${l.name} label`))}>
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
+                      <span className="min-w-0 truncate" title={l.name}>Remove {l.name}</span>
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+            </SearchableBulkChoices>
           )}
         </Menu>
       )}
       {members.length > 0 && (
-        <Menu icon={<Users className="size-3.5" />} label="People" disabled={none}>
+        <Menu icon={<Users className="size-3.5" />} label="People" disabled={none} focusOnChoose>
           {(close) => (
-            <>
-              {members.filter((m) => selected.some((t) => !t.assignee_ids.includes(m.id))).map((m) => (
-                <MenuItem key={`add-${m.id}`} onClick={() => (close(), onChange({ addMember: m.id }, `assigned to ${m.name}`))}>
-                  <span aria-hidden><Avatar member={m} size={20} /></span>
-                  <span className="truncate">Assign {m.name}</span>
-                </MenuItem>
-              ))}
-              {members.filter((m) => selected.some((t) => t.assignee_ids.includes(m.id))).map((m) => (
-                <MenuItem key={`remove-${m.id}`} onClick={() => (close(), onChange({ removeMember: m.id }, `unassigned from ${m.name}`))}>
-                  <span aria-hidden><Avatar member={m} size={20} /></span>
-                  <span className="truncate">Remove {m.name}</span>
-                </MenuItem>
-              ))}
-            </>
+            <SearchableBulkChoices noun="people" items={members}>
+              {(visible) => (
+                <>
+                  {visible.filter((m) => selected.some((t) => !t.assignee_ids.includes(m.id))).map((m) => (
+                    <MenuItem key={`add-${m.id}`} onClick={() => (close(), onChange({ addMember: m.id }, `assigned to ${m.name}`))}>
+                      <span aria-hidden className="shrink-0"><Avatar member={m} size={20} /></span>
+                      <span className="min-w-0 truncate" title={m.name}>Assign {m.name}</span>
+                    </MenuItem>
+                  ))}
+                  {visible.filter((m) => selected.some((t) => t.assignee_ids.includes(m.id))).map((m) => (
+                    <MenuItem key={`remove-${m.id}`} onClick={() => (close(), onChange({ removeMember: m.id }, `unassigned from ${m.name}`))}>
+                      <span aria-hidden className="shrink-0"><Avatar member={m} size={20} /></span>
+                      <span className="min-w-0 truncate" title={m.name}>Remove {m.name}</span>
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+            </SearchableBulkChoices>
           )}
         </Menu>
       )}
@@ -234,18 +243,45 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
   )
 }
 
-function Menu({ icon, label, disabled, panelClassName = '', children }: { icon: ReactNode; label: string; disabled: boolean; panelClassName?: string; children: (close: () => void) => ReactNode }) {
+/** Search both actions by name, keeping short menus as they were. Mounted only while the menu is open. */
+function SearchableBulkChoices<T extends { name: string }>({ items, noun, children }: {
+  items: T[]; noun: 'people' | 'labels'; children: (visible: T[]) => ReactNode
+}) {
+  const [query, setQuery] = useState('')
+  const long = items.length > 8
+  const words = long ? normalizeSearch(query).split(' ').filter(Boolean) : []
+  const visible = items.filter((item) => matchesWords(words, normalizeSearch(item.name)))
+  return (
+    <>
+      {long && (
+        <div className="sticky top-0 z-10 bg-surface pb-1">
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+            aria-label={`Find ${noun}`} placeholder={`Find ${noun}`}
+            className="h-9 w-full min-w-0 rounded-lg bg-surface-2 px-2.5 text-base outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-accent sm:text-[13px] pointer-coarse:h-11" />
+        </div>
+      )}
+      {children(visible)}
+      {words.length > 0 && visible.length === 0 && <p aria-live="polite" className="px-2 py-1 text-[12.5px] text-ink-3">No matches</p>}
+    </>
+  )
+}
+
+function Menu({ icon, label, disabled, panelClassName = '', focusOnChoose, children }: { icon: ReactNode; label: string; disabled: boolean; panelClassName?: string; focusOnChoose?: boolean; children: (close: () => void) => ReactNode }) {
+  const trigger = useRef<HTMLButtonElement>(null)
   return (
     <Popover
       className={`scrollbar-thin max-h-72 max-w-[min(280px,calc(100vw-2rem))] overflow-y-auto ${panelClassName}`}
       trigger={({ open, toggle }) => (
-        <Button size="sm" variant="ghost" disabled={disabled} aria-expanded={open} onClick={toggle}>
+        <Button ref={trigger} size="sm" variant="ghost" disabled={disabled} aria-expanded={open} onClick={toggle}>
           {icon}
           {label}
         </Button>
       )}
     >
-      {children}
+      {(close) => children(() => {
+        close()
+        if (focusOnChoose) trigger.current?.focus({ preventScroll: true })
+      })}
     </Popover>
   )
 }
