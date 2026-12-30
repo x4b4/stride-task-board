@@ -31,8 +31,16 @@ describe('period', () => {
 describe('finished tasks', () => {
   it('uses the last move to Done, or when it was added as done', () => {
     const t = task('a', 'done')
-    expect(finishedAt(t, [moved('todo', 'done', '2026-12-10'), moved('done', 'todo', '2026-12-11'), moved('todo', 'done', '2026-12-12')])).toBe('2026-12-12')
-    expect(finishedAt(t, [])).toBe(t.created_at)
+    expect(finishedAt(t, [moved('todo', 'done', '2026-12-10'), moved('done', 'todo', '2026-12-11'), moved('todo', 'done', '2026-12-12')])).toEqual({ at: '2026-12-12', recorded: true })
+    const created: Activity = { id: 'created', task_id: t.id, kind: 'created', meta: { status: 'done' }, created_at: t.created_at }
+    expect(finishedAt(t, [created])).toEqual({ at: t.created_at, recorded: true })
+    expect(finishedAt(t, [])).toEqual({ at: t.created_at, recorded: false })
+    expect(finishedAt(t, [{ ...created, meta: { status: 'todo' } }])).toEqual({ at: t.created_at, recorded: false })
+    // Preserve the chart's historical ordering for both common timestamp spellings.
+    const timestamps = ['2026-12-12T10:00:00Z', '2026-12-12T10:00:00+00:00', '2026-12-12T10:00:00.001Z']
+    expect(finishedAt(t, timestamps.map((at) => moved('todo', 'done', at))).at).toBe([...timestamps].sort().at(-1))
+    // A last known reopening does not confirm a later move to Done.
+    expect(finishedAt(t, [moved('todo', 'done', '2026-12-10'), moved('done', 'todo', '2026-12-11')])).toEqual({ at: '2026-12-10', recorded: false })
   })
   it('only looks at done tasks that changed since', () => {
     const recent = '2026-12-22T12:00:00.000Z'

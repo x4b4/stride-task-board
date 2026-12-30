@@ -11,11 +11,11 @@ export function weekStarts(weekStartsOn: WeekStart, now = new Date()): Date[] {
 }
 
 /** Sorts finished tasks into those weeks, keeping their order. Anything older is left out. */
-export function finishedWeeks(finished: readonly { task: Task; at: string }[], starts: readonly Date[]): Task[][] {
-  const weeks: Task[][] = starts.map(() => [])
-  for (const { task, at } of finished) {
-    const index = starts.findLastIndex((start) => start <= new Date(at))
-    if (index >= 0) weeks[index].push(task)
+export function finishedWeeks<T extends { task: Task; at: string }>(finished: readonly T[], starts: readonly Date[]): T[][] {
+  const weeks: T[][] = starts.map(() => [])
+  for (const entry of finished) {
+    const index = starts.findLastIndex((start) => start <= new Date(entry.at))
+    if (index >= 0) weeks[index].push(entry)
   }
   return weeks
 }

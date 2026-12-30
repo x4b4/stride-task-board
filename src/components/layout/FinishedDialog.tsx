@@ -80,10 +80,15 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
             <section aria-live="polite" className="mt-4">
               <h3 className="font-display text-[14px] font-bold">{span(week)}</h3>
               <ul ref={list} className="scrollbar-thin -mx-2 mt-1 max-h-[32vh] overflow-y-auto">
-                {weeks[week].map((t) => (
-                  <li key={t.id}>
-                    <button type="button" onClick={() => onOpenTask(t.id)} className="block w-full truncate rounded-lg px-2 py-2 text-left text-[14px] hover:bg-surface-2">
-                      {t.title}
+                {weeks[week].map(({ task, at, recorded }) => (
+                  <li key={task.id}>
+                    <button type="button" onClick={() => onOpenTask(task.id)} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 pointer-coarse:min-h-11">
+                      <span className="min-w-0 text-[14px] leading-snug break-words">{task.title}</span>
+                      {recorded ? (
+                        <time dateTime={at} className="shrink-0 text-[12.5px] text-ink-2 tabular">
+                          <span className="sr-only">Finished </span>{format(new Date(at), 'MMM d')}
+                        </time>
+                      ) : <span className="shrink-0 text-[12.5px] text-ink-2">Date unknown</span>}
                     </button>
                   </li>
                 ))}

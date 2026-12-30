@@ -4,7 +4,7 @@ import type { Task } from '../src/lib/types'
 
 const now = new Date(2026, 11, 23, 10) // a Wednesday
 const done = (id: string, at: Date) => ({ task: { id } as Task, at: at.toISOString() })
-const ids = (weeks: Task[][]) => weeks.map((w) => w.map((t) => t.id).join(' '))
+const ids = (weeks: { task: Task; at: string }[][]) => weeks.map((w) => w.map(({ task }) => task.id).join(' '))
 
 describe('finished by week', () => {
   it('ends with this week and starts on the local first day', () => {
@@ -20,6 +20,10 @@ describe('finished by week', () => {
       starts,
     )
     expect(ids(weeks)).toEqual(['first', '', '', '', '', '', 'sunday', 'now monday'])
+  })
+  it('keeps the recorded day and provenance on each entry', () => {
+    const entry = { ...done('known', now), recorded: true }
+    expect(finishedWeeks([entry], weekStarts(1, now)).at(-1)).toEqual([entry])
   })
   it('gives eight empty weeks for an empty board', () => expect(ids(finishedWeeks([], weekStarts(0, now)))).toEqual(Array(WEEKS).fill('')))
 })

@@ -17,7 +17,7 @@ import { copyTask, taskFromStep } from '../lib/taskCopy'
 import { maybeStuck, stuckFor } from '../lib/stuck'
 import { heldUpBy, readyAfter, waitingTasks } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
-import { finishedAt, maybeFinished } from '../lib/statusUpdate'
+import { finishedAt, maybeFinished, type FinishedDate } from '../lib/statusUpdate'
 import { undoStack, type UndoEntry, type UndoResult } from '../lib/undo'
 import type { Activity, Filters, Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
@@ -64,11 +64,11 @@ export function useFinishedSince(tasks: Task[], since: Date) {
   return useQuery({
     queryKey: ['finished', since.toISOString(), maybe.map((t) => `${t.id} ${t.updated_at}`)],
     queryFn: async () => {
-      const found: { task: Task; at: string }[] = []
+      const found: ({ task: Task } & FinishedDate)[] = []
       for (let i = 0; i < maybe.length; i += 10) {
         const batch = maybe.slice(i, i + 10)
         const histories = await Promise.all(batch.map((t) => api.fetchActivity(t.id)))
-        batch.forEach((task, n) => found.push({ task, at: finishedAt(task, histories[n]) }))
+        batch.forEach((task, n) => found.push({ task, ...finishedAt(task, histories[n]) }))
       }
       return found.filter((f) => new Date(f.at) >= since).sort((a, b) => b.at.localeCompare(a.at))
     },

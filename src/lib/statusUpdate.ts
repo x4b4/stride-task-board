@@ -24,10 +24,22 @@ export const maybeFinished = (tasks: readonly Task[], since: Date): Task[] =>
     .filter((t) => t.status === 'done' && new Date(t.updated_at) >= since)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
 
-/** When a finished task was last moved to Done. One that was added as done never moved. */
-export function finishedAt(task: Task, activity: readonly Activity[]): string {
-  const moves = activity.filter((a) => a.kind === 'status_changed' && a.meta.to === 'done').map((a) => a.created_at)
-  return moves.sort().at(-1) ?? task.created_at
+export interface FinishedDate {
+  at: string
+  recorded: boolean
+}
+
+/** When a finished task was last moved to Done, or was added as done. Keep the
+ * historical creation-date fallback for counts, but distinguish missing history. */
+export function finishedAt(task: Task, activity: readonly Activity[]): FinishedDate {
+  const changes = activity.filter((a) => a.kind === 'status_changed').sort((a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0)
+  const lastDone = changes.findLast((a) => a.meta.to === 'done')
+  const lastChange = changes.at(-1)
+  const createdDone = activity.some((a) => a.kind === 'created' && a.meta.status === 'done')
+  return {
+    at: lastDone?.created_at ?? task.created_at,
+    recorded: lastChange ? lastChange.meta.to === 'done' : createdDone,
+  }
 }
 
 interface Lookups {
