@@ -1,14 +1,14 @@
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { addDays, format } from 'date-fns'
 import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Download } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { localWeekStart, monthWeeks, parseCalendarDate, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin, type CalendarDay, type CalendarSpan } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
 import { formatDue, todayISO } from '../../lib/dates'
 import { formatEstimate } from '../../lib/duration'
 import { groupTasks } from '../../lib/group'
 import { personDayPatch, type PersonDay } from '../../lib/peopleWeek'
-import { DAY_LENGTHS } from '../../lib/planDates'
+import { DAY_LENGTHS, earliestPlanDate, planStartDate } from '../../lib/planDates'
 import { CALENDAR_KEY, prefs } from '../../lib/storage'
 import { forCalendar } from '../../lib/taskIcs'
 import type { Label, Task, TaskPatch, TeamMember } from '../../lib/types'
@@ -50,7 +50,7 @@ interface CalendarViewProps {
   onAdd: (due: string | undefined, person?: string, opener?: HTMLElement) => void
   onShowUndated: () => void
   /** Gives these tasks dates, with at most this many minutes a day for each person. */
-  onPlan: (tasks: Task[], perDay: number) => void
+  onPlan: (tasks: Task[], perDay: number, startOn?: string) => void
   onExport: () => void
 }
 
@@ -108,9 +108,9 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
     setDateRequest({ iso: day.iso })
   }
 
-  const plan = (perDay: number) => {
+  const plan = (perDay: number, startOn?: string) => {
     heading.current?.focus() // the button goes away with the last undated task
-    onPlan(undated, perDay)
+    onPlan(undated, perDay, startOn)
   }
 
   // The same feel as the board: a few px before a mouse drag, press-and-hold on touch.
@@ -330,7 +330,7 @@ function MonthChooser({ month, onChoose }: { month: Date; onChoose: (month: Date
 }
 
 /** Tasks still to plan, ready to drag onto a day. Dropping one here takes its date off. */
-function NoDateTray({ tasks, onOpen, onShowAll, onPlan }: { tasks: Task[]; onOpen: (id: string) => void; onShowAll: () => void; onPlan: (perDay: number) => void }) {
+function NoDateTray({ tasks, onOpen, onShowAll, onPlan }: { tasks: Task[]; onOpen: (id: string) => void; onShowAll: () => void; onPlan: (perDay: number, startOn?: string) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: NO_DATE })
   return (
     <section
@@ -354,7 +354,7 @@ function NoDateTray({ tasks, onOpen, onShowAll, onPlan }: { tasks: Task[]; onOpe
 }
 
 /** Finds dates for the undated tasks it can plan. */
-function PlanButton({ onPlan }: { onPlan: (perDay: number) => void }) {
+function PlanButton({ onPlan }: { onPlan: (perDay: number, startOn?: string) => void }) {
   return (
     <Popover
       align="end"
@@ -366,20 +366,38 @@ function PlanButton({ onPlan }: { onPlan: (perDay: number) => void }) {
         </Button>
       )}
     >
-      {(close) => (
-        <div role="group" aria-label="Most work per person a day">
-          <p className="text-[13px] font-medium text-ink-2" aria-hidden>Most work per person a day</p>
-          <div className="mt-2 grid grid-cols-4 gap-1">
-            {DAY_LENGTHS.map((m) => (
-              <button key={m} type="button" onClick={() => (close(), onPlan(m))}
-                className="h-10 rounded-lg bg-surface-2 text-[14px] font-semibold text-ink hover:bg-accent-soft hover:text-accent-ink">
-                {formatEstimate(m)}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {(close) => <PlanOptions onPlan={(minutes, startOn) => { close(); onPlan(minutes, startOn) }} />}
     </Popover>
+  )
+}
+
+function PlanOptions({ onPlan }: { onPlan: (perDay: number, startOn?: string) => void }) {
+  const minimum = earliestPlanDate()
+  const [start, setStart] = useState<string | null>(null)
+  const value = start ?? minimum
+  const valid = !!planStartDate(value)
+  const errorId = useId()
+  return (
+    <div>
+      <div role="group" aria-label="Most work per person a day">
+        <p className="text-[13px] font-medium text-ink-2" aria-hidden>Most work per person a day</p>
+        <div className="mt-2 grid grid-cols-4 gap-1">
+          {DAY_LENGTHS.map((m) => (
+            <button key={m} type="button" disabled={!valid} onClick={() => valid && onPlan(m, start ?? undefined)}
+              className="h-10 rounded-lg bg-surface-2 text-[14px] font-semibold text-ink hover:bg-accent-soft hover:text-accent-ink disabled:opacity-50">
+              {formatEstimate(m)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="mt-3 flex items-center gap-2 text-[13px] font-medium text-ink-2">
+        <span className="shrink-0">Start on</span>
+        <input type="date" min={minimum} max="9999-12-31" required value={value}
+          aria-invalid={!valid || undefined} aria-describedby={!valid ? errorId : undefined} onChange={(event) => setStart(event.target.value)}
+          className="h-11 min-w-0 flex-1 rounded-lg bg-surface-2 px-2 text-base text-ink tabular sm:text-[13px]" />
+      </label>
+      {!valid && <p id={errorId} className="mt-1 text-[12.5px] text-danger" aria-live="polite">Choose {minimum === todayISO() ? 'today' : 'tomorrow'} or later.</p>}
+    </div>
   )
 }
 

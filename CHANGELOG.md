@@ -70,6 +70,8 @@
 
 ### Added
 
+- Choose a future starting date when planning undated work on the calendar.
+
 - Enter an exact date in the calendar heading’s chooser to jump directly to its month or week.
 
 - Search long people and label menus when changing several selected tasks together.

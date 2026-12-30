@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { withEstimate } from '../src/lib/estimate'
-import { planDates } from '../src/lib/planDates'
+import { earliestPlanDate, planDates, planStartDate } from '../src/lib/planDates'
 import type { Task } from '../src/lib/types'
 
 const thursday = new Date(2026, 11, 24, 9)
 const task = (id: string, minutes?: number, extra: Partial<Task> = {}) =>
   ({ id, due_date: null, status: 'todo', priority: 'normal', position: 1, assignee_ids: [], description: withEstimate(null, minutes), ...extra }) as Task
-const plan = (planning: Task[], { others = [] as Task[], waiting = {} as Record<string, Task[]>, perDay = 240, now = thursday } = {}) =>
-  Object.fromEntries(planDates(planning, [...planning, ...others], new Map(Object.entries(waiting)), perDay, now))
+const plan = (planning: Task[], { others = [] as Task[], waiting = {} as Record<string, Task[]>, perDay = 240, now = thursday, startOn = undefined as string | undefined } = {}) =>
+  Object.fromEntries(planDates(planning, [...planning, ...others], new Map(Object.entries(waiting)), perDay, now, startOn))
 
 describe('planning dates', () => {
   it('fills each weekday in turn and skips the weekend', () => {
@@ -70,5 +70,27 @@ describe('planning dates', () => {
   it('starts with the next weekday after noon', () => {
     expect(plan([task('a')], { now: new Date(2026, 11, 24, 12) })).toEqual({ a: '2026-12-25' })
     expect(plan([task('a')], { now: new Date(2026, 11, 25, 15) })).toEqual({ a: '2026-12-28' })
+  })
+})
+
+describe('choosing the planning start', () => {
+  it('validates exact local dates and the existing after-noon lower bound', () => {
+    expect(earliestPlanDate(thursday)).toBe('2026-12-24')
+    expect(earliestPlanDate(new Date(2026, 11, 24, 12))).toBe('2026-12-25')
+    expect(planStartDate('2028-02-29', thursday)).toEqual(new Date(2028, 1, 29))
+    for (const invalid of ['', '2026-02-30', '2027-02-29', '2026-12-23', '0000-01-01', '10000-01-01']) {
+      expect(planStartDate(invalid, thursday)).toBeNull()
+      expect(plan([task('a')], { startOn: invalid })).toEqual({})
+    }
+    expect(planStartDate('2026-12-24', new Date(2026, 11, 24, 12))).toBeNull()
+  })
+
+  it('starts on or after the chosen date, skipping weekends and existing work', () => {
+    const first = task('first', 120)
+    const next = task('next', 120)
+    const dated = task('dated', 240, { due_date: '2026-12-28' })
+    expect(plan([next, first], { others: [dated], waiting: { next: [first] }, perDay: 120, startOn: '2026-12-26' }))
+      .toEqual({ first: '2026-12-29', next: '2026-12-30' })
+    expect(plan([task('a'), task('b')], { perDay: 25, startOn: '9999-12-31' })).toEqual({ a: '9999-12-31' })
   })
 })
