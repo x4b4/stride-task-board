@@ -70,6 +70,8 @@
 
 ### Added
 
+- Finished by week shows the recorded finish date beside each task and keeps long titles readable. Missing dates are marked unknown.
+
 - Catch up shows the estimated time and number of unfinished prerequisites before you reschedule an overdue task.
 
 - Choose a future starting date when planning undated work on the calendar.
