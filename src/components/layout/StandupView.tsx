@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, X } from 'lucide-react'
-import { useEffect, useEffectEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { cn } from '../../lib/cn'
 import { NEXT_SHOWN, standupTurns, standupWaitingNote } from '../../lib/standup'
@@ -41,6 +41,20 @@ export function StandupView({ tasks, members, waiting, stuck, person, expandedFo
   const last = at >= turns.length - 1
   const go = (to: number) => to !== at && turns[to] && onPersonChange(idOf(to))
   const expanded = expandedFor === idOf(at)
+  const activeId = turn ? idOf(at) : null
+  const team = useRef<HTMLDivElement>(null)
+  const active = useRef<HTMLButtonElement>(null)
+  // Reveal the current turn inside the strip without moving the page or stealing focus.
+  useLayoutEffect(() => {
+    const strip = team.current
+    const button = active.current
+    if (!strip || !button) return
+    const viewport = strip.getBoundingClientRect()
+    const item = button.getBoundingClientRect()
+    const left = item.left - 4 - viewport.left
+    const right = item.right + 4 - viewport.right
+    if (left < 0 || right > 0) strip.scrollBy({ left: left < 0 ? left : right, behavior: 'instant' })
+  }, [activeId, at])
   const more = Math.max(0, (turn?.next.length ?? 0) - NEXT_SHOWN)
   const finishedMessage = finished.isError ? (
     <span className="flex flex-wrap items-center gap-2">
@@ -88,16 +102,17 @@ export function StandupView({ tasks, members, waiting, stuck, person, expandedFo
     <FullScreen onClose={onClose} label="Stand-up">
       <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 py-4 sm:px-8 sm:py-6">
         <div className="flex items-center gap-2">
-          <div role="group" aria-label="Team" className="scrollbar-thin -my-2 flex min-w-0 flex-1 gap-1 overflow-x-auto py-2">
+          <div ref={team} role="group" aria-label="Team" className="scrollbar-thin -my-2 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 py-2">
             {turns.map(({ member }, i) => (
               <button
                 key={idOf(i)}
                 type="button"
+                ref={i === at ? active : undefined}
                 aria-pressed={i === at}
                 aria-label={member?.name ?? 'Nobody'}
                 title={member?.name ?? 'Nobody'}
                 onClick={() => go(i)}
-                className={cn('shrink-0 rounded-full p-1 ring-2 transition-colors', i === at ? 'ring-volt' : 'ring-transparent hover:ring-line-strong')}
+                className={cn('flex shrink-0 items-center justify-center rounded-full p-1 ring-2 transition-colors pointer-coarse:size-11', i === at ? 'ring-volt' : 'ring-transparent hover:ring-line-strong')}
               >
                 {member ? <Avatar member={member} size={32} /> : <span className="block size-8 rounded-full border-2 border-dashed border-line-strong" />}
               </button>
