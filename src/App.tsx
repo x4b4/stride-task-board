@@ -616,8 +616,8 @@ function Workspace({ userId }: { userId: string }) {
               onOpen={setOpenTaskId}
               onMenu={openTouchMenu}
               onReschedule={reschedule}
-              onPlan={(tasks, perDay) => {
-                const dueDates = planDates(tasks, allTasks, waiting, perDay)
+              onPlan={(tasks, perDay, startOn) => {
+                const dueDates = planDates(tasks, allTasks, waiting, perDay, new Date(), startOn)
                 const days = [...dueDates.values()].sort()
                 const skipped = tasks.length - dueDates.size
                 if (days.length === 0) {
