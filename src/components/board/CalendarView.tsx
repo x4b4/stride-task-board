@@ -2,7 +2,7 @@ import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDr
 import { addDays, format } from 'date-fns'
 import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { localWeekStart, monthWeeks, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin, type CalendarDay, type CalendarSpan } from '../../lib/calendar'
+import { localWeekStart, monthWeeks, parseCalendarDate, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin, type CalendarDay, type CalendarSpan } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
 import { formatDue, todayISO } from '../../lib/dates'
 import { formatEstimate } from '../../lib/duration'
@@ -60,7 +60,7 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
   const heading = useRef<HTMLHeadingElement>(null)
   const monthTrigger = useRef<HTMLButtonElement>(null)
   const [dragged, setDragged] = useState<Dragged | null>(null)
-  const [dateRequest, setDateRequest] = useState<{ iso: string } | null>(null)
+  const [dateRequest, setDateRequest] = useState<{ iso: string; exact?: boolean } | null>(null)
   const handledDate = useRef<typeof dateRequest>(null)
   const [span, setSpan] = useState<CalendarSpan>(() => {
     const saved = prefs.get(CALENDAR_KEY)
@@ -93,8 +93,10 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
     if (!dateRequest || dateRequest === handledDate.current) return
     const target = [...root.current!.querySelectorAll<HTMLElement>(`[data-calendar-date="${dateRequest.iso}"]`)]
       .find((el) => el.getClientRects().length > 0)
+    // A chosen exact day may have no matching row in the phone's compact
+    // list. Don't carry that request into a later view change.
+    if (target || dateRequest.exact) handledDate.current = dateRequest
     if (!target) return
-    handledDate.current = dateRequest
     target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
     target.focus({ preventScroll: true })
   }, [dateRequest, date, span])
@@ -133,8 +135,9 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
             </h2>
           )}
         >
-          {(close) => <MonthChooser month={date} onChoose={(next) => {
+          {(close) => <MonthChooser month={date} onChoose={(next, exact) => {
             onDateChange(next)
+            if (exact) setDateRequest({ iso: format(next, 'yyyy-MM-dd'), exact: true })
             close()
             monthTrigger.current?.focus()
           }} />}
@@ -280,9 +283,12 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
   )
 }
 
-/** Choose a month without stepping through every month in between. */
-function MonthChooser({ month, onChoose }: { month: Date; onChoose: (month: Date) => void }) {
+/** Choose a month or exact day without stepping through every week in between. */
+function MonthChooser({ month, onChoose }: { month: Date; onChoose: (month: Date, exact?: boolean) => void }) {
   const [year, setYear] = useState(month.getFullYear())
+  const [day, setDay] = useState(format(month, 'yyyy-MM-dd'))
+  const exact = parseCalendarDate(day)
+  const invalid = day !== '' && !exact
   return (
     <div role="group" aria-label="Choose month" className="p-1">
       <div className="flex items-center justify-between pb-1">
@@ -301,13 +307,24 @@ function MonthChooser({ month, onChoose }: { month: Date; onChoose: (month: Date
           return (
             <button key={i} type="button" aria-label={format(next, 'MMMM yyyy')} aria-pressed={chosen}
               onClick={() => onChoose(next)}
-              className={cn('min-h-11 rounded-lg px-2 text-[13px] font-medium hover:bg-surface-2',
+              className={cn('min-h-11 min-w-0 rounded-lg px-1 text-[13px] font-medium hover:bg-surface-2',
                 chosen && 'bg-accent-soft text-accent-ink')}>
-              {format(next, 'MMM')}
+              {format(next, 'MMMM')}
             </button>
           )
         })}
       </div>
+      <form className="mt-2 flex items-center gap-2 border-t border-line pt-2" onSubmit={(e) => {
+        e.preventDefault()
+        if (exact) onChoose(exact, true)
+      }}>
+        <input type="date" aria-label="Jump to date" required min="0001-01-01" max="9999-12-31" value={day}
+          aria-invalid={invalid || undefined} aria-describedby={invalid ? 'calendar-date-error' : undefined}
+          onChange={(e) => setDay(e.target.value)}
+          className="h-11 min-w-0 flex-1 rounded-lg bg-surface-2 px-2 text-base text-ink tabular sm:text-[13px]" />
+        <Button type="submit" variant="primary" size="sm" className="h-11" disabled={!exact}>Go</Button>
+      </form>
+      {invalid && <p id="calendar-date-error" className="mt-1 text-[12.5px] text-danger" aria-live="polite">Choose a valid date.</p>}
     </div>
   )
 }
