@@ -119,6 +119,14 @@ describe('due dates', () => {
     expect(formatDue('2026-06-16', now)).toBe('Tomorrow')
     expect(formatDue('2026-06-14', now)).toBe('Yesterday')
   })
+  it('names the year only when the date is far off in another one', () => {
+    const december = new Date(2026, 11, 30, 23, 30)
+    expect(formatDue('2027-01-03', december)).toBe('Jan 3')
+    expect(formatDue('2026-12-20', new Date(2027, 0, 4))).toBe('Dec 20')
+    expect(formatDue('2026-01-03', december)).toBe('Jan 3')
+    expect(formatDue('2027-12-30', december)).toBe('Dec 30, 2027')
+    expect(formatDue('2025-12-30', december)).toBe('Dec 30, 2025')
+  })
 })
 
 describe('filters', () => {
