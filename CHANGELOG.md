@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- The phone calendar by person marks today and jumps to the first matching task day when you select Today.
+
 - Reselecting the same status update period keeps your edited report.
 
 - Escape and Tab work as soon as a task or dialog opens, even when pressing a key immediately.

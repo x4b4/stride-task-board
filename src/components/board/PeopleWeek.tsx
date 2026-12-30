@@ -77,7 +77,7 @@ function PersonDayCell({ person, day, onOpen, onAdd }: { person: TaskGroup; day:
 const NO_FACES = new Map()
 
 /** The same week on a phone: each person, then what they have, by day. */
-export function PeopleList({ people, week, onOpen, onMenu, onAdd }: { people: TaskGroup[]; week: CalendarDay[]; onOpen: (id: string) => void; onMenu: OpenTaskMenu; onAdd: (due: string | undefined, person?: string, opener?: HTMLElement) => void }) {
+export function PeopleList({ people, week, today, onOpen, onMenu, onAdd }: { people: TaskGroup[]; week: CalendarDay[]; today: string; onOpen: (id: string) => void; onMenu: OpenTaskMenu; onAdd: (due: string | undefined, person?: string, opener?: HTMLElement) => void }) {
   const busy = people.map((person) => ({ person, days: week.map((day) => ({ day, tasks: dueIn(person, [day]) })).filter((d) => d.tasks.length > 0) }))
   return (
     <>
@@ -97,7 +97,10 @@ export function PeopleList({ people, week, onOpen, onMenu, onAdd }: { people: Ta
           {days.map(({ day, tasks }) => (
             <div key={day.iso} className="mb-2">
               <div className="flex min-h-11 items-center gap-1 text-[12.5px] font-medium text-ink-3">
-                <span className="mr-auto">{format(day.date, 'EEE, MMM d')}</span>
+                <span data-calendar-date={day.iso} tabIndex={-1} aria-current={day.iso === today ? 'date' : undefined}
+                  className={cn('mr-auto rounded-sm', day.iso === today && 'font-semibold text-accent-ink')}>
+                  {format(day.date, 'EEE, MMM d')}{day.iso === today && ' · Today'}
+                </span>
                 <OpenWorkload tasks={tasks} full={FULL_DAY} />
                 <AddButton day={day} person={person.name} className="size-11"
                   onAdd={(due, opener) => onAdd(due, person.key === UNASSIGNED ? undefined : person.key, opener)} />

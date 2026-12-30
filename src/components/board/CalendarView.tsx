@@ -241,7 +241,7 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
       </DndContext>
 
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto sm:hidden">
-        {byPerson && <PeopleList people={people} week={weeks[0]} onOpen={onOpen} onMenu={onMenu} onAdd={onAdd} />}
+        {byPerson && <PeopleList people={people} week={weeks[0]} today={today} onOpen={onOpen} onMenu={onMenu} onAdd={onAdd} />}
         {!byPerson && listed.map((d) => {
           const due = byDay.get(d.iso) ?? []
           return (
