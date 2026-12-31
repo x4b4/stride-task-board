@@ -203,7 +203,7 @@ Open **Board options** and choose **Stand-up**. It fills the screen with one per
 
 ## Finished by week
 
-Click **done** at the top of the sidebar for a chart of the last eight weeks. Click a bar to list its tasks and recorded finish dates, and a task to open it. If any have logged time, the list shows their total logged time and how many have a record; it is time on those tasks, not hours worked during that week. If its completion history is missing, it still counts in the chart, but its finish date is marked unknown. Under the chart, Stride estimates how long your open tasks would take at the pace of the last four full weeks, if nothing new came in. It needs two weeks and three finished tasks to go on. Search or filter first to see one person or label. Deleted tasks aren't counted.
+Click **done** at the top of the sidebar for a chart of the last eight weeks. Click a bar to list its tasks and recorded finish dates, and a task to open it. If any have logged time, each shows its own time and the list shows the total and how many have a record; it is time on those tasks, not hours worked during that week. If its completion history is missing, it still counts in the chart, but its finish date is marked unknown. Under the chart, Stride estimates how long your open tasks would take at the pace of the last four full weeks, if nothing new came in. It needs two weeks and three finished tasks to go on. Search or filter first to see one person or label. Deleted tasks aren't counted.
 
 ## Task map
 

@@ -4,6 +4,8 @@
 
 ### Improved
 
+- Finished by week shows each task’s recorded time next to its title, without treating an estimate as logged time.
+
 - Selected tasks show their total logged time separately from estimates, including completed tasks.
 
 - Sort list tasks by most time logged, with unlogged tasks last.

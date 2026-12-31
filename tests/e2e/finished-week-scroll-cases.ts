@@ -51,6 +51,9 @@ export async function finishedWeekScroll(board: Page, phone: boolean) {
   await expect(list.getByRole('listitem')).toHaveCount(18)
   await expect(list.getByRole('listitem').first()).toHaveText(/^Week 2 task /)
   await expect(dialog.getByText('1h 15m logged on 2/18 tasks', { exact: true })).toBeVisible()
+  await expect(list.getByRole('button', { name: 'Week 2 task 0 45m logged Date unknown', exact: true })).toBeVisible()
+  await expect(list.getByRole('button', { name: 'Week 2 task 1 30m logged Date unknown', exact: true })).toBeVisible()
+  await expect(list.getByRole('button', { name: 'Week 2 task 2 Date unknown', exact: true })).toBeVisible()
   const before = await bottom()
   // Reselecting the same week leaves the reader's position alone.
   await act(earlier)
@@ -62,6 +65,8 @@ export async function finishedWeekScroll(board: Page, phone: boolean) {
   await expect(list.getByRole('listitem').first()).toHaveText(/^Week 1 task /)
   await expect(dialog.getByText('45m logged on 1/18 tasks', { exact: true })).toBeVisible()
   await expect(dialog.getByText('1h 15m logged on 2/18 tasks', { exact: true })).toHaveCount(0)
+  await expect(list.getByRole('button', { name: 'Week 1 task 0 45m logged Date unknown', exact: true })).toBeVisible()
+  await expect(list.getByRole('button', { name: 'Week 1 task 1 Date unknown', exact: true })).toBeVisible()
   await expect.poll(offset).toBe(0)
   if (!phone) await expect(later).toBeFocused()
 

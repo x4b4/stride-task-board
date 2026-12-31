@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { localWeekStart } from '../../lib/calendar'
+import { parseDescription } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { formatEstimate } from '../../lib/duration'
 import { finishedLoggedTime, finishedWeeks, timeLeft, weekStarts, WEEKS } from '../../lib/finishedWeeks'
@@ -88,18 +89,24 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
                 )}
               </div>
               <ul ref={list} className="scrollbar-thin -mx-2 mt-1 max-h-[32vh] overflow-y-auto">
-                {selected.map(({ task, at, recorded }) => (
-                  <li key={task.id}>
-                    <button type="button" onClick={() => onOpenTask(task.id)} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 pointer-coarse:min-h-11">
-                      <span className="min-w-0 text-[14px] leading-snug break-words">{task.title}</span>
-                      {recorded ? (
-                        <time dateTime={at} className="shrink-0 text-[12.5px] text-ink-2 tabular">
-                          <span className="sr-only">Finished </span>{format(new Date(at), 'MMM d')}
-                        </time>
-                      ) : <span className="shrink-0 text-[12.5px] text-ink-2">Date unknown</span>}
-                    </button>
-                  </li>
-                ))}
+                {selected.map(({ task, at, recorded }) => {
+                  const spent = parseDescription(task.description).spent
+                  return (
+                    <li key={task.id}>
+                      <button type="button" onClick={() => onOpenTask(task.id)} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 pointer-coarse:min-h-11">
+                        <span className="min-w-0 text-[14px] leading-snug break-words">
+                          {task.title}
+                          {spent !== undefined && <span className="block text-[12.5px] text-ink-2 tabular">{formatEstimate(spent)} logged</span>}
+                        </span>
+                        {recorded ? (
+                          <time dateTime={at} className="shrink-0 text-[12.5px] text-ink-2 tabular">
+                            <span className="sr-only">Finished </span>{format(new Date(at), 'MMM d')}
+                          </time>
+                        ) : <span className="shrink-0 text-[12.5px] text-ink-2">Date unknown</span>}
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
               {selected.length === 0 && <p className="mt-1 py-2 text-[14px] text-ink-2">{finished.isPending ? 'Loading…' : 'Nothing finished.'}</p>}
             </section>
