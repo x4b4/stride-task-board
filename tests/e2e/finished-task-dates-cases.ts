@@ -22,7 +22,7 @@ export async function finishedTaskDates(board: Page, phone: boolean) {
       updated_at: new Date().toISOString(), position: 100,
     })
     store.tasks.push(task('finished-created', 'Date example: added done', createdAt),
-      task('finished-moved', title, new Date(moved.getTime() - 864e5 * 28).toISOString()),
+      { ...task('finished-moved', title, new Date(moved.getTime() - 864e5 * 28).toISOString()), description: 'Takes 2h\n\nSpent 1h 15m' },
       task('finished-unknown', 'Date example: history missing', createdAt))
     store.activity.push(
       { id: 'created-done', task_id: 'finished-created', kind: 'created', meta: { status: 'done' }, created_at: createdAt },
@@ -46,7 +46,7 @@ export async function finishedTaskDates(board: Page, phone: boolean) {
   await expect(rows).toHaveCount(3)
   const movedRow = rows.filter({ hasText: title })
   const movedButton = movedRow.getByRole('button')
-  await expect(movedButton).toHaveAccessibleName(`${title} Finished ${movedDay}`)
+  await expect(movedButton).toHaveAccessibleName(`${title} 1h 15m logged Finished ${movedDay}`)
   await expect(movedRow.locator('time')).toHaveAttribute('datetime', movedAt)
   await expect(movedRow.locator('time')).toHaveText(`Finished ${movedDay}`)
   const createdRow = rows.filter({ hasText: 'Date example: added done' })
