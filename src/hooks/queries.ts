@@ -774,7 +774,8 @@ export function useAddComment(taskId: string) {
         cur?.map((t) => (t.id === taskId ? { ...t, comment_count: t.comment_count + 1 } : t)),
       )
     },
-    onError: (e) => toast.error('Couldn’t post comment', { description: errorText(e) }),
+    // Keep the comment box and retry button clear even on a short screen.
+    onError: (e) => toast.error('Couldn’t post comment', { description: errorText(e), position: 'top-right' }),
   })
 }
 
