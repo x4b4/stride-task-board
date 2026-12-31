@@ -27,6 +27,7 @@ export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
   const choices = ordered.filter((t) => !skipped.includes(t.id))
   const picked = minutes === undefined ? [] : whatFits(choices, minutes)
   const total = picked.reduce((sum, t) => sum + minutesFor(t), 0)
+  const remaining = minutes === undefined ? 0 : minutes - total
   const list = useRef<HTMLUListElement>(null)
   const restore = useRef<HTMLButtonElement>(null)
   const start = useRef<HTMLButtonElement>(null)
@@ -104,7 +105,7 @@ export function WhatNowDialog({ tasks, waiting, onStart, onClose }: Props) {
         </ul>
         <div className="mt-4 flex min-h-9 flex-wrap items-center justify-between gap-2">
           <p id="what-now-summary" role="status" className="min-w-0 flex-1 text-[13px] text-ink-2 tabular">
-            {minutes === undefined ? `Enter 1–${MAX_FREE_TIME} minutes.` : picked.length > 0 ? `${picked.length} ${picked.length === 1 ? 'task' : 'tasks'} · ${formatEstimate(total)}` : choices.length > 0 ? 'Nothing fits. Try more time.' : 'Nothing left to pick.'}
+            {minutes === undefined ? `Enter 1–${MAX_FREE_TIME} minutes.` : picked.length > 0 ? `${picked.length} ${picked.length === 1 ? 'task' : 'tasks'} · ${formatEstimate(total)}${remaining > 0 ? ` · ${formatEstimate(remaining)} left` : ''}` : choices.length > 0 ? 'Nothing fits. Try more time.' : 'Nothing left to pick.'}
           </p>
           {minutes !== undefined && skipped.length > 0 && (
             <Button ref={restore} variant={picked.length ? 'ghost' : 'secondary'} className="pointer-coarse:h-11" onClick={(event) => {

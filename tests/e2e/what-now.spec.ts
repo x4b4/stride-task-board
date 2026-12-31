@@ -12,11 +12,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(dialog.getByRole('button', { name: '1h', exact: true })).toBeFocused()
     // The overdue bug needs 1h 30m, so it only appears once there is time for it.
     await expect(dialog.getByText('Fix drag flicker in Safari')).toHaveCount(0)
-    await expect(dialog.getByRole('status')).toHaveText('2 tasks · 50m')
+    await expect(dialog.getByRole('status')).toHaveText('2 tasks · 50m · 10m left')
     await dialog.getByRole('button', { name: '2h', exact: true }).press('Enter')
     await expect(rows.first()).toContainText('Fix drag flicker in Safari')
     await expect(rows.first()).toContainText('1h 30m')
-    await expect(dialog.getByRole('status')).toHaveText('2 tasks · 1h 55m')
+    await expect(dialog.getByRole('status')).toHaveText('2 tasks · 1h 55m · 5m left')
     // This one waits on another task.
     await expect(dialog.getByText('Let people reorder labels')).toHaveCount(0)
     expect((await new AxeBuilder({ page: board }).include('[role=dialog]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([])
@@ -45,7 +45,7 @@ test('what now follows the search, says when nothing fits, and gives focus back'
   await expect(dialog.getByRole('status')).toHaveText('Nothing fits. Try more time.')
   await expect(dialog.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0)
   await dialog.getByRole('button', { name: '4h', exact: true }).click()
-  await expect(dialog.getByRole('status')).toHaveText('1 task · 1h 30m')
+  await expect(dialog.getByRole('status')).toHaveText('1 task · 1h 30m · 2h 30m left')
   await dialog.getByRole('button', { name: /^Not / }).press('Enter')
   await expect(dialog.getByRole('status')).toHaveText('Nothing left to pick.')
   await dialog.getByRole('button', { name: 'Start again' }).click()

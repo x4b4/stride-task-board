@@ -2,6 +2,10 @@
 
 ## 2.1.0 (December 2026)
 
+### Improved
+
+- What now? shows how much of your chosen time is left after the suggested tasks.
+
 ### Fixed
 
 - Cards are tidier. Near dates leave out the year, even across New Year, and phone cards lose the gap under short titles.
