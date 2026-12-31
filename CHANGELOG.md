@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- Releasing a list row after cancelling a drag no longer opens the task.
+
 - Cards are tidier. Near dates leave out the year, even across New Year, and phone cards lose the gap under short titles.
 
 - Selecting another week in Finished by week starts at the first completed task instead of keeping the previous list’s scroll position.

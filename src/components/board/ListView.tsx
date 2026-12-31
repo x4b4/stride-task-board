@@ -94,6 +94,7 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
   const deleteTasks = useDeleteTasks()
 
   const [dragged, setDragged] = useState<Dragged | null>(null)
+  const cancelledRow = useRef<string | null>(null)
   /** Where on the row it was picked up. */
   const [grip, setGrip] = useState({ x: 0, y: 0 })
   const moveToGroup = useMoveToGroup()
@@ -195,7 +196,22 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
   }
 
   return (
-    <div ref={listRef} className="scrollbar-thin h-full overflow-y-auto px-4 pb-6 sm:px-6">
+    <div
+      ref={listRef}
+      className="scrollbar-thin h-full overflow-y-auto px-4 pb-6 sm:px-6"
+      onPointerDownCapture={() => { cancelledRow.current = null }}
+      onClickCapture={(event) => {
+        // Escape can cancel the drag while the pointer is still held down.
+        // Its eventual release may click the row after the sensor stops
+        // suppressing clicks. A new press and keyboard clicks are intentional.
+        const targetRow = (event.target as Element).closest('[data-row]')?.getAttribute('data-row')
+        if (event.detail > 0 && cancelledRow.current !== null && targetRow === cancelledRow.current) {
+          cancelledRow.current = null
+          event.preventDefault()
+          event.stopPropagation()
+        }
+      }}
+    >
       {selecting && (
         <SelectionBar
           selected={selected}
@@ -254,7 +270,10 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
           if (at && box) setGrip({ x: at.x - box.left, y: at.y - box.top })
           setDragged((active.data.current as Dragged | undefined) ?? null)
         }}
-        onDragCancel={() => setDragged(null)}
+        onDragCancel={({ active }) => {
+          cancelledRow.current = String(active.id)
+          setDragged(null)
+        }}
         onDragEnd={({ over }) => {
           setDragged(null)
           const group = over && allGroups.find((g) => g.key === String(over.id).replace(EMPTY, ''))
