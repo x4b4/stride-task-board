@@ -1,4 +1,4 @@
-import { CalendarDays, ChartNoAxesColumnIncreasing, Timer } from 'lucide-react'
+import { CalendarDays, ChartNoAxesColumnIncreasing, Clock, Timer } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { MAX_LIMIT, parseLimit } from '../../lib/columnLimits'
@@ -9,6 +9,7 @@ const SORT_BY: { sort: Sort; name: string; icon: ReactNode }[] = [
   { sort: 'due', name: 'due date', icon: <CalendarDays className="size-4" /> },
   { sort: 'priority', name: 'priority', icon: <ChartNoAxesColumnIncreasing className="size-4" /> },
   { sort: 'shortest', name: 'time needed', icon: <Timer className="size-4" /> },
+  { sort: 'logged', name: 'logged time', icon: <Clock className="size-4" /> },
 ]
 
 /** The number beside a column's name. Click it to set the most tasks the column should hold, or to sort them. */
