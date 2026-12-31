@@ -1,4 +1,4 @@
-import type { AvailabilityFilter, ChecklistFilter, DueFilter, Priority, Status, TimeFilter } from './types'
+import type { AvailabilityFilter, ChecklistFilter, DueFilter, LoggedFilter, Priority, Status, TimeFilter } from './types'
 
 export const STATUS_META: Record<Status, { label: string; color: string; hint: string }> = {
   todo: { label: 'To Do', color: '#77829B', hint: 'Ideas and work that is ready to pick up.' },
@@ -25,6 +25,7 @@ export const AVAILABILITY_LABELS: Record<AvailabilityFilter, string> = { ready: 
 
 export const CHECKLIST_LABELS: Record<ChecklistFilter, string> = { open: 'Open steps', complete: 'All checked', none: 'No checklist' }
 export const TIME_LABELS: Record<TimeFilter, string> = { short: '30 minutes or less', medium: '30 minutes to 2 hours', long: 'Over 2 hours', none: 'No time set' }
+export const LOGGED_LABELS: Record<LoggedFilter, string> = { logged: 'Has logged time', unlogged: 'No logged time' }
 
 /** Palette for team members and labels. Each is dark enough for white initials (4.5:1 or better). */
 export const SWATCHES = [

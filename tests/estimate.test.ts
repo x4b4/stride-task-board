@@ -79,6 +79,17 @@ describe('finding tasks by time needed', () => {
     expect(activeFilterCount({ ...EMPTY_FILTERS, time: ['short', 'none'] })).toBe(2)
     expect(isFiltering({ ...EMPTY_FILTERS, time: ['short'] })).toBe(true)
   })
+  it('filters recorded time independently from estimates and status', () => {
+    const records = [task('only-estimate','Takes 2h'), task('only-log','Spent 45m'),
+      {...task('both','Takes 30m\nSpent 1h'),status:'done' as const}, task('literal','```text\nSpent 3h\n```')]
+    const ids = (filters: Partial<typeof EMPTY_FILTERS>) => records.filter(t => matchesFilters(t, {...EMPTY_FILTERS,...filters}, new Map())).map(t=>t.id)
+    expect(ids({logged:['logged']})).toEqual(['only-log','both'])
+    expect(ids({logged:['unlogged']})).toEqual(['only-estimate','literal'])
+    expect(ids({logged:['logged'],time:['none']})).toEqual(['only-log'])
+    expect(ids({logged:['logged','unlogged'],time:['short']})).toEqual(['both'])
+    expect(ids({logged:['logged'],statuses:['done']})).toEqual(['both'])
+    expect(activeFilterCount({...EMPTY_FILTERS,logged:['logged'],time:['short']})).toBe(2)
+  })
   it('sorts shortest first, with no time last', () => {
     expect(sortTasks(tasks, 'shortest').map((t) => t.id)).toEqual(['quick', 'half', 'over', 'two', 'long', 'none'])
   })

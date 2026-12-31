@@ -3,6 +3,14 @@ import { addSavedFilter, parseSavedFilters, readSavedFilters, removeSavedFilter,
 import { EMPTY_FILTERS, UNLABELLED } from '../src/lib/types'
 
 describe('saved filters', () => {
+  it('keeps logged time presets distinct and migrates older filters', () => {
+    const { logged: _missing, ...old } = {...EMPTY_FILTERS, search: 'plan'}
+    const read = (filters: object) => parseSavedFilters(JSON.stringify([{name:'A',filters}]))[0]?.filters
+    expect(read(old)).toEqual({...EMPTY_FILTERS,search:'plan'})
+    expect(read({...EMPTY_FILTERS,logged:['logged','logged']})).toEqual({...EMPTY_FILTERS,logged:['logged']})
+    expect(read({...EMPTY_FILTERS,logged:['bad']})).toBeUndefined()
+    expect(sameFilters({...EMPTY_FILTERS,logged:['logged']},EMPTY_FILTERS)).toBe(false)
+  })
   it('round trips a named combination without losing search or facets', () => {
     const entry = { name: 'This week', filters: { ...EMPTY_FILTERS, search: 'release', statuses: ['todo'], availability: ['ready'], due: ['soon'], priorities: ['high'], labelIds: ['bug'], memberIds: ['mia'] } }
     expect(parseSavedFilters(JSON.stringify([entry]))).toEqual([entry])

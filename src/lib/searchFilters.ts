@@ -1,11 +1,11 @@
-import { AVAILABILITY_LABELS, CHECKLIST_LABELS, DUE_META, PRIORITY_META, STATUS_META, TIME_LABELS } from './constants'
+import { AVAILABILITY_LABELS, CHECKLIST_LABELS, DUE_META, LOGGED_LABELS, PRIORITY_META, STATUS_META, TIME_LABELS } from './constants'
 import { findExactName } from './nameList'
 import { findByName, markedWords, slug } from './quickAdd'
 import { normalizeSearch } from './taskSearch'
-import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type Filters, type Label, type TeamMember } from './types'
+import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, LOGGED_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type Filters, type Label, type TeamMember } from './types'
 
 export interface FilterOption {
-  facet: 'memberIds' | 'labelIds' | 'priorities' | 'due' | 'statuses' | 'availability' | 'checklist' | 'time'
+  facet: 'memberIds' | 'labelIds' | 'priorities' | 'due' | 'statuses' | 'availability' | 'checklist' | 'time' | 'logged'
   id: string
   name: string
   /** The heading it's under in the Filter menu. */
@@ -29,6 +29,7 @@ const allOptions = ({ members, labels }: People): FilterOption[] => [
   ...AVAILABILITY_FILTERS.map((a) => ({ facet: 'availability' as const, id: a, name: AVAILABILITY_LABELS[a], group: 'Availability' })),
   ...CHECKLIST_FILTERS.map((value) => ({ facet: 'checklist' as const, id: value, name: CHECKLIST_LABELS[value], group: 'Checklist' })),
   ...TIME_FILTERS.map((value) => ({ facet: 'time' as const, id: value, name: TIME_LABELS[value], group: 'Time needed' })),
+  ...LOGGED_FILTERS.map((value) => ({ facet: 'logged' as const, id: value, name: LOGGED_LABELS[value], group: 'Logged time' })),
 ]
 
 /** Whether a name, or a later word in it, starts with what was typed. */

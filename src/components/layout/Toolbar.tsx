@@ -1,13 +1,13 @@
 import { Check, Clock, Hourglass, ListChecks, ListFilter, ListTodo, ListX, Menu, PanelLeftOpen, Plus, Search, Timer, X } from 'lucide-react'
 import { forwardRef, useId, useImperativeHandle, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { AVAILABILITY_LABELS, CHECKLIST_LABELS, DUE_META, PRIORITY_META, STATUS_META, TIME_LABELS } from '../../lib/constants'
+import { AVAILABILITY_LABELS, CHECKLIST_LABELS, DUE_META, LOGGED_LABELS, PRIORITY_META, STATUS_META, TIME_LABELS } from '../../lib/constants'
 import { cn } from '../../lib/cn'
 import { activeFilterCount, toggleIn } from '../../lib/filters'
 import { finishedFilter, suggestFilters, withFilter, type FilterOption } from '../../lib/searchFilters'
 import { matchesWords, normalizeSearch } from '../../lib/taskSearch'
 import { BOARD_NAME_KEY, DEFAULT_BOARD_NAME, prefs } from '../../lib/storage'
 import { VIEW_META, VIEWS, type View } from '../../lib/views'
-import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, EMPTY_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type AvailabilityFilter, type ChecklistFilter, type DueFilter, type Filters, type Label, type Priority, type Status, type TeamMember, type TimeFilter } from '../../lib/types'
+import { AVAILABILITY_FILTERS, CHECKLIST_FILTERS, DUE_FILTERS, EMPTY_FILTERS, LOGGED_FILTERS, PRIORITIES, STATUSES, TIME_FILTERS, UNASSIGNED, UNLABELLED, type AvailabilityFilter, type ChecklistFilter, type DueFilter, type Filters, type Label, type LoggedFilter, type Priority, type Status, type TeamMember, type TimeFilter } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { PriorityIcon } from '../ui/Badges'
 import { Button, IconButton, Kbd } from '../ui/Button'
@@ -49,7 +49,7 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
     },
   }), [])
   const count = activeFilterCount(filters)
-  const toggle = <K extends 'statuses' | 'availability' | 'checklist' | 'time' | 'due' | 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) =>
+  const toggle = <K extends 'statuses' | 'availability' | 'checklist' | 'time' | 'logged' | 'due' | 'priorities' | 'labelIds' | 'memberIds'>(key: K, id: Filters[K][number]) =>
     onFiltersChange({ ...filters, [key]: toggleIn(filters[key] as string[], id) })
 
   return (
@@ -128,6 +128,13 @@ export const Toolbar = forwardRef<SearchHandle, ToolbarProps>(function Toolbar(
               {TIME_FILTERS.map((value) => (
                 <CheckRow key={value} checked={filters.time.includes(value)} onChange={() => toggle('time', value)}>
                   <TimeFilterIcon value={value} /> {TIME_LABELS[value]}
+                </CheckRow>
+              ))}
+            </FilterGroup>
+            <FilterGroup title="Logged time">
+              {LOGGED_FILTERS.map((value) => (
+                <CheckRow key={value} checked={filters.logged.includes(value)} onChange={() => toggle('logged', value)}>
+                  <LoggedFilterIcon value={value} /> {LOGGED_LABELS[value]}
                 </CheckRow>
               ))}
             </FilterGroup>
@@ -292,11 +299,11 @@ const SearchField = forwardRef<HTMLInputElement, FilterProps & { phone?: boolean
                 role="option"
                 aria-selected={i === active}
                 onClick={() => add(o, rest)}
-                className={cn('flex cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-surface-2', o.facet === 'time'
+                className={cn('flex cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-surface-2', (o.facet === 'time' || o.facet === 'logged')
                   ? 'min-h-8 py-1 pointer-coarse:min-h-11' : 'h-8 pointer-coarse:h-11', i === active && 'bg-surface-2')}
               >
                 <FilterIcon option={o} members={members} labels={labels} />
-                <span className={o.facet === 'time' ? 'min-w-0 leading-tight' : 'truncate'}>{o.name}</span>
+                <span className={(o.facet === 'time' || o.facet === 'logged') ? 'min-w-0 leading-tight' : 'truncate'}>{o.name}</span>
                 <span className="ml-auto shrink-0 text-[12px] text-ink-3">{o.group}</span>
               </li>
             ))}
@@ -312,6 +319,7 @@ function FilterIcon({ option: { facet, id }, members, labels }: { option: Filter
   if (facet === 'availability') return <AvailabilityIcon value={id as AvailabilityFilter} />
   if (facet === 'checklist') return <ChecklistFilterIcon value={id as ChecklistFilter} />
   if (facet === 'time') return <TimeFilterIcon value={id as TimeFilter} />
+  if (facet === 'logged') return <LoggedFilterIcon value={id as LoggedFilter} />
   if (facet === 'due') return <Dot color={DUE_META[id as DueFilter].color} />
   if (facet === 'statuses') return <Dot color={STATUS_META[id as Status].color} />
   if (facet === 'memberIds') {
@@ -370,6 +378,10 @@ const CHECKLIST_ICONS = { open: ListTodo, complete: ListChecks, none: ListX }
 
 function TimeFilterIcon({ value }: { value: TimeFilter }) {
   return <Timer className={cn('mx-px size-3.5 shrink-0 text-ink-3', value === 'none' && 'opacity-40')} aria-hidden />
+}
+
+function LoggedFilterIcon({ value }: { value: LoggedFilter }) {
+  return <Clock className={cn('mx-px size-3.5 shrink-0 text-ink-3', value === 'unlogged' && 'opacity-40')} aria-hidden />
 }
 
 function ChecklistFilterIcon({ value }: { value: ChecklistFilter }) {
@@ -523,6 +535,12 @@ function ActiveFilterChips({ filters, onFiltersChange, members, labels }: Filter
       name: TIME_LABELS[value],
       label: <><TimeFilterIcon value={value} /> {TIME_LABELS[value]}</>,
       remove: () => onFiltersChange({ ...filters, time: filters.time.filter((x) => x !== value) }),
+    })),
+    ...filters.logged.map((value) => ({
+      key: `logged-${value}`,
+      name: LOGGED_LABELS[value],
+      label: <><LoggedFilterIcon value={value} /> {LOGGED_LABELS[value]}</>,
+      remove: () => onFiltersChange({ ...filters, logged: filters.logged.filter((x) => x !== value) }),
     })),
     ...filters.due.map((d) => ({
       key: `d-${d}`,
