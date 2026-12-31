@@ -46,3 +46,36 @@ test('drag a list row to another group', async ({ board }) => {
   await expect(row(board, 'Done', 'Weekly digest')).toBeVisible()
   await expect(board.locator('[data-empty-spot]')).toHaveCount(0)
 })
+
+test('releasing a cancelled drag does not open a task', async ({ board }) => {
+  await board.getByRole('button', { name: 'List view' }).click()
+  await board.getByLabel('Group by').selectOption('person')
+  const task = row(board, 'Mia Lopez', 'Design onboarding')
+  const title = task.getByRole('button', { name: 'Design onboarding empty states', exact: true })
+  await pickUp(board, task)
+  await expect(task).toHaveClass(/opacity-40/)
+  await board.keyboard.press('Escape')
+  await expect(task).not.toHaveClass(/opacity-40/)
+  // A person can keep holding the button after pressing Escape. Release
+  // after dnd-kit's short click suppression has expired.
+  await board.waitForTimeout(150)
+  await board.mouse.up()
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+  await expect(task).toBeVisible()
+
+  // The next intentional mouse or keyboard activation still opens the task.
+  await title.click()
+  await expect(board.getByRole('dialog')).toBeVisible()
+  await board.keyboard.press('Escape')
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+  await title.press('Enter')
+  await expect(board.getByRole('dialog')).toBeVisible()
+  await board.keyboard.press('Escape')
+  await expect(board.getByRole('dialog')).toHaveCount(0)
+
+  // Another drag is still possible, and moves the same row normally.
+  await pickUp(board, task)
+  await dropOn(board, group(board, 'Leo Park'))
+  await expect(row(board, 'Leo Park', 'Design onboarding')).toBeVisible()
+  await expect(task).toHaveCount(0)
+})
