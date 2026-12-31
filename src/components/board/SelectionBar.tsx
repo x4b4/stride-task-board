@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 import { countTasks, type BulkChange, type DueShift } from '../../lib/bulk'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { formatDue, inDays } from '../../lib/dates'
+import { formatEstimate } from '../../lib/duration'
+import { loggedTime } from '../../lib/estimate'
 import { shareLink, TOO_LONG } from '../../lib/shareLink'
 import { matchesWords, normalizeSearch } from '../../lib/taskSearch'
 import { PRIORITIES, STATUSES, type Label, type Task, type TeamMember } from '../../lib/types'
@@ -41,6 +43,8 @@ interface SelectionBarProps {
 export function SelectionBar({ selected, total, members, labels, selectAllRef, onSelectAll, onChange, onFocus, onExport, onDelete, onClose }: SelectionBarProps) {
   const count = selected.length
   const none = count === 0
+  const logged = loggedTime(selected)
+  const loggedLabel = `${formatEstimate(logged.minutes)} logged on ${logged.logged} of ${count} selected ${count === 1 ? 'task' : 'tasks'}`
   const open = selected.filter((t) => t.status !== 'done').map((t) => t.id)
   const setDue = (due: string | null) => onChange({ due_date: due }, due ? `due ${formatDue(due)}` : 'without a due date')
   const [manualShare, setManualShare] = useState<{ url: string; notice: string; opener?: HTMLButtonElement } | null>(null)
@@ -86,6 +90,12 @@ export function SelectionBar({ selected, total, members, labels, selectAllRef, o
         <span role="status" className="tabular whitespace-nowrap">{none ? 'Select tasks' : `${count} selected`}</span>
         <OpenWorkload tasks={selected} className="shrink-0 border-l border-line pl-2.5" />
       </label>
+      {logged.logged > 0 && (
+        <span role="img" aria-label={loggedLabel} title={loggedLabel}
+          className="min-w-0 border-l border-line px-2.5 text-[12px] font-medium text-ink-2 tabular">
+          {formatEstimate(logged.minutes)} logged{logged.logged < count && ` (${logged.logged}/${count})`}
+        </span>
+      )}
       <Menu icon={<CircleDashed className="size-3.5" />} label="Status" disabled={none}>
         {(close) =>
           STATUSES.map((s) => (

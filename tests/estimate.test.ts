@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseDescription, putStepBack, serializeDescription, takeStep, toggleChecklistItem } from '../src/lib/checklist'
 import { formatEstimate, formatHours, parseEstimate } from '../src/lib/duration'
-import { timeFilterOf, totalEstimate, withEstimate } from '../src/lib/estimate'
+import { loggedTime, timeFilterOf, totalEstimate, withEstimate } from '../src/lib/estimate'
 import { activeFilterCount, isFiltering, matchesFilters } from '../src/lib/filters'
 import { parseQuickAdd, quickAddEstimate } from '../src/lib/quickAdd'
 import { nextTask, withRepeat } from '../src/lib/repeat'
@@ -44,6 +44,12 @@ describe('estimates', () => {
   })
   it('adds up, counting tasks without one as nothing', () => {
     expect(totalEstimate([{ description: full }, { description: null }, { description: 'Takes 45m' }])).toBe(135)
+  })
+  it('totals logged time separately from estimates and ignores missing logs and code examples', () => {
+    const tasks = ['Takes 2h', 'Spent 45m', 'Takes 15m\n\nSpent 1h 30m', null, '```\nSpent 5h\n```'].map(description => ({ description }))
+    expect(loggedTime(tasks)).toEqual({ minutes: 135, logged: 2 })
+    expect(loggedTime(tasks.filter((_, index) => index === 0 || index === 3))).toEqual({ minutes: 0, logged: 0 })
+    expect(loggedTime([])).toEqual({ minutes: 0, logged: 0 })
   })
   it('is understood by quick add and pasted lists', () => {
     const people = { members: [], labels: [] }

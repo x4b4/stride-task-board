@@ -1,5 +1,5 @@
 import { addWeeks, startOfWeek } from 'date-fns'
-import { parseDescription } from './checklist'
+import { loggedTime } from './estimate'
 import type { WeekStart } from './calendar'
 import type { Task } from './types'
 
@@ -23,15 +23,7 @@ export function finishedWeeks<T extends { task: Task; at: string }>(finished: re
 
 /** Total time recorded on these completed tasks, not time worked during their finish week. */
 export function finishedLoggedTime(entries: readonly { task: Pick<Task, 'description'> }[]): { minutes: number; logged: number } {
-  let minutes = 0
-  let logged = 0
-  for (const { task } of entries) {
-    const spent = parseDescription(task.description).spent
-    if (spent === undefined) continue
-    minutes += spent
-    logged++
-  }
-  return { minutes, logged }
+  return loggedTime(entries.map(({ task }) => task))
 }
 
 const PACE_WEEKS = 4

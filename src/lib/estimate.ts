@@ -38,3 +38,16 @@ export function openWorkload(tasks: readonly Pick<Task, 'status' | 'description'
   }
   return { minutes, estimated, unestimated }
 }
+
+/** Actual lifetime time recorded on these tasks, including completed ones. */
+export function loggedTime(tasks: readonly Pick<Task, 'description'>[]): { minutes: number; logged: number } {
+  let minutes = 0
+  let logged = 0
+  for (const task of tasks) {
+    const spent = parseDescription(task.description).spent
+    if (spent === undefined) continue
+    minutes += spent
+    logged++
+  }
+  return { minutes, logged }
+}
