@@ -76,6 +76,18 @@ describe('finding tasks by time needed', () => {
   it('sorts shortest first, with no time last', () => {
     expect(sortTasks(tasks, 'shortest').map((t) => t.id)).toEqual(['quick', 'half', 'over', 'two', 'long', 'none'])
   })
+  it('sorts actual logged time, not estimates, with unlogged tasks last and board order for ties', () => {
+    const logged = [
+      task('estimated', 'Takes 4h', 1),
+      task('longest', 'Spent 2h', 7),
+      task('same-later', 'Takes 15m\n\nSpent 45m', 5),
+      task('none', null, 2),
+      task('same-earlier', 'Spent 45m', 3),
+      task('short', 'Takes 8h\n\nSpent 5m', 4),
+    ]
+    expect(sortTasks(logged, 'logged').map(t => t.id)).toEqual(['longest', 'same-earlier', 'same-later', 'short', 'estimated', 'none'])
+    expect(logged.map(t => t.id)).toEqual(['estimated', 'longest', 'same-later', 'none', 'same-earlier', 'short'])
+  })
   it('saves the choice, and filters saved before it still open', () => {
     const { time: _missing, ...older } = { ...EMPTY_FILTERS, search: 'plan' }
     const read = (filters: object) => parseSavedFilters(JSON.stringify([{ name: 'A', filters }]))[0]?.filters
