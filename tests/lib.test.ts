@@ -507,6 +507,21 @@ describe('changing several tasks', () => {
     expect(sort([{ ...column[0], position: 5 }, { ...column[2], position: 5 }], 'due')).toEqual([['later', { position: 5 + 1024 }]])
   })
 
+  it('sorts a column by actual logged minutes, not estimates, and only changes positions', () => {
+    const column = [
+      task({ id: 'estimated', position: 10, description: 'Takes 5h' }),
+      task({ id: 'short', position: 20, description: 'Spent 30m' }),
+      task({ id: 'long', position: 30, description: 'Spent 2h' }),
+      task({ id: 'tie', position: 40, description: 'Takes 15m\n\nSpent 2h' }),
+    ]
+    const other = task({ id: 'other', status: 'in_progress', position: 10, description: 'Spent 9h' })
+    const edits = bulkEdits(column, { sortBy: 'logged' }, [...column, other])
+    expect(edits.map(({ task, patch }) => [task.id, patch])).toEqual([
+      ['long', { position: 10 }], ['tie', { position: 20 }], ['short', { position: 30 }], ['estimated', { position: 40 }],
+    ])
+    expect(edits.map(undoOf)).toEqual([{ position: 30 }, { position: 40 }, { position: 20 }, { position: 10 }])
+  })
+
   it('moves tasks to the top of the column in the order given, and skips ones already there', () => {
     const edits = bulkEdits([a, b, c], { status: 'done' }, all)
     expect(edits.map((e) => [e.task.id, e.patch.status])).toEqual([['a', 'done'], ['b', 'done']])

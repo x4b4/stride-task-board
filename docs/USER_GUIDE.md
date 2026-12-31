@@ -62,7 +62,7 @@ If an unfinished task has the same title, Stride says **Already on your board**.
 
 **Fold a column:** click its name to shrink it to a strip, and click the strip to open it. You can still drop cards on it. Search and filters open every column while you use them. This browser remembers it.
 
-**Sort a column:** click the number beside its name, then **Sort by due date**, **priority** or **time needed**. It happens once, so you can still drag cards anywhere after. Undo puts them back.
+**Sort a column:** click the number beside its name, then **Sort by due date**, **priority**, **time needed** or **logged time** (most recorded minutes first, unlogged last). It happens once, so you can still drag cards anywhere after. Undo puts them back.
 
 **Limit a column:** click the number beside its name and type the most tasks it should hold. The number turns red when there are more, but nothing stops you adding them. Clear the box to remove the limit. Limits are remembered in this browser only.
 
