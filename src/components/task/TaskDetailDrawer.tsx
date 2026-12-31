@@ -1,11 +1,12 @@
 import { format } from 'date-fns'
 import { ArrowRight, ChevronDown, Copy, ExternalLink, Pencil, Timer, Trash2, Workflow, X } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useActivity, useAddComment, useBulkUpdate, useComments, useDeleteComment, useDeleteTasks, useDuplicateTask, useLabels, useMembers, useStepToTask, useTasks, useUpdateTask } from '../../hooks/queries'
 import { activityFeed } from '../../lib/activityFeed'
 import { PRIORITY_META, STATUS_META } from '../../lib/constants'
 import { changeDescription, parseDescription, serializeDescription, type ChecklistItem } from '../../lib/checklist'
+import { createCommentDraftStore } from '../../lib/commentDrafts'
 import { datesInOrder, dueBefore } from '../../lib/dateOrder'
 import { formatDue, timeAgo } from '../../lib/dates'
 import { linksIn } from '../../lib/linkify'
@@ -358,20 +359,20 @@ function CommentRow({ comment, onDelete }: { comment: Comment; onDelete: () => v
   )
 }
 
-/** Unposted comments by task, so closing the panel doesn't lose them. */
-const commentDrafts = new Map<string, string>()
+/** One draft and one pending post per task, even across drawer visits. */
+const commentDrafts = createCommentDraftStore()
 
 function CommentComposer({ taskId }: { taskId: string }) {
-  const [body, setBodyState] = useState(() => commentDrafts.get(taskId) ?? '')
-  const setBody = (text: string) => {
-    setBodyState(text)
-    commentDrafts.set(taskId, text)
-  }
+  const { body, pending } = useSyncExternalStore(commentDrafts.subscribe, () => commentDrafts.get(taskId))
   const add = useAddComment(taskId)
   const submit = () => {
-    const text = body.trim()
-    if (!text || add.isPending) return
-    add.mutate(text, { onSuccess: () => setBody('') })
+    const post = commentDrafts.start(taskId)
+    if (!post) return
+    // Unlike a per-observer mutate callback, this settles even after unmount.
+    void add.mutateAsync(post.body).then(
+      () => commentDrafts.finish(taskId, post, true),
+      () => commentDrafts.finish(taskId, post, false),
+    )
   }
   return (
     <div className="shrink-0 border-t border-line p-3">
@@ -380,7 +381,7 @@ function CommentComposer({ taskId }: { taskId: string }) {
           value={body}
           rows={2}
           maxLength={2000}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => commentDrafts.edit(taskId, e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault()
@@ -396,8 +397,8 @@ function CommentComposer({ taskId }: { taskId: string }) {
             <Kbd>{MOD}</Kbd>
             <Kbd>↵</Kbd>
           </span>
-          <Button size="sm" variant="primary" onClick={submit} disabled={!body.trim() || add.isPending}>
-            {add.isPending ? 'Posting…' : 'Comment'}
+          <Button size="sm" variant="primary" onClick={submit} disabled={!body.trim() || !!pending}>
+            {pending ? 'Posting…' : 'Comment'}
           </Button>
         </div>
       </div>
