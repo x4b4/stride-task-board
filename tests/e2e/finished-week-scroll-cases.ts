@@ -19,6 +19,7 @@ export async function finishedWeekScroll(board: Page, phone: boolean) {
           created_at: at,
           updated_at: at,
           position: 100 + row,
+          description: row === 0 ? 'Spent 45m' : row === 1 && week === 2 ? 'Spent 30m' : 'Takes 2h',
         })
       }
     }
@@ -49,6 +50,7 @@ export async function finishedWeekScroll(board: Page, phone: boolean) {
   await expect(earlier).toHaveAttribute('aria-pressed', 'true')
   await expect(list.getByRole('listitem')).toHaveCount(18)
   await expect(list.getByRole('listitem').first()).toHaveText(/^Week 2 task /)
+  await expect(dialog.getByText('1h 15m logged on 2/18 tasks', { exact: true })).toBeVisible()
   const before = await bottom()
   // Reselecting the same week leaves the reader's position alone.
   await act(earlier)
@@ -58,6 +60,8 @@ export async function finishedWeekScroll(board: Page, phone: boolean) {
   await expect(later).toHaveAttribute('aria-pressed', 'true')
   await expect(list.getByRole('listitem')).toHaveCount(18)
   await expect(list.getByRole('listitem').first()).toHaveText(/^Week 1 task /)
+  await expect(dialog.getByText('45m logged on 1/18 tasks', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('1h 15m logged on 2/18 tasks', { exact: true })).toHaveCount(0)
   await expect.poll(offset).toBe(0)
   if (!phone) await expect(later).toBeFocused()
 
@@ -66,6 +70,7 @@ export async function finishedWeekScroll(board: Page, phone: boolean) {
   await act(earlier)
   await expect(earlier).toHaveAttribute('aria-pressed', 'true')
   await expect(list.getByRole('listitem').first()).toHaveText(/^Week 2 task /)
+  await expect(dialog.getByText('1h 15m logged on 2/18 tasks', { exact: true })).toBeVisible()
   await expect.poll(offset).toBe(0)
   if (!phone) await expect(earlier).toBeFocused()
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)

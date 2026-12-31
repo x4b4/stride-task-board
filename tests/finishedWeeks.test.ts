@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { finishedWeeks, timeLeft, weekStarts, WEEKS } from '../src/lib/finishedWeeks'
+import { finishedLoggedTime, finishedWeeks, timeLeft, weekStarts, WEEKS } from '../src/lib/finishedWeeks'
 import type { Task } from '../src/lib/types'
 
 const now = new Date(2026, 11, 23, 10) // a Wednesday
@@ -24,6 +24,13 @@ describe('finished by week', () => {
   it('keeps the recorded day and provenance on each entry', () => {
     const entry = { ...done('known', now), recorded: true }
     expect(finishedWeeks([entry], weekStarts(1, now)).at(-1)).toEqual([entry])
+  })
+  it('totals actual time only, leaving missing estimates and spent time distinct', () => {
+    const entries = ['Spent 45m', 'Takes 2h', 'Takes 1h\nSpent 1h 30m', null, '```\nSpent 5h\n```']
+      .map((description) => ({ task: { description } }))
+    expect(finishedLoggedTime(entries)).toEqual({ minutes: 135, logged: 2 })
+    expect(finishedLoggedTime(entries.filter((_, index) => index === 1 || index === 3))).toEqual({ minutes: 0, logged: 0 })
+    expect(finishedLoggedTime([])).toEqual({ minutes: 0, logged: 0 })
   })
   it('gives eight empty weeks for an empty board', () => expect(ids(finishedWeeks([], weekStarts(0, now)))).toEqual(Array(WEEKS).fill('')))
 })
