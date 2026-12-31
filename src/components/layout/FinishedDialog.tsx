@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { localWeekStart } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
-import { finishedWeeks, timeLeft, weekStarts, WEEKS } from '../../lib/finishedWeeks'
+import { formatEstimate } from '../../lib/duration'
+import { finishedLoggedTime, finishedWeeks, timeLeft, weekStarts, WEEKS } from '../../lib/finishedWeeks'
 import type { Task } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
@@ -27,6 +28,8 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
   }, [week])
   const finished = useFinishedSince(tasks, starts[0])
   const weeks = finishedWeeks(finished.data ?? [], starts)
+  const selected = weeks[week]
+  const logged = finishedLoggedTime(selected)
   const most = Math.max(1, ...weeks.map((w) => w.length))
   const open = tasks.filter((t) => t.status !== 'done').length
   const left = finished.data ? timeLeft(open, weeks.map((w) => w.length)) : null
@@ -78,9 +81,14 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
               </p>
             )}
             <section aria-live="polite" className="mt-4">
-              <h3 className="font-display text-[14px] font-bold">{span(week)}</h3>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h3 className="font-display text-[14px] font-bold">{span(week)}</h3>
+                {logged.logged > 0 && (
+                  <p className="text-[12.5px] text-ink-2 tabular">{formatEstimate(logged.minutes)} logged on {logged.logged}/{selected.length} tasks</p>
+                )}
+              </div>
               <ul ref={list} className="scrollbar-thin -mx-2 mt-1 max-h-[32vh] overflow-y-auto">
-                {weeks[week].map(({ task, at, recorded }) => (
+                {selected.map(({ task, at, recorded }) => (
                   <li key={task.id}>
                     <button type="button" onClick={() => onOpenTask(task.id)} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 pointer-coarse:min-h-11">
                       <span className="min-w-0 text-[14px] leading-snug break-words">{task.title}</span>
@@ -93,7 +101,7 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
                   </li>
                 ))}
               </ul>
-              {weeks[week].length === 0 && <p className="mt-1 py-2 text-[14px] text-ink-2">{finished.isPending ? 'Loading…' : 'Nothing finished.'}</p>}
+              {selected.length === 0 && <p className="mt-1 py-2 text-[14px] text-ink-2">{finished.isPending ? 'Loading…' : 'Nothing finished.'}</p>}
             </section>
           </div>
         )}

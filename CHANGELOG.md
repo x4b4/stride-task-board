@@ -4,6 +4,8 @@
 
 ### Improved
 
+- Finished by week shows the total logged time on the selected completed tasks, with the number that have time recorded.
+
 - Log time spent directly in task details, even without using Focus.
 
 - Deleting a comment can be undone.
