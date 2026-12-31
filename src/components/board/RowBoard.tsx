@@ -1,5 +1,6 @@
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDroppable, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core'
 import { getEventCoordinates } from '@dnd-kit/utilities'
+import { useCancelledDragClick } from '../../hooks/useCancelledDragClick'
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useMoveToGroup } from '../../hooks/queries'
@@ -73,6 +74,7 @@ export function RowBoard({ workspaceId, tasks, allTasks, filtered, by, onByChang
     pointer.current = args.pointerCoordinates
     return pointer.current && spotAt(pointer.current) ? [] : pointerWithin(args)
   })
+  const cancelledDrag = useCancelledDragClick('data-row')
   const letGo = () => {
     setDragged(null)
     setSpot(undefined)
@@ -80,7 +82,7 @@ export function RowBoard({ workspaceId, tasks, allTasks, filtered, by, onByChang
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" {...cancelledDrag.capture}>
       {ticked && <BoardSelection tasks={onScreen} ticked={ticked} members={lookups.members} labels={lookups.labels} onTickedChange={onTickedChange} onFocusTasks={onFocusTasks} onExportTasks={onExportTasks} />}
       <div className="shrink-0 px-4 pb-2 sm:px-6">
         <Choice name="Rows" value={by as Rows | 'none'} options={{ ...ROWS, none: 'None' }} onChange={(value) => onByChange(value === 'none' ? undefined : value)} />
@@ -103,7 +105,7 @@ export function RowBoard({ workspaceId, tasks, allTasks, filtered, by, onByChang
           setSpot(next)
           onCarry({ task: dragged.task, over: next })
         }}
-        onDragCancel={letGo}
+        onDragCancel={({ active }) => { cancelledDrag.cancel(String(active.id)); letGo() }}
         onDragEnd={({ over }) => {
           const target = dragged && spotFor(dragged.task)
           letGo()

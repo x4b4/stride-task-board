@@ -20,6 +20,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { getEventCoordinates } from '@dnd-kit/utilities'
+import { useCancelledDragClick } from '../../hooks/useCancelledDragClick'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBulkUpdate } from '../../hooks/queries'
 import { STATUS_META } from '../../lib/constants'
@@ -234,6 +235,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
     onCarry({ task, over: next })
   }
 
+  const cancelledDrag = useCancelledDragClick('data-task')
   const letGo = () => {
     setActiveId(null)
     setDragColumns(null)
@@ -324,7 +326,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
       onDragMove={onDragMove}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
-      onDragCancel={letGo}
+      onDragCancel={({ active }) => { cancelledDrag.cancel(String(active.id)); letGo() }}
       accessibility={{
         announcements: {
           onDragStart: ({ active }) => `Picked up ${taskById.get(String(active.id))?.title ?? 'task'}.`,
@@ -334,7 +336,7 @@ export function Board({ workspaceId, tasks, allTasks, filtered, onOpen, onMenu, 
         },
       }}
     >
-      <div className="flex h-full flex-col">
+      <div className="flex h-full flex-col" {...cancelledDrag.capture}>
         {ticked && <BoardSelection tasks={onScreen} members={members} labels={labels} ticked={ticked} onTickedChange={onTickedChange} onFocusTasks={onFocusTasks} onExportTasks={onExportTasks} />}
         <ColumnTabs row={row} counts={counts} isFolded={isFolded} onUnfold={toggleColumn} />
         <div ref={row} className="scrollbar-thin flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:gap-4 sm:px-6 sm:pb-6">

@@ -10,6 +10,8 @@
 
 ### Fixed
 
+- Releasing a cancelled drag on the board, rows or calendar no longer opens the task.
+
 - Releasing a list row after cancelling a drag no longer opens the task.
 
 - Cards are tidier. Near dates leave out the year, even across New Year, and phone cards lose the gap under short titles.

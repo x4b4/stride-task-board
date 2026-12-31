@@ -2,6 +2,7 @@ import { DndContext, DragOverlay, MouseSensor, pointerWithin, TouchSensor, useDr
 import { addDays, format } from 'date-fns'
 import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCancelledDragClick } from '../../hooks/useCancelledDragClick'
 import { localWeekStart, monthWeeks, parseCalendarDate, shiftMonth, tasksByDay, undatedTasks, weekLabel, weekOf, weekWithin, type CalendarDay, type CalendarSpan } from '../../lib/calendar'
 import { cn } from '../../lib/cn'
 import { formatDue, todayISO } from '../../lib/dates'
@@ -120,8 +121,9 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
   )
 
+  const cancelledDrag = useCancelledDragClick('data-calendar-drag')
   return (
-    <div ref={root} className="flex h-full flex-col px-4 pb-4 sm:px-6">
+    <div ref={root} className="flex h-full flex-col px-4 pb-4 sm:px-6" {...cancelledDrag.capture}>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2 pb-3">
         <Popover
           className="w-64"
@@ -197,7 +199,7 @@ export function CalendarView({ tasks, date, onDateChange, members, labels, filte
         sensors={sensors}
         collisionDetection={pointerWithin}
         onDragStart={({ active }) => setDragged(active.data.current as Dragged)}
-        onDragCancel={() => setDragged(null)}
+        onDragCancel={({ active }) => { cancelledDrag.cancel(String(active.id)); setDragged(null) }}
         onDragEnd={({ over }) => {
           setDragged(null)
           if (!dragged || !over) return

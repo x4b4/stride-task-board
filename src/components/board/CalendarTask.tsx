@@ -15,9 +15,10 @@ export interface Dragged {
 /** `from` is the person's row it's in, when the calendar has rows. A task with two people is in both. */
 export function DraggableTask({ task, members, from, onOpen }: { task: Task; members?: Map<string, TeamMember>; from?: string; onOpen: (id: string) => void }) {
   // Only the listeners: dnd-kit's attributes would announce a keyboard drag that isn't here.
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: from ? `${from}:${task.id}` : task.id, data: { task, from } satisfies Dragged })
+  const dragId = from ? `${from}:${task.id}` : task.id
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: dragId, data: { task, from } satisfies Dragged })
   return (
-    <div ref={setNodeRef} {...listeners} className={cn(isDragging && 'opacity-40')}>
+    <div ref={setNodeRef} data-calendar-drag={dragId} {...listeners} className={cn(isDragging && 'opacity-40')}>
       <TaskButton task={task} members={members} onOpen={onOpen} />
     </div>
   )
