@@ -4,6 +4,8 @@
 
 ### Improved
 
+- Filter by whether a task has actual logged time, independently of its time estimate. The choice works in saved filters and reports.
+
 - CSV reports include estimated and logged minutes as separate numeric columns, with blanks for missing values. Shared task links are unchanged.
 
 - Finished by week shows each task’s recorded time next to its title, without treating an estimate as logged time.

@@ -9,6 +9,12 @@ const people = {
 const names = (text: string) => suggestFilters(text, people).options.map((o) => o.name)
 
 describe('filters offered while searching', () => {
+  it('can find the logged-time choices by searching for the full label', () => {
+    const people = {members: [],labels: []}
+    const options = suggestFilters('has logged time',people).options
+    expect(options).toContainEqual({facet:'logged',id:'logged',name:'Has logged time',group:'Logged time'})
+    expect(withFilter(EMPTY_FILTERS,options[0],'')).toMatchObject({logged:['logged']})
+  })
   it('finds people, labels and other filters by any word in their name', () => {
     expect(names('mia')).toEqual(['Mia Lopez'])
     expect(names('login LOP')).toEqual(['Mia Lopez'])
