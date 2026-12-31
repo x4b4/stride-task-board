@@ -96,13 +96,14 @@ export function EstimatePicker({ value, onChange, spent, over }: {
   const [text, setText] = useState('')
   const [wrong, setWrong] = useState(false)
   const label = value ? formatEstimate(value) : 'Not set'
+  const display = spent ? (value ? `${label} spent` : 'Log time') : label
   return (
     <Popover
       className="w-44"
       trigger={({ open, toggle }) => (
-        <button type="button" onClick={() => (setText(''), setWrong(false), toggle())} aria-expanded={open} aria-label={spent ? `${label} spent` : `Time needed: ${label}`} className={cn(pillTrigger, !value && 'text-ink-3', over && 'text-danger')}>
+        <button type="button" onClick={() => (setText(''), setWrong(false), toggle())} aria-expanded={open} aria-label={spent ? display : `Time needed: ${label}`} className={cn(pillTrigger, !value && 'text-ink-3', over && 'text-danger')}>
           {!spent && <Timer className="size-3.5 text-ink-3" />}
-          {spent ? `${label} spent` : label}
+          {display}
           <ChevronDown className="size-3.5 text-ink-3" />
         </button>
       )}

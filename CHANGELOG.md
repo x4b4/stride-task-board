@@ -4,6 +4,8 @@
 
 ### Improved
 
+- Log time spent directly in task details, even without using Focus.
+
 - Deleting a comment can be undone.
 
 - What now? shows how much of your chosen time is left after the suggested tasks.
