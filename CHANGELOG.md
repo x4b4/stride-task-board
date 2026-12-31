@@ -4,6 +4,8 @@
 
 ### Improved
 
+- Deleting a comment can be undone.
+
 - What now? shows how much of your chosen time is left after the suggested tasks.
 
 ### Fixed

@@ -268,7 +268,7 @@ function ActivityFeed({ task }: { task: Task }) {
               entry.kind === 'activity' ? (
                 <ActivityRow key={entry.item.id} activity={entry.item} />
               ) : (
-                <CommentRow key={entry.item.id} comment={entry.item} onDelete={() => deleteComment.mutate(entry.item.id)} />
+                <CommentRow key={entry.item.id} comment={entry.item} onDelete={() => deleteComment(entry.item)} />
               ),
             )}
           </ol>

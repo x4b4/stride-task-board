@@ -19,7 +19,7 @@ import { heldUpBy, readyAfter, waitingTasks } from '../lib/waiting'
 import { listedTasks, type ListedTask } from '../lib/taskList'
 import { finishedAt, maybeFinished, type FinishedDate } from '../lib/statusUpdate'
 import { undoStack, type UndoEntry, type UndoResult } from '../lib/undo'
-import type { Activity, Filters, Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
+import type { Activity, Comment, Filters, Label, NewTask, Repeat, Status, Task, TaskPatch, TeamMember } from '../lib/types'
 
 export const keys = {
   tasks: ['tasks'] as const,
@@ -34,9 +34,17 @@ const errorText = (e: unknown) => {
   return /[.!?]$/.test(msg) ? msg : `${msg}.`
 }
 
-/** Tasks the user deleted but can still undo. Hidden from refetches until the delete is final. */
+/** Tasks and comments the user deleted but can still undo. Hidden from refetches until the delete is final. */
 const pendingDeletes = new Map<string, () => Promise<void>>()
-const fetchVisibleTasks = async () => (await api.fetchTasks()).filter((t) => !pendingDeletes.has(t.id))
+/** Comments in the same wait, with the task each belongs to. */
+const pendingComments = new Map<string, string>()
+const fetchVisibleTasks = async () => {
+  const hidden = [...pendingComments.values()]
+  return (await api.fetchTasks())
+    .filter((t) => !pendingDeletes.has(t.id))
+    .map((t) => ({ ...t, comment_count: Math.max(0, t.comment_count - hidden.filter((id) => id === t.id).length) }))
+}
+const fetchVisibleComments = async (taskId: string) => (await api.fetchComments(taskId)).filter((c) => !pendingComments.has(c.id))
 
 if (typeof window !== 'undefined') {
   // Leaving the page counts as "didn't undo".
@@ -54,7 +62,7 @@ export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: fetchVis
 export const useMembers = () => useQuery({ queryKey: keys.members, queryFn: api.fetchMembers })
 export const useLabels = () => useQuery({ queryKey: keys.labels, queryFn: api.fetchLabels })
 export const useComments = (taskId: string) =>
-  useQuery({ queryKey: keys.comments(taskId), queryFn: () => api.fetchComments(taskId) })
+  useQuery({ queryKey: keys.comments(taskId), queryFn: () => fetchVisibleComments(taskId) })
 export const useActivity = (taskId: string) =>
   useQuery({ queryKey: keys.activity(taskId), queryFn: () => api.fetchActivity(taskId) })
 
@@ -770,16 +778,55 @@ export function useAddComment(taskId: string) {
   })
 }
 
+/** Delete with undo. Like a task, the comment is only really removed when the undo window closes. */
 export function useDeleteComment(taskId: string) {
   const qc = useQueryClient()
-  return useMutation({
-    mutationFn: api.deleteComment,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.comments(taskId) })
-      qc.setQueryData<Task[]>(keys.tasks, (cur) =>
-        cur?.map((t) => (t.id === taskId ? { ...t, comment_count: Math.max(0, t.comment_count - 1) } : t)),
-      )
+  return useCallback(
+    (comment: Comment) => {
+      if (pendingDeletes.has(comment.id)) return
+      const count = (by: number) =>
+        qc.setQueryData<Task[]>(keys.tasks, (cur) => cur?.map((t) => (t.id === taskId ? { ...t, comment_count: Math.max(0, t.comment_count + by) } : t)))
+      const settle = () => {
+        pendingDeletes.delete(comment.id)
+        pendingComments.delete(comment.id)
+        void qc.invalidateQueries({ queryKey: keys.comments(taskId) })
+        void qc.invalidateQueries({ queryKey: keys.tasks })
+      }
+      const restore = () => {
+        settle()
+        qc.setQueryData<Comment[]>(keys.comments(taskId), (cur) => cur && [...cur.filter((c) => c.id !== comment.id), comment])
+        count(1)
+      }
+      let completion: Promise<void> | undefined
+      let undone = false
+      const commit = (): Promise<void> => {
+        if (undone) return Promise.resolve()
+        if (completion) return completion
+        undo.forget()
+        clearTimeout(timer)
+        toast.dismiss(undo.toast)
+        completion = api.deleteComment(comment.id).then(settle, (e) => {
+          restore()
+          toast.error('Couldn’t delete the comment', { description: errorText(e) })
+        })
+        return completion
+      }
+      const undo = changes.add('Your comment is back', () => {
+        if (completion) return 'gone'
+        undone = true
+        clearTimeout(timer)
+        restore()
+        return 'undone'
+      })
+      const timer = setTimeout(commit, UNDO_MS)
+      pendingDeletes.set(comment.id, commit)
+      pendingComments.set(comment.id, taskId)
+      void qc.cancelQueries({ queryKey: keys.comments(taskId) })
+      void qc.cancelQueries({ queryKey: keys.tasks })
+      qc.setQueryData<Comment[]>(keys.comments(taskId), (cur) => cur?.filter((c) => c.id !== comment.id))
+      count(-1)
+      undo.toast = toast('Comment deleted', { duration: UNDO_MS - 500, action: undoAction(undo) })
     },
-    onError: (e) => toast.error('Couldn’t delete comment', { description: errorText(e) }),
-  })
+    [qc, taskId],
+  )
 }
