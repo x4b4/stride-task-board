@@ -14,6 +14,8 @@
 
 ### Fixed
 
+- Board and list show logged time even when a task has no time estimate.
+
 - Posting a comment no longer clears text typed while it is saving. Closing and reopening the task keeps the pending post and prevents duplicates.
 
 - Releasing a cancelled drag on the board, rows or calendar no longer opens the task.
