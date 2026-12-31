@@ -73,6 +73,12 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus, onOpenMap }: 
     update(task.id, { description })
   }
 
+  const setSpent = (next: number | undefined) => {
+    const description = changeDescription(task.description, { spent: next })
+    if ((description?.length ?? 0) > 5000) return void toast.error('The description is too long to add this')
+    update(task.id, { description })
+  }
+
   const setWaiting = (ids: string[]) => {
     const description = withWaiting(task.description, ids)
     if ((description?.length ?? 0) > 5000) return void toast.error('The description is too long to add this')
@@ -177,7 +183,7 @@ export function TaskDetailDrawer({ task, onClose, onOpen, onFocus, onOpenMap }: 
           <FieldRow label="Time needed">
             <div className="flex flex-wrap items-center gap-1">
               <EstimatePicker value={estimate} onChange={setEstimate} />
-              {spent && <EstimatePicker spent over={!!estimate && spent > estimate} value={spent} onChange={(next) => update(task.id, { description: changeDescription(task.description, { spent: next }) })} />}
+              <EstimatePicker spent over={!!estimate && !!spent && spent > estimate} value={spent} onChange={setSpent} />
             </div>
           </FieldRow>
           {task.status !== 'done' && (
