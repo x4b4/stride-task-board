@@ -490,7 +490,7 @@ function Workspace({ userId }: { userId: string }) {
 
   const exportTasks = tasksQuery.isSuccess && membersQuery.isSuccess && labelsQuery.isSuccess ? (tasks: Task[]) => {
     const snapshot = exportSnapshot(tasks.map((t) => t.id), filters)
-    download(`stride-tasks-${todayISO()}.csv`, tasksCsv(snapshot.tasks, snapshot.members, snapshot.labels, snapshot.all), 'text/csv')
+    download(`stride-tasks-${todayISO()}.csv`, tasksCsv(snapshot.tasks, snapshot.members, snapshot.labels, snapshot.all, { includeTime: true }), 'text/csv')
   } : undefined
 
   const sidebarProps = {

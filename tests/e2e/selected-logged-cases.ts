@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect } from './helpers'
 
@@ -32,6 +33,14 @@ export async function selectedLogged(board: Page, mobile = false) {
   await toggle('Let people reorder labels')
   await expect(logged).toHaveText('2h 30m logged (3/4)')
   await expect(logged).toHaveAccessibleName('2h 30m logged on 3 of 4 selected tasks')
+  const [download] = await Promise.all([board.waitForEvent('download'), activate(bar.getByRole('button', { name: 'Export CSV' }))])
+  const csv = await readFile(await download.path(), 'utf8')
+  expect(csv).toContain('"Estimated minutes","Logged minutes"')
+  expect(csv.match(/"Keyboard shortcuts for the whole board","In Progress"/g)).toHaveLength(1)
+  expect(csv).toContain('Spent 15m"')
+  expect(csv).toMatch(/Spent 15m"[^\r\n]*,"15"\r\n/)
+  expect(csv).toMatch(/Spent 1h 30m"[^\r\n]*,"90"\r\n/)
+  expect(csv).not.toContain('"Weekly digest email",')
   expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   const search = board.getByLabel('Search tasks').filter({ visible: true })
   await search.fill('Design onboarding')

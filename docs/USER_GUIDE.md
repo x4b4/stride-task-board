@@ -211,7 +211,7 @@ When a task waits on another, **Board options** has a **Task map**. Tasks on the
 
 ## Exporting tasks
 
-Open **Board options** (the three dots at the bottom of the sidebar), then **Export tasks (CSV)**. Search and filter first to narrow the export. Each matching task appears once, even if it is grouped under several people or labels. The file includes titles, status, priority, due dates, people, labels, descriptions (including checklist text) and comment counts. It works on both demo and guest boards, regardless of view. Dependencies outside the file are counted without names. The file is for spreadsheets and reports, not for restoring your board. In List view, choose **Select**, tick tasks, then **Export CSV** to download only that selection.
+Open **Board options** (the three dots at the bottom of the sidebar), then **Export tasks (CSV)**. Search and filter first to narrow the export. Each matching task appears once, even if it is grouped under several people or labels. The file includes titles, status, priority, due dates, people, labels, descriptions (including checklist text), comment counts, and separate estimated and logged minutes. Missing time stays blank. It works on both demo and guest boards, regardless of view. Dependencies outside the file are counted without names. The file is for spreadsheets and reports, not for restoring your board. In List view, choose **Select**, tick tasks, then **Export CSV** to download only that selection.
 
 ## Printing
 

@@ -17,10 +17,10 @@ export async function exportScope(board: Page, phone: boolean) {
     const base = { ...state.tasks[0], status: 'todo', due_date: '2027-01-11', assignee_ids: [], label_ids: [], comment_count: 0, description: null }
     state.tasks.push(
       { ...base, id: 'scope-main-id', title, description: 'Notes\n- [ ] Step\nWaiting on #scope-visible-id, #' + hiddenId + ', #scope-undated-id\nWaiting on #' + hiddenId + ', #scope-done-id, #deleted-id' },
-      { ...base, id: 'scope-visible-id', title: visibleTitle },
+      { ...base, id: 'scope-visible-id', title: visibleTitle, description: 'Takes 2h\nSpent 45m' },
       { ...base, id: hiddenId, title: hiddenTitle },
       { ...base, id: 'scope-undated-id', title: undatedTitle, due_date: null },
-      { ...base, id: 'scope-done-id', title: doneTitle, status: 'done' },
+      { ...base, id: 'scope-done-id', title: doneTitle, status: 'done', description: 'Spent 1h 15m' },
     )
     localStorage.setItem('stride-demo', JSON.stringify(state))
   }, { hiddenTitle, hiddenId, visibleTitle, title, undatedTitle, doneTitle })
@@ -65,6 +65,9 @@ export async function exportScope(board: Page, phone: boolean) {
   expect(scopedCsv).not.toContain(hiddenTitle)
   expect(scopedCsv).not.toContain(hiddenId)
   expect(scopedCsv).not.toContain('#scope-visible-id')
+  expect(scopedCsv).toContain('"Estimated minutes","Logged minutes"')
+  expect(scopedCsv).toContain('Takes 2h\nSpent 45m","0","120","45"\r\n')
+  expect(scopedCsv).toContain('Spent 1h 15m","0","","75"\r\n')
 
   await act(board.getByRole('button', { name: 'Calendar view' }))
   const exportCalendar = () => save(board.getByRole('button', { name: 'Export', exact: true }), 'ics')
