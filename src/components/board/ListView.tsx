@@ -457,7 +457,7 @@ function Row({ row, from, draggable, task, onOpen, onMenu, onToggleDone, ticked,
         {task.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l).map((l) => (
           <LabelPill key={l.id} label={l} />
         ))}
-        {estimate && <EstimateMark minutes={estimate} spent={spent} />}
+        {(estimate || spent) && <EstimateMark minutes={estimate} spent={spent} />}
         {waitsOn && <WaitingMark task={task} on={waitsOn} onPick={pick('waiting')} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}

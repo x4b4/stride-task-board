@@ -99,7 +99,7 @@ export const TaskCardBody = memo(function TaskCardBody({ task, members, labels, 
         {/* Normal is the default, so only the exceptions are worth showing. */}
         {task.priority !== 'normal' && <PriorityButton priority={task.priority} onPick={pick('priority')} />}
         {task.due_date && <DueBadge due={task.due_date} status={task.status} onPick={pick('due')} />}
-        {estimate && <EstimateMark minutes={estimate} spent={spent} />}
+        {(estimate || spent) && <EstimateMark minutes={estimate} spent={spent} />}
         {waitsOn && <WaitingMark task={task} on={waitsOn} onPick={pick('waiting')} />}
         <StuckMark days={stuck.get(task.id)} />
         {repeat && <RepeatMark repeat={repeat} />}
@@ -188,14 +188,16 @@ export function StuckMark({ days }: { days?: number }) {
   )
 }
 
-export function EstimateMark({ minutes, spent }: { minutes: number; spent?: number }) {
-  const text = formatEstimate(minutes)
-  const label = spent ? `${formatEstimate(spent)} spent of ${text}` : `Takes ${text}`
+export function EstimateMark({ minutes, spent }: { minutes?: number; spent?: number }) {
+  if (!minutes && !spent) return null
+  const estimate = minutes ? formatEstimate(minutes) : ''
+  const logged = spent ? formatEstimate(spent) : ''
+  const label = logged ? `${logged} spent${estimate ? ' of ' + estimate : ''}` : `Takes ${estimate}`
   return (
     <span className="relative inline-flex items-center gap-1 text-[12px] whitespace-nowrap text-ink-3 tabular" title={label}>
       <Timer className="size-3.5" aria-hidden />
       <span className="sr-only">{label}</span>
-      <span aria-hidden>{spent && <><span className={cn(spent > minutes && 'text-danger')}>{formatEstimate(spent)}</span> / </>}{text}</span>
+      <span aria-hidden>{estimate ? <>{logged && <><span className={cn(spent && minutes && spent > minutes && 'text-danger')}>{logged}</span> / </>}{estimate}</> : `${logged} spent`}</span>
     </span>
   )
 }
