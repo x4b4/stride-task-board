@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListChecks, 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useBulkUpdate, useDeleteTasks, useMoveToGroup } from '../../hooks/queries'
 import { useRenaming } from '../../hooks/useRenaming'
+import { useCancelledDragClick } from '../../hooks/useCancelledDragClick'
 import { rangeBetween } from '../../lib/bulk'
 import { parseDescription } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
@@ -94,7 +95,7 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
   const deleteTasks = useDeleteTasks()
 
   const [dragged, setDragged] = useState<Dragged | null>(null)
-  const cancelledRow = useRef<string | null>(null)
+  const cancelledDrag = useCancelledDragClick('data-row')
   /** Where on the row it was picked up. */
   const [grip, setGrip] = useState({ x: 0, y: 0 })
   const moveToGroup = useMoveToGroup()
@@ -199,18 +200,7 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
     <div
       ref={listRef}
       className="scrollbar-thin h-full overflow-y-auto px-4 pb-6 sm:px-6"
-      onPointerDownCapture={() => { cancelledRow.current = null }}
-      onClickCapture={(event) => {
-        // Escape can cancel the drag while the pointer is still held down.
-        // Its eventual release may click the row after the sensor stops
-        // suppressing clicks. A new press and keyboard clicks are intentional.
-        const targetRow = (event.target as Element).closest('[data-row]')?.getAttribute('data-row')
-        if (event.detail > 0 && cancelledRow.current !== null && targetRow === cancelledRow.current) {
-          cancelledRow.current = null
-          event.preventDefault()
-          event.stopPropagation()
-        }
-      }}
+      {...cancelledDrag.capture}
     >
       {selecting && (
         <SelectionBar
@@ -271,7 +261,7 @@ export function ListView({ tasks, filters, onOpen, onAdd, onMenu, onToggleDone, 
           setDragged((active.data.current as Dragged | undefined) ?? null)
         }}
         onDragCancel={({ active }) => {
-          cancelledRow.current = String(active.id)
+          cancelledDrag.cancel(String(active.id))
           setDragged(null)
         }}
         onDragEnd={({ over }) => {
