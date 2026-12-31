@@ -790,7 +790,8 @@ export function useDeleteComment(taskId: string) {
         pendingDeletes.delete(comment.id)
         pendingComments.delete(comment.id)
         void qc.invalidateQueries({ queryKey: keys.comments(taskId) })
-        void qc.invalidateQueries({ queryKey: keys.tasks })
+        // A refetch now could briefly take back an edit that's still saving.
+        if (qc.isMutating() === 0) void qc.invalidateQueries({ queryKey: keys.tasks })
       }
       const restore = () => {
         settle()
