@@ -41,6 +41,22 @@ describe('task CSV', () => {
     expect(csv).toContain('Example:\n```text\nWaiting on #sample-id\n```\n- [x] Keep this\nWaiting on 1 task outside export')
     expect(csv).not.toMatch(/Private dependency|hidden-id|deleted-id/)
   })
+  it('exports numeric reported time separately without changing the share-link layout', () => {
+    const both = { ...task, description: 'Notes\nTakes 1h 30m\nSpent 45m' }
+    const estimate = { ...task, id: 'estimate-only', description: 'Takes 2h' }
+    const spent = { ...task, id: 'spent-only', status: 'done' as const, description: 'Spent 1h 15m' }
+    const literal = { ...task, id: 'literal', description: 'Example:\n```text\nTakes 5h\nSpent 3h\n```' }
+    const rows = tasksCsv([both, both, estimate, spent, literal], [], [], [both, estimate, spent, literal], { includeTime: true })
+    expect(rows).toContain('"Comment count","Estimated minutes","Logged minutes"\r\n')
+    expect(rows).toContain('Notes\nTakes 1h 30m\nSpent 45m","2","90","45"\r\n')
+    expect(rows).toContain('"Takes 2h","2","120",""\r\n')
+    expect(rows).toContain('"Spent 1h 15m","2","","75"\r\n')
+    expect(rows).toContain('Spent 3h\n```","2","",""\r\n')
+    expect(rows.match(/"90","45"/g)).toHaveLength(1)
+    // Compact task sharing still uses the original columns and description.
+    expect(tasksCsv([both], [], [])).toContain('Spent 45m","2"\r\n')
+    expect(tasksCsv([both], [], [])).not.toContain('Estimated minutes')
+  })
   it('handles empty results and optional fields', () => {
     expect(tasksCsv([], [], [])).toBe(header)
     expect(tasksCsv([{ ...task, title: 'Blank', due_date: null, description: null }], [], []))
