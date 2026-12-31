@@ -52,7 +52,7 @@ export async function prerequisitesBeforeUrgentWork(board: Page) {
   await expect(dialog.getByText('Helps unblock')).toBeVisible()
   await expect(dialog.getByText('Focus waiting urgent')).toHaveCount(0)
   await expect(dialog.getByText('Outside link in chain')).toHaveCount(0)
-  await expect(dialog.getByRole('status')).toHaveText('1 task · 25m')
+  await expect(dialog.getByRole('status')).toHaveText('1 task · 25m · 5m left')
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   expect(await board.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect((await new AxeBuilder({ page: board }).include('[role=dialog]').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([])
