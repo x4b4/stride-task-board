@@ -16,6 +16,7 @@ export async function commentUndo(board: Page, phone = false) {
     else await button.press('Enter')
     await expect(comment).toHaveCount(0)
   }
+  await board.clock.install() // so the test needn't sit through the wait
   await card(board, TASK).click()
   const date = await comment.getByTitle(/\d/).getAttribute('title')
 
@@ -40,10 +41,12 @@ export async function commentUndo(board: Page, phone = false) {
   }
 
   // An undone delete never comes true later, and one left alone does.
-  await board.waitForTimeout(6500)
+  await board.clock.fastForward(7000)
   expect(await saved()).toBe(1)
   await remove()
-  await expect.poll(saved, { timeout: 9000 }).toBe(0)
+  expect(await saved()).toBe(1)
+  await board.clock.fastForward(7000)
+  await expect.poll(saved).toBe(0)
   await expect(undo).toHaveCount(0)
   await expect(comment).toHaveCount(0)
 }
