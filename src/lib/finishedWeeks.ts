@@ -1,6 +1,9 @@
-import { addWeeks, startOfWeek } from 'date-fns'
+import { addWeeks, format, isValid, startOfWeek } from 'date-fns'
+import { parseDescription } from './checklist'
 import { loggedTime } from './estimate'
 import type { WeekStart } from './calendar'
+import type { FinishedDate } from './statusUpdate'
+import { csvRows } from './taskCsv'
 import type { Task } from './types'
 
 export const WEEKS = 8
@@ -24,6 +27,40 @@ export function finishedWeeks<T extends { task: Task; at: string }>(finished: re
 /** Total time recorded on these completed tasks, not time worked during their finish week. */
 export function finishedLoggedTime(entries: readonly { task: Pick<Task, 'description'> }[]): { minutes: number; logged: number } {
   return loggedTime(entries.map(({ task }) => task))
+}
+
+export type FinishedEntry = { task: Task } & FinishedDate
+
+/** Recheck the exact shown rows against the latest matching task cache. A changed
+ * task needs refreshed finish history before it can belong to this report. */
+export function currentFinishedReport(entries: readonly FinishedEntry[], current: readonly Task[]): FinishedEntry[] | null {
+  const byId = new Map(current.map((task) => [task.id, task]))
+  const report: FinishedEntry[] = []
+  for (const entry of entries) {
+    const task = byId.get(entry.task.id)
+    if (!task || task.status !== 'done' || task.updated_at !== entry.task.updated_at
+      || task.title !== entry.task.title || task.description !== entry.task.description) return null
+    report.push({ ...entry, task })
+  }
+  return report
+}
+
+/** A compact report on these completed tasks, not a timesheet or a board backup.
+ * Unknown finish dates and unrecorded times stay blank; notes and IDs stay out. */
+export function finishedReportCsv(entries: readonly FinishedEntry[]): string {
+  return '\uFEFF' + csvRows([
+    ['Title', 'Finished date', 'Estimated minutes', 'Logged minutes (task total)'],
+    ...entries.map(({ task, at, recorded }) => {
+      const date = new Date(at)
+      const { estimate, spent } = parseDescription(task.description)
+      return [
+        task.title,
+        recorded && isValid(date) ? format(date, 'yyyy-MM-dd') : '',
+        estimate === undefined ? '' : String(estimate),
+        spent === undefined ? '' : String(spent),
+      ]
+    }),
+  ])
 }
 
 const PACE_WEEKS = 4

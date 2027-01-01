@@ -1,12 +1,12 @@
 import { addDays, format } from 'date-fns'
-import { X } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useFinishedSince } from '../../hooks/queries'
 import { localWeekStart } from '../../lib/calendar'
 import { parseDescription } from '../../lib/checklist'
 import { cn } from '../../lib/cn'
 import { formatEstimate } from '../../lib/duration'
-import { finishedLoggedTime, finishedWeeks, timeLeft, weekStarts, WEEKS } from '../../lib/finishedWeeks'
+import { finishedLoggedTime, finishedWeeks, timeLeft, weekStarts, WEEKS, type FinishedEntry } from '../../lib/finishedWeeks'
 import type { Task } from '../../lib/types'
 import { Button, IconButton } from '../ui/Button'
 import { Modal } from '../ui/Overlay'
@@ -14,12 +14,13 @@ import { Modal } from '../ui/Overlay'
 interface Props {
   tasks: Task[]
   filtered: boolean
+  onExport: (start: Date, entries: readonly FinishedEntry[]) => void
   onOpenTask: (id: string) => void
   onClose: () => void
 }
 
 /** One bar for each of the last eight weeks. Choosing a bar lists what was finished then. */
-export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) {
+export function FinishedDialog({ tasks, filtered, onExport, onOpenTask, onClose }: Props) {
   const [starts] = useState(() => weekStarts(localWeekStart(navigator.language)))
   const [week, setWeek] = useState(WEEKS - 1)
   const list = useRef<HTMLUListElement>(null)
@@ -86,6 +87,14 @@ export function FinishedDialog({ tasks, filtered, onOpenTask, onClose }: Props) 
                 <h3 className="font-display text-[14px] font-bold">{span(week)}</h3>
                 {logged.logged > 0 && (
                   <p className="text-[12.5px] text-ink-2 tabular">{formatEstimate(logged.minutes)} logged on {logged.logged}/{selected.length} tasks</p>
+                )}
+                {selected.length > 0 && (
+                  <Button size="sm" variant="ghost" className="ml-auto pointer-coarse:h-11" disabled={finished.isFetching}
+                    title="Download the completed tasks in this week"
+                    onClick={() => onExport(starts[week], selected)}>
+                    <Download className="size-4" aria-hidden />
+                    CSV<span className="sr-only"> export for this week</span>
+                  </Button>
                 )}
               </div>
               <ul ref={list} className="scrollbar-thin -mx-2 mt-1 max-h-[32vh] overflow-y-auto">

@@ -1,4 +1,4 @@
-import { parseISO } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { Bookmark, CalendarClock, ChartColumn, ClipboardList, Keyboard, ListPlus, ListX, Moon, PanelLeft, Plus, Printer, Rows3, Sun, TableRowsSplit, Timer, Undo2, Users, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -35,6 +35,7 @@ import { SearchWords } from './hooks/useSearchWords'
 import { RenamingTask } from './hooks/useRenaming'
 import { useTheme } from './hooks/useTheme'
 import { formatDue, todayISO } from './lib/dates'
+import { currentFinishedReport, finishedReportCsv, type FinishedEntry } from './lib/finishedWeeks'
 import { tasksCsv } from './lib/taskCsv'
 import { tasksIcs } from './lib/taskIcs'
 import { isFiltering, matchesDue, matchesFilters } from './lib/filters'
@@ -493,6 +494,16 @@ function Workspace({ userId }: { userId: string }) {
     download(`stride-tasks-${todayISO()}.csv`, tasksCsv(snapshot.tasks, snapshot.members, snapshot.labels, snapshot.all, { includeTime: true }), 'text/csv')
   } : undefined
 
+  const exportFinished = (start: Date, entries: readonly FinishedEntry[]) => {
+    const snapshot = exportSnapshot(entries.map(({ task }) => task.id), filters)
+    const report = currentFinishedReport(entries, snapshot.tasks)
+    if (!report) {
+      toast.error('Finished tasks changed', { description: 'Wait for the list to update, then export again.' })
+      return
+    }
+    download(`stride-finished-${format(start, 'yyyy-MM-dd')}.csv`, finishedReportCsv(report), 'text/csv')
+  }
+
   const sidebarProps = {
     tasks: allTasks,
     filters,
@@ -653,7 +664,7 @@ function Workspace({ userId }: { userId: string }) {
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {updateOpen && <StatusUpdateDialog tasks={visibleTasks} filtered={isFiltered} members={lookups.members} waiting={waiting} onClose={() => setUpdateOpen(false)} />}
       {standup !== null && !openTaskId && !focused && !map && <StandupView tasks={visibleTasks} members={filters.memberIds.length ? members.filter((m) => filters.memberIds.includes(m.id)) : members} waiting={waiting} stuck={stuck} person={standup} expandedFor={standupExpanded} onExpandedChange={setStandupExpanded} onPersonChange={(id) => (setStandupExpanded(null), setStandup(id))} onOpenTask={setOpenTaskId} onClose={() => setStandup(null)} />}
-      {finishedOpen && <FinishedDialog tasks={visibleTasks} filtered={isFiltered} onOpenTask={(id) => (setFinishedOpen(false), setOpenTaskId(id))} onClose={() => setFinishedOpen(false)} />}
+      {finishedOpen && <FinishedDialog tasks={visibleTasks} filtered={isFiltered} onExport={exportFinished} onOpenTask={(id) => (setFinishedOpen(false), setOpenTaskId(id))} onClose={() => setFinishedOpen(false)} />}
       {map && <TaskMapDialog tasks={allTasks} waiting={waiting} taskId={map.taskId} onOpenTask={(id) => (setMap(null), setOpenTaskId(id))} onClose={() => setMap(null)} />}
       {catchingUp && <CatchUpDialog tasks={visibleTasks} allTasks={allTasks} waiting={waiting} onOpenTask={(id) => (setCatchingUp(false), setOpenTaskId(id))} onClose={() => setCatchingUp(false)} />}
       {choosing && <WhatNowDialog tasks={visibleTasks} waiting={waiting} onStart={(ids) => (setChoosing(false), focusOn(ids))} onClose={() => setChoosing(false)} />}
