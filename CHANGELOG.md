@@ -4,6 +4,8 @@
 
 ### Improved
 
+- Export the selected week of completed tasks as CSV, with recorded finish dates, estimated minutes and lifetime logged minutes. Unknown dates and missing times stay blank.
+
 - Sort a board column by most time logged, with unlogged tasks last and one Undo.
 
 - Filter by whether a task has actual logged time, independently of its time estimate. The choice works in saved filters and reports.
